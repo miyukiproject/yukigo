@@ -83,13 +83,13 @@ describe("OOP Inspections", () => {
       : [];
     const expression = new Sequence(stmts);
 
-    return new Class(
+    return new Class({
       identifier,
       extendsSymbol,
       implementsNode,
-      includesMixin,
-      expression
-    );
+      includes: includesMixin,
+      expression,
+    });
   };
 
   const createObject = (name: string, children: Statement[] = []) => {

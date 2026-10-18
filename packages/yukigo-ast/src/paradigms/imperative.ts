@@ -187,6 +187,21 @@ export class Repeat extends ASTNode {
 }
 
 /**
+ * Options for constructing a {@link ForLoop}.
+ * @category Statements
+ */
+export interface ForLoopOptions {
+  /** The loop initialization expression. */
+  initialization: Expression;
+  /** The loop continuation condition. */
+  condition: Expression;
+  /** The expression evaluated after each iteration. */
+  update: Expression;
+  /** The loop body. */
+  body: Expression;
+}
+
+/**
  * Represents a C-style or range-based for loop.
  * @category Statements
  */
@@ -200,18 +215,12 @@ export class ForLoop extends ASTNode {
   /** @hidden */
   public initialization: Expression;
 
-  constructor(
-    initialization: Expression,
-    condition: Expression,
-    update: Expression,
-    body: Expression,
-    loc?: SourceLocation
-  ) {
+  constructor(options: ForLoopOptions, loc?: SourceLocation) {
     super(loc);
-    this.initialization = initialization;
-    this.condition = condition;
-    this.update = update;
-    this.body = body;
+    this.initialization = options.initialization;
+    this.condition = options.condition;
+    this.update = options.update;
+    this.body = options.body;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitForLoop);

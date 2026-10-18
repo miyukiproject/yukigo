@@ -334,15 +334,14 @@ export class WollokToYukigoTransformer {
 
     const members = node.members.map((m: any) => this.visit(m));
     const bodyExpression = new Yu.Sequence(members, mapLocation(node));
-    const classInstance = new Yu.Class(
-      identifier,
-      superclass,
-      undefined,
-      [],
-      bodyExpression,
+    return new Yu.Class(
+      {
+        identifier,
+        extendsSymbol: superclass,
+        expression: bodyExpression,
+      },
       mapLocation(node),
     );
-    return classInstance;
   }
 
   private visitMethod(node: Method): Yu.Method {

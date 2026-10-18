@@ -50,6 +50,23 @@ export class Object extends ASTNode {
 }
 
 /**
+ * Options for constructing a {@link Class}.
+ * @category OOP
+ */
+export interface ClassOptions {
+  /** The class name. */
+  identifier: SymbolPrimitive;
+  /** The optional superclass name. */
+  extendsSymbol?: SymbolPrimitive;
+  /** The optional interface this class implements. */
+  implementsNode?: Implement;
+  /** The mixins included by this class. Defaults to an empty list. */
+  includes?: SymbolPrimitive[];
+  /** The class body. */
+  expression: Expression;
+}
+
+/**
  * Represents a class definition, a blueprint for objects.
  *
  * @example
@@ -68,20 +85,13 @@ export class Class extends ASTNode {
   /** @hidden */
   public includes: SymbolPrimitive[];
 
-  constructor(
-    identifier: SymbolPrimitive,
-    extendsSymbol: SymbolPrimitive | undefined,
-    implementsNode: Implement | undefined,
-    includes: SymbolPrimitive[],
-    expression: Expression,
-    loc?: SourceLocation,
-  ) {
+  constructor(options: ClassOptions, loc?: SourceLocation) {
     super(loc);
-    this.identifier = identifier;
-    this.extendsSymbol = extendsSymbol;
-    this.implementsNode = implementsNode;
-    this.includes = includes;
-    this.expression = expression;
+    this.identifier = options.identifier;
+    this.extendsSymbol = options.extendsSymbol;
+    this.implementsNode = options.implementsNode;
+    this.includes = options.includes ?? [];
+    this.expression = options.expression;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitClass);

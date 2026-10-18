@@ -12,16 +12,13 @@ class Bird inherits Animal { ... }
 
 ### Constructor
 
-> **new Class**(`identifier`, `extendsSymbol`, `implementsNode`, `expression`, `loc?`): `Class`
+> **new Class**(`options`, `loc?`): `Class`
 
 #### Parameters
 
 | Parameter | Type |
 | ------ | ------ |
-| `identifier` | [`SymbolPrimitive`](../Literals/SymbolPrimitive.md) |
-| `extendsSymbol` | [`SymbolPrimitive`](../Literals/SymbolPrimitive.md) |
-| `implementsNode` | [`Implement`](Implement.md) |
-| `expression` | [`Expression`](../Other/Expression.md) |
+| `options` | [`ClassOptions`](ClassOptions.md) |
 | `loc?` | [`SourceLocation`](../Other/SourceLocation.md) |
 
 #### Returns
