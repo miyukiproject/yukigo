@@ -1,8 +1,9 @@
-import { Visitor } from "../visitor/index.js";
-import { Expression } from "./expressions.js";
-import { ASTNode, SerializeNode, SourceLocation } from "./generics.js";
-import { Pattern } from "./patterns.js";
-import { Sequence } from "./statements.js";
+import type { Visitor } from "../visitor/index.js";
+import type { Expression } from "./expressions.js";
+import type { SerializeNode, SourceLocation } from "./generics.js";
+import { ASTNode } from "./generics.js";
+import type { Pattern } from "./patterns.js";
+import type { Sequence } from "./statements.js";
 
 export class TestGroup extends ASTNode {
   public name: Expression;

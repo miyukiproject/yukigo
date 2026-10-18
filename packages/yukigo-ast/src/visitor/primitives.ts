@@ -1,4 +1,4 @@
-import {
+import type {
   BooleanPrimitive,
   CharPrimitive,
   ListPrimitive,
@@ -7,7 +7,7 @@ import {
   StringPrimitive,
   SymbolPrimitive,
 } from "../globals/primitives.js";
-import { TraverseBase, VisitorConstructor } from "./base.js";
+import type { TraverserClass, VisitorConstructor } from "./base.js";
 
 export interface PrimitiveVisitor<TReturn> {
   visitNumberPrimitive(node: NumberPrimitive): TReturn;
@@ -19,22 +19,37 @@ export interface PrimitiveVisitor<TReturn> {
   visitCharPrimitive(node: CharPrimitive): TReturn;
 }
 
-export function PrimitiveTraverser<TBase extends VisitorConstructor<TraverseBase>>(
+export function PrimitiveTraverser<TBase extends VisitorConstructor>(
   Base: TBase,
-) {
+): TraverserClass<TBase, PrimitiveVisitor<void>> {
   abstract class PrimitiveTraverser
     extends Base
     implements PrimitiveVisitor<void>
   {
-    visitNumberPrimitive(node: NumberPrimitive): void {}
-    visitBooleanPrimitive(node: BooleanPrimitive): void {}
-    visitStringPrimitive(node: StringPrimitive): void {}
+    visitNumberPrimitive(_: NumberPrimitive): void {
+      // Leaf node: nothing to traverse.
+    }
+    visitBooleanPrimitive(_: BooleanPrimitive): void {
+      // Leaf node: nothing to traverse.
+    }
+    visitStringPrimitive(_: StringPrimitive): void {
+      // Leaf node: nothing to traverse.
+    }
     visitListPrimitive(node: ListPrimitive): void {
       this.traverseCollection(node.value);
     }
-    visitNilPrimitive(node: NilPrimitive): void {}
-    visitSymbolPrimitive(node: SymbolPrimitive): void {}
-    visitCharPrimitive(node: CharPrimitive): void {}
+    visitNilPrimitive(_: NilPrimitive): void {
+      // Leaf node: nothing to traverse.
+    }
+    visitSymbolPrimitive(_: SymbolPrimitive): void {
+      // Leaf node: nothing to traverse.
+    }
+    visitCharPrimitive(_: CharPrimitive): void {
+      // Leaf node: nothing to traverse.
+    }
   }
-  return PrimitiveTraverser;
+  return PrimitiveTraverser as unknown as TraverserClass<
+    TBase,
+    PrimitiveVisitor<void>
+  >;
 }

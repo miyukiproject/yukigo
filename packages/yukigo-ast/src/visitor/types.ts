@@ -1,4 +1,4 @@
-import {
+import type {
   SimpleType,
   TypeVar,
   TypeApplication,
@@ -11,7 +11,7 @@ import {
   TypeSignature,
   TypeCast,
 } from "../globals/types.js";
-import { TraverseBase, VisitorConstructor } from "./base.js";
+import type { TraverserClass, VisitorConstructor } from "./base.js";
 
 export interface TypeVisitor<TReturn> {
   visitSimpleType(node: SimpleType): TReturn;
@@ -27,9 +27,9 @@ export interface TypeVisitor<TReturn> {
   visitTypeCast(node: TypeCast): TReturn;
 }
 
-export function TypeTraverser<TBase extends VisitorConstructor<TraverseBase>>(
+export function TypeTraverser<TBase extends VisitorConstructor>(
   Base: TBase,
-) {
+): TraverserClass<TBase, TypeVisitor<void>> {
   abstract class TypeTraverser extends Base implements TypeVisitor<void> {
     visitSimpleType(node: SimpleType): void {
       this.traverseCollection(node.constraints);
@@ -72,5 +72,5 @@ export function TypeTraverser<TBase extends VisitorConstructor<TraverseBase>>(
       node.expression.accept(this);
     }
   }
-  return TypeTraverser;
+  return TypeTraverser as unknown as TraverserClass<TBase, TypeVisitor<void>>;
 }

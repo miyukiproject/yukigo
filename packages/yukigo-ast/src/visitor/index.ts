@@ -1,13 +1,22 @@
-import { ASTNode } from "../globals/generics.js";
-import { BaseVisitor, TraverseBase } from "./base.js";
-import { ExpressionTraverser, ExpressionVisitor } from "./expressions.js";
-import { OperationTraverser, OperationVisitor } from "./operations.js";
-import { PatternTraverser, PatternVisitor } from "./patterns.js";
-import { PrimitiveTraverser, PrimitiveVisitor } from "./primitives.js";
-import { StatementTraverser, StatementVisitor } from "./statements.js";
-import { TypeTraverser, TypeVisitor } from "./types.js";
-import { TestingTraverser, TestingVisitor } from "./testing.js";
-import { TypeClassTraverser, TypeClassVisitor } from "./typeclasses.js";
+import type { ASTNode } from "../globals/generics.js";
+import type { BaseVisitor} from "./base.js";
+import { TraverseBase } from "./base.js";
+import type { ExpressionVisitor } from "./expressions.js";
+import { ExpressionTraverser } from "./expressions.js";
+import type { OperationVisitor } from "./operations.js";
+import { OperationTraverser } from "./operations.js";
+import type { PatternVisitor } from "./patterns.js";
+import { PatternTraverser } from "./patterns.js";
+import type { PrimitiveVisitor } from "./primitives.js";
+import { PrimitiveTraverser } from "./primitives.js";
+import type { StatementVisitor } from "./statements.js";
+import { StatementTraverser } from "./statements.js";
+import type { TypeVisitor } from "./types.js";
+import { TypeTraverser } from "./types.js";
+import type { TestingVisitor } from "./testing.js";
+import { TestingTraverser } from "./testing.js";
+import type { TypeClassVisitor } from "./typeclasses.js";
+import { TypeClassTraverser } from "./typeclasses.js";
 
 export * from "./base.js";
 export * from "./expressions.js";
@@ -32,7 +41,7 @@ export interface StrictVisitor<TReturn>
     TypeClassVisitor<TReturn> {}
 
 export type Visitor<TReturn> = Partial<StrictVisitor<TReturn>> & {
-  fallback: (node: ASTNode) => TReturn;
+  fallback(node: ASTNode): TReturn;
 };
 
 export class StopTraversalException extends Error {

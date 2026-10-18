@@ -125,7 +125,7 @@ export default tseslint.config(
         "error",
         "constructor",
       ],
-      "@typescript-eslint/method-signature-style": ["error", "property"],
+      "@typescript-eslint/method-signature-style": ["error", "method"],
       "@typescript-eslint/prefer-for-of": "error",
       "@typescript-eslint/prefer-optional-chain": "error",
       "@typescript-eslint/prefer-nullish-coalescing": "error",

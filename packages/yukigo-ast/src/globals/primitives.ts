@@ -1,6 +1,7 @@
-import { Visitor } from "../visitor/index.js";
-import { Expression } from "./expressions.js";
-import { ASTNode, SerializeNode, SourceLocation } from "./generics.js";
+import type { Visitor } from "../visitor/index.js";
+import type { Expression } from "./expressions.js";
+import type { SerializeNode, SourceLocation } from "./generics.js";
+import { ASTNode } from "./generics.js";
 
 export type YukigoPrimitive =
   | "YuNumber"
@@ -32,8 +33,8 @@ abstract class BasePrimitive<T> extends ASTNode {
    * Generic equality check.
    */
   public equals(other: Primitive): boolean {
-    if (this.constructor !== other.constructor) return false;
-    return this.value === (other as any).value;
+    if (this.constructor !== other.constructor) {return false;}
+    return this.value === other.value;
   }
 
   public toJSON(): SerializeNode {
@@ -138,14 +139,14 @@ export class ListPrimitive extends BasePrimitive<Expression[]> {
   }
 
   public override equals(other: Primitive): boolean {
-    if (!(other instanceof ListPrimitive)) return false;
-    if (this.value.length !== other.value.length) return false;
+    if (!(other instanceof ListPrimitive)) {return false;}
+    if (this.value.length !== other.value.length) {return false;}
 
     return this.value.every((elem, i) => {
       const otherElem = other.value[i];
-      if (!isYukigoPrimitive(otherElem)) return false;
+      if (!isYukigoPrimitive(otherElem)) {return false;}
       if ("equals" in elem && typeof elem.equals === "function")
-        return elem.equals(otherElem);
+        {return elem.equals(otherElem);}
 
       return elem === otherElem;
     });

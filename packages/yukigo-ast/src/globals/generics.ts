@@ -1,14 +1,14 @@
-import { Visitor } from "../visitor/index.js";
-import { Expression } from "./expressions.js";
-import { Statement } from "./statements.js";
+import type { Visitor } from "../visitor/index.js";
+import type { Expression } from "./expressions.js";
+import type { Statement } from "./statements.js";
 
 // Universal primitive value types
 
-type Metadata = Map<string, any>;
+type Metadata = Map<string, unknown>;
 
 export type SerializeNode = {
   type: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
@@ -18,18 +18,18 @@ export abstract class ASTNode {
   /** @hidden */
   public loc?: SourceLocation;
   /** @hidden */
-  public metadata: Metadata = new Map();
+  public metadata: Metadata;
 
   constructor(loc?: SourceLocation, metadata?: Metadata) {
     this.loc = loc;
-    this.metadata = metadata ?? new Map();
+    this.metadata = metadata ?? new Map<string, unknown>();
   }
 
-  public setMetadata(key: string, value: any): void {
+  public setMetadata(key: string, value: unknown): void {
     this.metadata.set(key, value);
   }
 
-  public getMetadata<T>(key: string): T | undefined {
+  public getMetadata(key: string): unknown {
     return this.metadata.get(key);
   }
 
@@ -37,24 +37,14 @@ export abstract class ASTNode {
     return this.metadata.has(key);
   }
 
-  public static [Symbol.hasInstance](instance: any): boolean {
-    if (!instance || typeof instance !== "object") return false;
-    let proto = Object.getPrototypeOf(instance);
-    while (proto) {
-      if (proto.constructor.name === this.name) return true;
-      proto = Object.getPrototypeOf(proto);
-    }
-    return false;
-  }
-
-  public is<T extends ASTNode>(nodeType: new (...args: any[]) => T): this is T {
-    return this instanceof nodeType || this.constructor.name === nodeType.name;
+  public is<T extends ASTNode>(nodeType: new (...args: never[]) => T): this is T {
+    return this instanceof nodeType;
   }
 
   /** @hidden */
   abstract accept<R>(visitor: Visitor<R>): R;
   protected dispatchVisit<R>(visitor: Visitor<R>, callback?: (node: this) => R): R {
-    return callback ? callback.call(visitor, this) : visitor.fallback(this)
+    return (callback != null) ? callback.call(visitor, this) : visitor.fallback(this)
   }
   /** @hidden */
   abstract toJSON(): SerializeNode;
@@ -68,7 +58,7 @@ export class SourceLocation {
     public line: number,
     public column: number,
   ) {}
-  public toJSON() {
+  public toJSON(): SerializeNode {
     return {
       type: "SourceLocation",
       line: this.line,
@@ -81,6 +71,6 @@ export type AST = Statement[];
 
 export interface YukigoParser {
   errors?: string[];
-  parse: (code: string) => AST;
-  parseExpression: (code: string) => Expression;
+  parse(code: string): AST;
+  parseExpression(code: string): Expression;
 }

@@ -1,11 +1,12 @@
-import { Expression } from "../globals/expressions.js";
-import {
-  ASTNode,
+import type { Expression } from "../globals/expressions.js";
+import type {
   SerializeNode,
-  SourceLocation,
+  SourceLocation} from "../globals/generics.js";
+import {
+  ASTNode
 } from "../globals/generics.js";
-import { Pattern } from "../globals/patterns.js";
-import { Visitor } from "../visitor/index.js";
+import type { Pattern } from "../globals/patterns.js";
+import type { Visitor } from "../visitor/index.js";
 
 /**
  * Represents function composition (e.g., f . g).

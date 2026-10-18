@@ -1,0 +1,100 @@
+import type { Visitor } from "../../visitor/index.js";
+import type { Expression } from "../expressions/expression.js";
+import type { SerializeNode, SourceLocation } from "../generics.js";
+import { ASTNode } from "../generics.js";
+import type { SymbolPrimitive } from "../primitives.js";
+import type { Type } from "../types.js";
+import type { Statement } from "./statement.js";
+
+/**
+ * Represents a variable usage or reference in an expression.
+ * @category Expressions
+ */
+export class Variable extends ASTNode {
+  /** @hidden */
+  public variableType?: Type;
+  /** @hidden */
+  public expression: Expression;
+  /** @hidden */
+  public identifier: SymbolPrimitive;
+
+  constructor(
+    identifier: SymbolPrimitive,
+    expression: Expression,
+    variableType?: Type,
+    loc?: SourceLocation,
+  ) {
+    super(loc);
+    this.identifier = identifier;
+    this.expression = expression;
+    this.variableType = variableType;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitVariable);
+  }
+  public toJSON(): SerializeNode {
+    return {
+      type: "Variable",
+      identifier: this.identifier.toJSON(),
+      expression: this.expression.toJSON(),
+      variableType: this.variableType?.toJSON(),
+    };
+  }
+}
+
+/**
+ * Represents an assignment operation, binding a value to a variable.
+ *
+ * @example
+ * count = count + 1
+ * @category Statements
+ */
+export class Assignment extends ASTNode {
+  /** @hidden */
+  public expression: Expression;
+  /** @hidden */
+  public identifier: SymbolPrimitive;
+
+  constructor(
+    identifier: SymbolPrimitive,
+    expression: Expression,
+    loc?: SourceLocation,
+  ) {
+    super(loc);
+    this.identifier = identifier;
+    this.expression = expression;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitAssignment);
+  }
+  public toJSON(): SerializeNode {
+    return {
+      type: "Assignment",
+      identifier: this.identifier.toJSON(),
+      expression: this.expression.toJSON(),
+    };
+  }
+}
+
+/**
+ * Represents a sequence of statements executed in order.
+ * @category Statements
+ */
+export class Sequence extends ASTNode {
+  /** @hidden */
+  public statements: Statement[];
+
+  constructor(statements: Statement[], loc?: SourceLocation) {
+    super(loc);
+    this.statements = statements;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitSequence);
+  }
+  public toJSON(): SerializeNode {
+    return {
+      type: "Sequence",
+      statements: this.statements.map((stmt) => stmt.toJSON()),
+    };
+  }
+}

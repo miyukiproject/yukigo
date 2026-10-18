@@ -1,0 +1,47 @@
+import type {
+  Application,
+  CompositionExpression,
+  Lambda,
+} from "../../paradigms/functional.js";
+import type { Exist, Findall, Forall, Not } from "../../paradigms/logic.js";
+import type { Implement, New, Self } from "../../paradigms/object.js";
+import type { Operation } from "../operators.js";
+import type { Primitive } from "../primitives.js";
+import type { For, Print, Sequence } from "../statements.js";
+import type { Assertion } from "../testing.js";
+import type { TypeCast } from "../types.js";
+import type {
+  ConsExpression,
+  ListComprehension,
+  RangeExpression,
+  TupleExpression,
+} from "./collections.js";
+import type { DataExpression } from "./data.js";
+import type { Guard, GuardedExpression, Otherwise } from "./guards.js";
+
+export type Expression =
+  | Primitive
+  | Operation
+  | TupleExpression
+  | Print
+  | Otherwise
+  | ConsExpression
+  | Self
+  | Sequence
+  | New
+  | Implement
+  | DataExpression
+  | CompositionExpression
+  | Lambda
+  | For
+  | Application
+  | Exist
+  | Forall
+  | Findall
+  | Not
+  | Guard
+  | GuardedExpression
+  | TypeCast
+  | ListComprehension
+  | RangeExpression
+  | Assertion;

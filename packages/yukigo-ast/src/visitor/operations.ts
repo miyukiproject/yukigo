@@ -1,5 +1,4 @@
-import { ASTNode } from "../globals/generics.js";
-import {
+import type {
   ArithmeticUnaryOperation,
   ArithmeticBinaryOperation,
   ListUnaryOperation,
@@ -13,7 +12,10 @@ import {
   BitwiseBinaryOperation,
   BitwiseUnaryOperation,
 } from "../globals/operators.js";
-import { TraverseBase, VisitorConstructor } from "./base.js";
+import type {
+  TraverserClass,
+  VisitorConstructor,
+} from "./base.js";
 
 export interface OperationVisitor<TReturn> {
   visitArithmeticUnaryOperation(node: ArithmeticUnaryOperation): TReturn;
@@ -30,21 +32,13 @@ export interface OperationVisitor<TReturn> {
   visitAssignOperation(node: AssignOperation): TReturn;
 }
 
-export function OperationTraverser<TBase extends VisitorConstructor<TraverseBase>>(
+export function OperationTraverser<TBase extends VisitorConstructor>(
   Base: TBase,
-) {
+): TraverserClass<TBase, OperationVisitor<void>> {
   abstract class OperationTraverser
     extends Base
     implements OperationVisitor<void>
   {
-    public traverseBinary(node: { left: ASTNode; right: ASTNode }): void {
-      node.left.accept(this);
-      node.right.accept(this);
-    }
-    public traverseUnary(node: { operand: ASTNode }): void {
-      node.operand.accept(this);
-    }
-
     visitArithmeticUnaryOperation(node: ArithmeticUnaryOperation): void {
       this.traverseUnary(node);
     }
@@ -82,5 +76,8 @@ export function OperationTraverser<TBase extends VisitorConstructor<TraverseBase
       this.traverseBinary(node);
     }
   }
-  return OperationTraverser;
+  return OperationTraverser as unknown as TraverserClass<
+    TBase,
+    OperationVisitor<void>
+  >;
 }

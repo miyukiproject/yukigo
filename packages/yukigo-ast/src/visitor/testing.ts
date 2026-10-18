@@ -1,4 +1,4 @@
-import {
+import type {
   Assert,
   Equality,
   Failure,
@@ -6,7 +6,7 @@ import {
   TestGroup,
   Truth,
 } from "../globals/testing.js";
-import { TraverseBase, VisitorConstructor } from "./base.js";
+import type { TraverserClass, VisitorConstructor } from "./base.js";
 
 export interface TestingVisitor<TReturn> {
   visitTestGroup(node: TestGroup): TReturn;
@@ -17,9 +17,9 @@ export interface TestingVisitor<TReturn> {
   visitFailure(node: Failure): TReturn;
 }
 
-export function TestingTraverser<TBase extends VisitorConstructor<TraverseBase>>(
+export function TestingTraverser<TBase extends VisitorConstructor>(
   Base: TBase,
-) {
+): TraverserClass<TBase, TestingVisitor<void>> {
   abstract class TestingTraverser extends Base implements TestingVisitor<void> {
     visitTestGroup(node: TestGroup): void {
       node.name.accept(this);
@@ -45,6 +45,9 @@ export function TestingTraverser<TBase extends VisitorConstructor<TraverseBase>>
       node.func.accept(this);
       node.message.accept(this);
     }
-  };
-  return TestingTraverser
+  }
+  return TestingTraverser as unknown as TraverserClass<
+    TBase,
+    TestingVisitor<void>
+  >;
 }

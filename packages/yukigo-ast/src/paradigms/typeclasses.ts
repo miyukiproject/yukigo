@@ -1,12 +1,13 @@
-import {
-  ASTNode,
+import type {
   SerializeNode,
-  SourceLocation,
+  SourceLocation} from "../globals/generics.js";
+import {
+  ASTNode
 } from "../globals/generics.js";
-import { Visitor } from "../visitor/index.js";
-import { SymbolPrimitive } from "../globals/primitives.js";
-import { TypeSignature, Type } from "../globals/types.js";
-import { Function } from "../globals/statements.js";
+import type { Visitor } from "../visitor/index.js";
+import type { SymbolPrimitive } from "../globals/primitives.js";
+import type { TypeSignature, Type } from "../globals/types.js";
+import type { Function } from "../globals/statements.js";
 
 /**
  * Represents a type class declaration.

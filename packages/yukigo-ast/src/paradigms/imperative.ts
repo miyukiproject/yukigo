@@ -1,8 +1,9 @@
-import { Expression } from "../globals/expressions.js";
-import { ASTNode, SerializeNode, SourceLocation } from "../globals/generics.js";
-import { SymbolPrimitive } from "../globals/primitives.js";
-import { Sequence, Equation, Variable } from "../globals/statements.js";
-import { Visitor } from "../visitor/index.js";
+import type { Expression } from "../globals/expressions.js";
+import type { SerializeNode, SourceLocation } from "../globals/generics.js";
+import { ASTNode } from "../globals/generics.js";
+import type { SymbolPrimitive } from "../globals/primitives.js";
+import type { Sequence, Equation, Variable } from "../globals/statements.js";
+import type { Visitor } from "../visitor/index.js";
 
 /**
  * Represents the main entry point of a program.
@@ -72,13 +73,13 @@ export class Procedure extends ASTNode {
  */
 export class Structure extends ASTNode {
   /** @hidden */
-  public elements: (Variable | Structure)[];
+  public elements: Array<Variable | Structure>;
   /** @hidden */
   public identifier: SymbolPrimitive;
 
   constructor(
     identifier: SymbolPrimitive,
-    elements: (Variable | Structure)[],
+    elements: Array<Variable | Structure>,
     loc?: SourceLocation
   ) {
     super();
