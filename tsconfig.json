@@ -24,6 +24,9 @@
     },
     {
       "path": "./packages/yukigo-e2e"
+    },
+    {
+      "path": "./packages/yukigo-zu"
     }
   ]
 }
