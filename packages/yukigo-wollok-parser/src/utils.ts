@@ -1,18 +1,16 @@
 import {
   BindCommand,
-  ExecutionCommand,
+  type ExecutionCommand,
   StepCommand,
-} from "../../yukigo/dist/interpreter/components/kernel/commands.js";
-import { RuntimeContext } from "../../yukigo/dist/interpreter/components/RuntimeContext.js";
-import {
+  RuntimeContext,
   YuValue,
   RuntimeObject,
   YuBoolean,
   YuNil,
   YuNumber,
   YuString,
-} from "../../yukigo/dist/interpreter/primitives/index.js";
-import { NativeExtension } from "../../yukigo/dist/interpreter/utils.js";
+  type NativeExtension,
+} from "yukigo";
 
 function isExecutionCommand(value: any): value is ExecutionCommand {
   return (

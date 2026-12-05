@@ -26,6 +26,7 @@
     "wollok-ts": "^4.2.3"
   },
   "peerDependencies": {
-    "yukigo-ast": "^0.3.6"
+    "yukigo-ast": "^0.3.6",
+    "yukigo": "^0.3.6"
   }
 }

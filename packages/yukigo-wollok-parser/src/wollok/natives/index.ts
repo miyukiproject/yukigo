@@ -1,21 +1,19 @@
 import {
   BindCommand,
-  ExecutionCommand,
+  type ExecutionCommand,
   RaiseCommand,
   StepCommand,
-} from "../../../../yukigo/dist/interpreter/components/kernel/commands.js";
-import { RuntimeContext } from "../../../../yukigo/dist/interpreter/components/RuntimeContext.js";
-import { InterpreterError } from "../../../../yukigo/dist/interpreter/errors.js";
-import {
+  RuntimeContext,
+  InterpreterError,
   isRuntimeObject,
   RuntimeFunction,
   YuArray,
   YuBoolean,
   YuNumber,
   YuString,
-} from "../../../../yukigo/dist/interpreter/primitives/index.js";
-import { YuValue } from "../../../../yukigo/dist/interpreter/primitives/YuValue.js";
-import { error } from "../../../../yukigo/dist/interpreter/utils.js";
+  type YuValue,
+  error,
+} from "yukigo";
 import game from "./game.js";
 import lang from "./lang.js";
 import lib from "./lib.js";

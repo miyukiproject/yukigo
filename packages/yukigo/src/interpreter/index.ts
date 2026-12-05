@@ -9,6 +9,16 @@ import { YuValue } from "./primitives/index.js";
 import { InterpreterConfig } from "../utils/helpers.js";
 import { InterpreterVisitor } from "./components/evaluators/index.js";
 export * from "./primitives/index.js";
+export * from "./components/kernel/commands.js";
+export * from "./errors.js";
+export {
+  RuntimeContext,
+  DefaultConfiguration,
+  type EvaluatorFactory,
+  type LogicState,
+} from "./components/RuntimeContext.js";
+export type { YukigoHook } from "./components/hooks/YukigoHook.js";
+export { raise, error, type NativeExtension } from "./utils.js";
 
 export type Bindings = [string, YuValue][];
 

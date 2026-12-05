@@ -18,12 +18,12 @@ import nativeSpecs, {
   CorePrimitiveExtensions,
 } from "./wollok/natives/index.js";
 import {
+  Interpreter,
+  StepCommand,
   YuBoolean,
   YuString,
-} from "../../yukigo/dist/interpreter/primitives/index.js";
-import { StepCommand } from "../../yukigo/dist/interpreter/components/kernel/commands.js";
-import { Interpreter } from "yukigo";
-import { YukigoHook } from "../../yukigo/dist/interpreter/components/hooks/YukigoHook.js";
+  type YukigoHook,
+} from "yukigo";
 
 class UnexpectedToken extends Error {
   constructor(line: number, column: number, expectation: string) {
