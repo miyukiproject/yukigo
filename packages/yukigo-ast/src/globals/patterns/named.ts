@@ -21,7 +21,11 @@ export class VariablePattern extends NamedPattern<SymbolPrimitive> {
   }
 }
 
-type LiteralPrimitive = Exclude<Primitive, ListPrimitive>;
+/**
+ * Any primitive that can appear as a literal pattern (every primitive except lists).
+ */
+export type LiteralPrimitive = Exclude<Primitive, ListPrimitive>;
+
 /**
  * Represents a pattern that matches an exact literal value.
  * @category Patterns

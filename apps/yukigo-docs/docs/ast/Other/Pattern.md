@@ -1,0 +1,3 @@
+# Type Alias: Pattern
+
+> **Pattern** = [`VariablePattern`](../Patterns/VariablePattern.md) \| [`LiteralPattern`](../Patterns/LiteralPattern.md) \| [`ApplicationPattern`](../Patterns/ApplicationPattern.md) \| [`TuplePattern`](../Patterns/TuplePattern.md) \| [`ListPattern`](../Patterns/ListPattern.md) \| [`FunctorPattern`](../Patterns/FunctorPattern.md) \| [`AsPattern`](../Patterns/AsPattern.md) \| [`WildcardPattern`](../Patterns/WildcardPattern.md) \| [`ConstructorPattern`](../Patterns/ConstructorPattern.md) \| [`UnionPattern`](../Patterns/UnionPattern.md) \| [`ConsPattern`](../Patterns/ConsPattern.md) \| [`TypePattern`](../Patterns/TypePattern.md)

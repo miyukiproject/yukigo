@@ -4,7 +4,10 @@ import type { Statement } from "./statements.js";
 
 // Universal primitive value types
 
-type Metadata = Map<string, unknown>;
+/**
+ * Arbitrary key/value data attached to an AST node.
+ */
+export type Metadata = Map<string, unknown>;
 
 export type SerializeNode = {
   type: string;

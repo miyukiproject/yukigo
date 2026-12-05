@@ -2,6 +2,7 @@ import { defineConfig } from "vitepress";
 import tailwindcss from "@tailwindcss/vite";
 import { existsSync, readdirSync } from "fs";
 import path from "path";
+import { viteOptions } from "./viteConfig";
 
 const NODES_DIR = path.resolve(__dirname, "../ast");
 
@@ -15,6 +16,7 @@ const CATEGORY_ORDER = [
   "Logic",
   "OOP",
   "Operators",
+  "Other",
 ];
 
 function getAstSidebar() {
@@ -167,6 +169,7 @@ export default defineConfig({
     "Un analizador de código estático e intérprete universal, multiparadigma y multilenguaje",
   vite: {
     plugins: [tailwindcss() as any],
+    ...viteOptions,
   },
   locales: {
     root: {
@@ -177,7 +180,7 @@ export default defineConfig({
         nav: [
           { text: "Inicio", link: "/es/" },
           { text: "Docs", link: "/es/getting-started" },
-          { text: "AST", link: "/es/ast/README" },
+          { text: "AST", link: "/ast/README" },
         ],
         sidebar: buildSidebar("es"),
         socialLinks,
@@ -193,7 +196,7 @@ export default defineConfig({
         nav: [
           { text: "Home", link: "/en/" },
           { text: "Docs", link: "/en/getting-started" },
-          { text: "AST", link: "en/ast/README" },
+          { text: "AST", link: "/ast/README" },
         ],
         sidebar: buildSidebar("en"),
         socialLinks,

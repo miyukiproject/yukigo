@@ -202,7 +202,7 @@ Accedemos al símbolo `%variable` con `d[0]` y luego a su valor desde el token d
 
 Yukigo provee una colección de nodos AST para construir tu parser más rápido y de forma compatible. `SymbolPrimitive` es el nodo que representa símbolos como variables.
 
-> Podés consultar la referencia del AST de Yukigo [aquí](/en/ast/README).
+> Podés consultar la referencia del AST de Yukigo [aquí](/ast/README).
 
 La salida que retorna la regla va a estar disponible para otras reglas que usen el no-terminal. Por ejemplo:
 ```ne

@@ -13,7 +13,7 @@ Si cargamos ese código en el `Interpreter` y evaluamos la siguiente expresión:
 describeNumber 0
 ```
 
-Va a coincidir con la primera ecuacion, donde `0` es un [LiteralPattern](/en/ast/Patterns/LiteralPattern.md):
+Va a coincidir con la primera ecuacion, donde `0` es un [LiteralPattern](/ast/Patterns/LiteralPattern.md):
 ```text
 [EnvBuilder] Defining function: `describeNumber`
 [FunctionRuntime] Applying function: `describeNumber` with args: [ '0' ]
@@ -28,7 +28,7 @@ Pero si probamos con otro número:
 describeNumber 10
 ```
 
-El `Interpreter` no va a coincidir con `0`, sino que va a **vincular** `x -> 10` porque `x` es un [VariablePattern](/en/ast/Patterns/VariablePattern.md):
+El `Interpreter` no va a coincidir con `0`, sino que va a **vincular** `x -> 10` porque `x` es un [VariablePattern](/ast/Patterns/VariablePattern.md):
 ```text
 [EnvBuilder] Defining function: `describeNumber`
 [FunctionRuntime] Applying function: `describeNumber` with args: [ '10' ]
