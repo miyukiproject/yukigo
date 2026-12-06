@@ -10,7 +10,7 @@ import {
 } from "yukigo-ast";
 import * as parse from "wollok-ts/dist/parser.js";
 import { WollokToYukigoTransformer } from "./transformer.js";
-import { lang, lib } from "./generated/stdlib.js";
+import { lang, lib, mirror } from "./generated/stdlib.js";
 import { Failure } from "parsimmon";
 import { buildWollokNativeProviders } from "./utils.js";
 import nativeSpecs, {
@@ -36,7 +36,7 @@ export class YukigoWollokParser implements YukigoParser {
   private prelude: AST;
 
   constructor() {
-    const preludeParseRes = parse.File("example").parse([lang, lib].join("\n"));
+    const preludeParseRes = parse.File("example").parse([lang, lib, mirror].join("\n"));
 
     if (preludeParseRes.status === false)
       throw this.handleUnexpectedToken(preludeParseRes);

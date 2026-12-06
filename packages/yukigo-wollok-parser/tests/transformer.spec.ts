@@ -245,6 +245,21 @@ describe("WollokToYukigoTransformer", () => {
 
       expect(result.extendsSymbol.value).to.equal("Exception");
     });
+
+    it("should make a Class without superclass inherit from Object", () => {
+      const result = transformNode(wollokClass("MyClass", [], [])) as Yu.Class;
+      expect(result.extendsSymbol?.value).to.equal("Object");
+    });
+
+    it("should not give Object a superclass", () => {
+      const result = transformNode(wollokClass("Object", [], [])) as Yu.Class;
+      expect(result.extendsSymbol).to.be.undefined;
+    });
+
+    it("should not give a Mixin a superclass", () => {
+      const result = transformNode(mixin("MyMixin", [])) as Yu.Class;
+      expect(result.extendsSymbol).to.be.undefined;
+    });
   });
 
   describe("SourceMap/SourceLocation", () => {

@@ -10,7 +10,10 @@ import {
   YuNumber,
   YuString,
   type NativeExtension,
+  isRuntimeObject,
 } from "yukigo";
+import { Singleton } from "./wollok/model.js";
+import { ANONYMOUS_OBJECT_PREFIX } from "./transformer.js";
 
 function isExecutionCommand(value: any): value is ExecutionCommand {
   return (
@@ -108,9 +111,8 @@ export class WollokNativeBridge {
       }
     }
 
-    const instance = (classDef as any).instantiate(
-      "instance_" + Math.random().toString(36).substring(7),
-    );
+    // Same convention as yukigo's `new`: instances are identified by their class.
+    const instance = (classDef as any).instantiate(shortName);
 
     for (const [fieldName, yuValue] of Object.entries(initialFields)) {
       instance.setField(fieldName, yuValue);
@@ -140,10 +142,27 @@ type WollokNativeFunction = (
   ctx: any,
 ) => Generator<any, any, any>;
 
+/**
+ * A named Wollok object (`object pepita {}`) is a RuntimeObject whose identifier
+ * is its own name and whose className is its superclass. Instances created with
+ * `new` use the class name for both. Anonymous objects get a generated name from
+ * the transformer and behave like plain instances of their superclass.
+ */
+function isNamedObject(arg: YuValue): boolean {
+  return (
+    isRuntimeObject(arg) &&
+    arg.identifier !== arg.className &&
+    !arg.identifier.startsWith(ANONYMOUS_OBJECT_PREFIX)
+  );
+}
+
 function toWollokFacade(arg: any): any {
   if (!arg || typeof arg !== "object") return arg;
   const innerVal = typeof arg.value !== "undefined" ? arg.value : arg;
-  const objectName = arg.className || arg.identifier || "Object";
+  const namedObject = isNamedObject(arg);
+  const objectName = namedObject
+    ? arg.identifier
+    : arg.className || arg.identifier || "Object";
   return {
     id: arg.id,
     innerNumber: typeof innerVal === "number" ? innerVal : arg.innerNumber,
@@ -169,7 +188,7 @@ function toWollokFacade(arg: any): any {
     module: {
       fullyQualifiedName: objectName,
       name: objectName,
-      is: () => true,
+      is: (kind: unknown) => kind === Singleton && namedObject,
     },
   };
 }
