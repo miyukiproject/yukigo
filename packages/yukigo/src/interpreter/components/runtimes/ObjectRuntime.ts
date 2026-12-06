@@ -14,6 +14,7 @@ import {
 } from "../../primitives/index.js";
 import { error, raise } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
+import type { RedefinableOperator } from "../../../utils/helpers.js";
 import {
   ExecutionCommand,
   BindCommand,
@@ -81,6 +82,33 @@ export class ObjectRuntime {
         return new StepCommand(res);
       },
     );
+  }
+
+  /**
+   * If the language lets objects redefine `operator` (see
+   * `InterpreterConfig.operatorSelectors`) and `left` is an object that
+   * understands its selector, sends the operation to it as a message.
+   * Returns undefined otherwise, so the caller falls back to the native
+   * operation.
+   */
+  public sendOperatorMessage(
+    operator: string,
+    left: YuValue,
+    right: YuValue,
+  ): ExecutionCommand | undefined {
+    const selectors = this.context.config.operatorSelectors;
+    const selector = selectors?.[operator as RedefinableOperator];
+    if (selector === undefined || !isRuntimeObject(left)) {
+      return undefined;
+    }
+    const chain = this.getResolutionChain(left);
+    const match =
+      this.findMethodInChain(chain, `${selector}/1`) ??
+      this.findMethodInChain(chain, selector);
+    if (match === undefined) {
+      return undefined;
+    }
+    return this.dispatch(left, selector, [right]);
   }
 
   /**

@@ -15,6 +15,7 @@ import {
   YuNil,
   type YuValue,
   type RuntimeObject,
+  EqualityComparer,
   error,
 } from "yukigo";
 import game from "./game.js";
@@ -62,10 +63,10 @@ export const CorePrimitiveExtensions: Record<
     return new StepCommand(receiver.items[receiver.items.length - 1]);
   },
 
-  "YuArray.remove": (receiver: YuArray, args) => {
+  "YuArray.remove": (receiver: YuArray, args, ctx) => {
     const removeNext = (idx: number): ExecutionCommand => {
       if (idx >= receiver.items.length) return new StepCommand(receiver);
-      return new BindCommand(receiver.items[idx].equals(args[0]), (eq) => {
+      return new BindCommand(EqualityComparer.compare(receiver.items[idx], args[0], ctx), (eq) => {
         if (eq instanceof YuBoolean && eq.value) {
           receiver.items.splice(idx, 1);
           return new StepCommand(receiver);
@@ -76,11 +77,11 @@ export const CorePrimitiveExtensions: Record<
     return removeNext(0);
   },
 
-  "YuArray.contains": (receiver: YuArray, args) => {
+  "YuArray.contains": (receiver: YuArray, args, ctx) => {
     const checkNext = (idx: number): ExecutionCommand => {
       if (idx >= receiver.items.length)
         return new StepCommand(new YuBoolean(false));
-      return new BindCommand(receiver.items[idx].equals(args[0]), (eq) => {
+      return new BindCommand(EqualityComparer.compare(receiver.items[idx], args[0], ctx), (eq) => {
         if (eq instanceof YuBoolean && eq.value)
           return new StepCommand(new YuBoolean(true));
         return checkNext(idx + 1);
@@ -240,7 +241,7 @@ export const CorePrimitiveExtensions: Record<
     return new StepCommand(receiver.items[0]);
   },
 
-  "YuArray.asSet": (receiver: YuArray) => {
+  "YuArray.asSet": (receiver: YuArray, _args, ctx) => {
     const uniqueItems: YuValue[] = [];
     const checkUnique = (itemIdx: number): ExecutionCommand => {
       if (itemIdx >= receiver.items.length) {
@@ -252,7 +253,7 @@ export const CorePrimitiveExtensions: Record<
           uniqueItems.push(item);
           return checkUnique(itemIdx + 1);
         }
-        return new BindCommand(uniqueItems[uniqueIdx].equals(item), (eq) => {
+        return new BindCommand(EqualityComparer.compare(uniqueItems[uniqueIdx], item, ctx), (eq) => {
           if (eq instanceof YuBoolean && eq.value) {
             return checkUnique(itemIdx + 1);
           }

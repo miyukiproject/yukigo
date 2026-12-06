@@ -65,6 +65,19 @@ describe("Operators defined as Wollok methods", () => {
     expect(evaluate("new Plata(monto = 2) == new Plata(monto = 2)")).to.equal("true");
   });
 
+  it("uses the == defined by the object in collections", () => {
+    expect(
+      evaluate("[new Plata(monto = 2)].contains(new Plata(monto = 2))"),
+    ).to.equal("true");
+    expect(
+      evaluate("[new Plata(monto = 2), new Plata(monto = 2)].asSet().size()"),
+    ).to.equal("1");
+    expect(
+      evaluate("[new Plata(monto = 2)].remove(new Plata(monto = 2)).size()"),
+    ).to.equal("0");
+    expect(evaluate("[pepita].contains(pepona)")).to.equal("false");
+  });
+
   it("keeps identity semantics for objects without operators", () => {
     expect(evaluate("pepita == pepita")).to.equal("true");
     expect(evaluate("pepita == pepona")).to.equal("false");

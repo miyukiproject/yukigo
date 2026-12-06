@@ -51,37 +51,7 @@ import { YukigoKernel } from "../kernel/index.js";
 import { EqualityComparer } from "../EqualityComparer.js";
 import { boolean, Environment, error, isTrue, raise } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
-import type { RedefinableOperator } from "../../../utils/helpers.js";
 import { getLogicEngine } from "./utils.js";
-
-/**
- * If the language lets objects redefine `operator` (see
- * `InterpreterConfig.operatorSelectors`) and `left` is an object that
- * understands its selector, the operation is sent to it as a message.
- * Returns undefined otherwise, so the caller falls back to the native
- * operation.
- */
-const sendOperatorMessage = (
-  evaluator: EvaluatorBase,
-  operator: string,
-  left: YuValue,
-  right: YuValue,
-): ExecutionCommand | undefined => {
-  const selectors = evaluator.context.config.operatorSelectors;
-  const selector = selectors?.[operator as RedefinableOperator];
-  if (selector === undefined || !(left instanceof RuntimeObject)) {
-    return undefined;
-  }
-  const objRuntime = evaluator.context.objRuntime;
-  const chain = objRuntime.getResolutionChain(left);
-  const match =
-    objRuntime.findMethodInChain(chain, `${selector}/1`) ??
-    objRuntime.findMethodInChain(chain, selector);
-  if (match === undefined) {
-    return undefined;
-  }
-  return objRuntime.dispatch(left, selector, [right]);
-};
 
 const processBinary = <T extends YuValue>(
   evaluator: EvaluatorBase,
@@ -96,8 +66,7 @@ const processBinary = <T extends YuValue>(
         return new BindCommand(
           evaluator.context.forceValue(rawRight),
           (right) => {
-            const message = sendOperatorMessage(
-              evaluator,
+            const message = evaluator.context.objRuntime.sendOperatorMessage(
               node.operator,
               left,
               right,
@@ -306,8 +275,7 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
             return new BindCommand(
               this.context.forceValue(rawRight),
               (right) => {
-                const message = sendOperatorMessage(
-                  this,
+                const message = this.context.objRuntime.sendOperatorMessage(
                   node.operator,
                   left,
                   right,
