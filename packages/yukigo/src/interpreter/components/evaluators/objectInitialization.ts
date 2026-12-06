@@ -72,7 +72,9 @@ const evaluateInitializer = (
 ): ExecutionCommand => {
   const savedEnv = ctx.env;
   ctx.setEnv({ head: target.createInitializerScope(), tail: ctx.globalEnv() });
-  const restoreAndRaise = (exception: YuValue | InterpreterError) => {
+  const restoreAndRaise = (
+    exception: YuValue | InterpreterError,
+  ): ExecutionCommand => {
     ctx.setEnv(savedEnv);
     return new RaiseCommand(exception);
   };
