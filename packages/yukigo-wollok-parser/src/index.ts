@@ -8,10 +8,9 @@ import {
   UnguardedBody,
   YukigoParser,
 } from "yukigo-ast";
-import { parse } from "wollok-ts";
+import * as parse from "wollok-ts/dist/parser.js";
 import { WollokToYukigoTransformer } from "./transformer.js";
-import { lib } from "./wollok/lib.js";
-import { lang } from "./wollok/lang.js";
+import { lang, lib } from "./generated/stdlib.js";
 import { Failure } from "parsimmon";
 import { buildWollokNativeProviders } from "./utils.js";
 import nativeSpecs, {
