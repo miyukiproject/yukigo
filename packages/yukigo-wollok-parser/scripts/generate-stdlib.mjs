@@ -32,16 +32,6 @@ const outFile = join(
 const MODULES = ["lang", "lib", "mirror"];
 
 const PATCHES = [
-
-  {
-    module: "lang",
-    reason:
-      "yukigo cannot read sibling properties while initializing a property, " +
-      "so daysOfWeek would be nil.",
-    find: "  const property daysOfWeek = [monday, tuesday, wednesday, thursday, friday, saturday, sunday]\n",
-    replace:
-      '  const property daysOfWeek = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]\n',
-  },
   {
     module: "lang",
     reason:

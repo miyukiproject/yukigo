@@ -1,4 +1,14 @@
-import { RuntimeClass, YuValue } from "../../primitives/index.js";
+import type { ASTNode } from "yukigo-ast";
+import {
+  RuntimeClass,
+  type RuntimeObject,
+  type YuValue,
+} from "../../primitives/index.js";
+import {
+  BindCommand,
+  type ExecutionCommand,
+  StepCommand,
+} from "../kernel/commands.js";
 import { LogicEngine } from "../logic/LogicEngine.js";
 import { RuntimeContext } from "../RuntimeContext.js";
 import { EvaluatorBase } from "./BaseEvaluator.js";
@@ -61,4 +71,20 @@ export const getClassFields = (
   };
   collect(classDef);
   return fields;
+};
+
+/**
+ * Evaluates a field initializer of "target" with "self" and the fields already set in scope
+ */
+export const evaluateInitializer = (
+  evaluator: EvaluatorBase,
+  ctx: RuntimeContext,
+  target: RuntimeObject,
+  expr: ASTNode,
+): ExecutionCommand => {
+  ctx.pushEnv(target.createInitializerScope());
+  return new BindCommand(evaluator.evaluate(expr), (value) => {
+    ctx.popEnv();
+    return new StepCommand(value);
+  });
 };

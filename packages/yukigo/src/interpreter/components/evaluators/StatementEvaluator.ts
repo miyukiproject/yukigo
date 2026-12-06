@@ -45,8 +45,12 @@ import {
 import { InterpreterError } from "../../errors.js";
 import { boolean, Environment, isTrue } from "../../utils.js";
 import { OOPCollector } from "../EnvBuilder.js";
-import { RuntimeContext } from "../RuntimeContext.js";
-import { getClassFields, getClassInitializers, getLogicEngine } from "./utils.js";
+import {
+  evaluateInitializer,
+  getClassFields,
+  getClassInitializers,
+  getLogicEngine,
+} from "./utils.js";
 
 export function StatementEvaluator<
   TBase extends EvaluatorConstructor<EvaluatorBase>,
@@ -340,10 +344,13 @@ export function StatementEvaluator<
           return evaluateClassInitializers(classDef, keys, keyIndex + 1);
         }
         const expr = classInitializers.get(key);
-        return new BindCommand(this.evaluate(expr), (val) => {
-          runtimeObject.setField(key, val);
-          return evaluateClassInitializers(classDef, keys, keyIndex + 1);
-        });
+        return new BindCommand(
+          evaluateInitializer(this, this.context, runtimeObject, expr),
+          (val) => {
+            runtimeObject.setField(key, val);
+            return evaluateClassInitializers(classDef, keys, keyIndex + 1);
+          },
+        );
       };
 
       let classInitializers: Map<string, any> = new Map();

@@ -64,6 +64,19 @@ export class RuntimeObject extends YuValue {
   public hasMethod(name: string): boolean {
     return this.methods.has(name);
   }
+  /**
+   * Scope for evaluating field initializers: "self" plus the fields set so far,
+   * so an initializer can read sibling fields
+   */
+  public createInitializerScope(): Map<string, YuValue> {
+    const scope = new Map<string, YuValue>();
+    scope.set("self", this);
+    for (const [key, val] of this.fields) {
+      scope.set(key, val);
+    }
+    return scope;
+  }
+
   public createDispatchScope(match: OOPMatch, targetName: YuValue) {
     const objectScope = new Map<string, YuValue>();
 
