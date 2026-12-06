@@ -46,6 +46,13 @@ describe("Operators defined as Wollok methods", () => {
     expect(evaluate(`${date(1)} == ${date(2)}`)).to.equal("false");
   });
 
+  it("derives != from the == defined by the object", () => {
+    expect(evaluate(`${date(1)} != ${date(1)}`)).to.equal("false");
+    expect(evaluate(`${date(1)} != ${date(2)}`)).to.equal("true");
+    expect(evaluate("new Plata(monto = 2) != new Plata(monto = 2)")).to.equal("false");
+    expect(evaluate("new Plata(monto = 2) != new Plata(monto = 5)")).to.equal("true");
+  });
+
   it("subtracts dates", () => {
     expect(evaluate(`${date(10)} - ${date(1)}`)).to.equal("9");
   });
