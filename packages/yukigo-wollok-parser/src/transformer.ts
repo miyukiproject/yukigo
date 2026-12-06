@@ -30,6 +30,7 @@ import {
   Program,
 } from "wollok-ts/dist/model.js";
 import type { List } from "wollok-ts/dist/extensions.js";
+import type { InterpreterConfig } from "yukigo";
 
 const ARITHMETIC_BINARY_OPS: Record<string, Yu.ArithmeticBinaryOperator> = {
   "+": "Plus",
@@ -51,6 +52,21 @@ const COMPARISON_OPS: Record<string, Yu.ComparisonOperatorType> = {
   "<": "LessThan",
   like: "Similar",
 };
+
+/** Identity and `like` keep their native meaning: objects cannot redefine them. */
+const NON_REDEFINABLE_OPS = new Set<string>(["Same", "NotSame", "Similar"]);
+
+/**
+ * The operators a Wollok object can redefine as methods (`method <(other)`),
+ * mapped to their selector. yukigo sends them as messages to objects that
+ * understand them; pass it as `InterpreterConfig.operatorSelectors`.
+ */
+export const operatorSelectors: InterpreterConfig["operatorSelectors"] =
+  Object.fromEntries(
+    [...Object.entries(ARITHMETIC_BINARY_OPS), ...Object.entries(COMPARISON_OPS)]
+      .filter(([, operator]) => !NON_REDEFINABLE_OPS.has(operator))
+      .map(([selector, operator]) => [operator, selector]),
+  );
 
 const LOGICAL_BINARY_OPS: Record<string, Yu.LogicalBinaryOperator> = {
   "&&": "And",

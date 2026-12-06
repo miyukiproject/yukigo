@@ -1,6 +1,10 @@
 import { expect } from "chai";
 import { Interpreter } from "yukigo";
-import { YukigoWollokParser, providers } from "../src/index";
+import {
+  YukigoWollokParser,
+  operatorSelectors,
+  providers,
+} from "../src/index";
 
 describe("Operators defined as Wollok methods", () => {
   const parser = new YukigoWollokParser();
@@ -23,6 +27,7 @@ describe("Operators defined as Wollok methods", () => {
   beforeEach(() => {
     interpreter = new Interpreter(parser.parse(program), {
       nativeProviders: providers,
+      operatorSelectors,
       mutability: true,
       lazyLoading: false,
     });

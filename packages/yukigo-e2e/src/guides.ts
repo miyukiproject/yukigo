@@ -1,6 +1,11 @@
 import { YukigoHaskellParser } from "yukigo-haskell-parser";
 import { YukigoPrologParser } from "yukigo-prolog-parser";
-import { YukigoWollokParser, providers, createWollokTestConfig } from "yukigo-wollok-parser";
+import {
+  YukigoWollokParser,
+  providers,
+  operatorSelectors,
+  createWollokTestConfig,
+} from "yukigo-wollok-parser";
 import { isRuntimeClass, YuString, type InterpreterConfig } from "yukigo";
 import { YukigoParser } from "yukigo-ast";
 
@@ -42,6 +47,7 @@ export const guideConfigs: Record<string, GuideConfig> = {
     studentParser: new YukigoWollokParser(),
     interpreterConfig: {
       nativeProviders: providers,
+      operatorSelectors,
       hooks: [
         {
           onInterpreterError: (error, ctx) => {

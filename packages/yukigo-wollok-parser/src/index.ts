@@ -9,7 +9,7 @@ import {
   YukigoParser,
 } from "yukigo-ast";
 import * as parse from "wollok-ts/dist/parser.js";
-import { WollokToYukigoTransformer } from "./transformer.js";
+import { WollokToYukigoTransformer, operatorSelectors } from "./transformer.js";
 import { lang, lib, mirror } from "./generated/stdlib.js";
 import { Failure } from "parsimmon";
 import { buildWollokNativeProviders } from "./utils.js";
@@ -223,4 +223,4 @@ function createWollokTestConfig(ast: AST): YukigoHook {
   };
 }
 
-export { providers, createWollokTestConfig };
+export { providers, operatorSelectors, createWollokTestConfig };

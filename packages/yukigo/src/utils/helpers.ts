@@ -3,6 +3,10 @@ import {
   InspectionRule,
   TargetSuffix,
 } from "../analyzer/index.js";
+import type {
+  ArithmeticBinaryOperator,
+  ComparisonOperatorType,
+} from "yukigo-ast";
 import { NativeExtension } from "../interpreter/utils.js";
 import { YukigoHook } from "../interpreter/components/hooks/YukigoHook.js";
 
@@ -27,6 +31,10 @@ type MulangInspection = {
 };
 
 export type LogicSearchMode = "first" | "all" | "stream";
+export type RedefinableOperator =
+  | ArithmeticBinaryOperator
+  | ComparisonOperatorType;
+
 export interface InterpreterConfig {
   nativeProviders: Map<string, NativeExtension>;
   lazyLoading: boolean;
@@ -34,6 +42,14 @@ export interface InterpreterConfig {
   outputMode: LogicSearchMode;
   mutability: boolean;
   hooks?: YukigoHook[];
+  /**
+   * Binary operators that objects of the language can redefine as methods,
+   * mapped to the selector of that method (e.g. `{ LessThan: "<" }`). When
+   * the left operand is an object that understands the selector, the
+   * operation is sent to it as a message. Unset for languages without
+   * user-definable operators.
+   */
+  operatorSelectors?: Partial<Record<RedefinableOperator, string>>;
 }
 
 const NEGATION_PREFIXES = new Set(["Not", "Except"]);

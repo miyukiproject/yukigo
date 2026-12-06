@@ -47,8 +47,14 @@ describe("Binary operators on objects", () => {
   const a = new SymbolPrimitive("a");
   const b = new SymbolPrimitive("b");
 
+  const operatorSelectors = {
+    LessThan: "<",
+    Equal: "==",
+    Plus: "+",
+  } as const;
+
   beforeEach(() => {
-    ctx = new RuntimeContext();
+    ctx = new RuntimeContext({ operatorSelectors });
     ctx.setEnv(createGlobalEnv());
     kernel = new YukigoKernel(new InterpreterVisitor(ctx));
 
@@ -83,6 +89,23 @@ describe("Binary operators on objects", () => {
 
     it("never redefines identity", () => {
       expect(run(new ComparisonOperation("Same", a, a))).to.equal(true);
+    });
+  });
+
+  describe("when the language does not configure operator selectors", () => {
+    it("keeps the native operation even if the object defines the method", () => {
+      const cls = ctx.env.head.get("WithOperators") as RuntimeClass;
+      const env = ctx.env;
+      ctx = new RuntimeContext();
+      ctx.setEnv(env);
+      kernel = new YukigoKernel(new InterpreterVisitor(ctx));
+      define("a", cls.instantiate("WithOperators"));
+      define("b", cls.instantiate("WithOperators"));
+
+      expect(run(new ComparisonOperation("Equal", a, b))).to.equal(false);
+      expect(() => run(new ComparisonOperation("LessThan", a, b))).to.throw(
+        /not comparable/,
+      );
     });
   });
 

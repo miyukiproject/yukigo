@@ -1,6 +1,10 @@
 import { expect } from "chai";
 import { Interpreter } from "yukigo";
-import { YukigoWollokParser, providers } from "../src/index";
+import {
+  YukigoWollokParser,
+  operatorSelectors,
+  providers,
+} from "../src/index";
 
 describe("Wollok stdlib running on yukigo", () => {
   const parser = new YukigoWollokParser();
@@ -20,6 +24,7 @@ describe("Wollok stdlib running on yukigo", () => {
   beforeEach(() => {
     interpreter = new Interpreter(parser.parse(program), {
       nativeProviders: providers,
+      operatorSelectors,
       mutability: true,
       lazyLoading: false,
     });

@@ -45,39 +45,21 @@ import {
   LazyList,
   RuntimeObject,
   YuBoolean,
-  YuNumber,
   YuValue,
 } from "../../primitives/index.js";
 import { YukigoKernel } from "../kernel/index.js";
 import { EqualityComparer } from "../EqualityComparer.js";
 import { boolean, Environment, error, isTrue, raise } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
+import type { RedefinableOperator } from "../../../utils/helpers.js";
 import { getLogicEngine } from "./utils.js";
 
 /**
- * Selectors of the binary operators an object can implement as methods
- * (e.g. a Wollok `method <(other)`). Identity (`===`, `!==`) is never
- * redefinable and always uses the native comparison.
- */
-const OPERATOR_SELECTORS: Partial<Record<string, string>> = {
-  Equal: "==",
-  NotEqual: "!=",
-  GreaterThan: ">",
-  GreaterOrEqualThan: ">=",
-  LessThan: "<",
-  LessOrEqualThan: "<=",
-  Plus: "+",
-  Minus: "-",
-  Multiply: "*",
-  Divide: "/",
-  Modulo: "%",
-  Power: "**",
-};
-
-/**
- * If `left` is an object that understands the operator's selector, the
- * operation is sent to it as a message. Returns undefined otherwise, so the
- * caller falls back to the native operation.
+ * If the language lets objects redefine `operator` (see
+ * `InterpreterConfig.operatorSelectors`) and `left` is an object that
+ * understands its selector, the operation is sent to it as a message.
+ * Returns undefined otherwise, so the caller falls back to the native
+ * operation.
  */
 const sendOperatorMessage = (
   evaluator: EvaluatorBase,
@@ -85,7 +67,8 @@ const sendOperatorMessage = (
   left: YuValue,
   right: YuValue,
 ): ExecutionCommand | undefined => {
-  const selector = OPERATOR_SELECTORS[operator];
+  const selectors = evaluator.context.config.operatorSelectors;
+  const selector = selectors?.[operator as RedefinableOperator];
   if (selector === undefined || !(left instanceof RuntimeObject)) {
     return undefined;
   }
@@ -343,42 +326,6 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
                       );
                     },
                   );
-                }
-
-                if (left instanceof RuntimeObject) {
-                  const objRuntime = this.context.objRuntime;
-                  const chain = objRuntime.getResolutionChain(left);
-                  const hasCompare =
-                    !!objRuntime.findMethodInChain(chain, "compare/1") ||
-                    !!objRuntime.findMethodInChain(chain, "compare");
-                  if (hasCompare) {
-                    return new BindCommand(
-                      this.context.objRuntime.dispatch(left, "compare", [
-                        right,
-                      ]),
-                      (compRes) => {
-                        if (compRes instanceof YuNumber) {
-                          const val = compRes.value;
-                          let isTrue = false;
-                          if (node.operator === "GreaterOrEqualThan")
-                            isTrue = val >= 0;
-                          else if (node.operator === "GreaterThan")
-                            isTrue = val > 0;
-                          else if (node.operator === "LessOrEqualThan")
-                            isTrue = val <= 0;
-                          else if (node.operator === "LessThan")
-                            isTrue = val < 0;
-                          return new StepCommand(new YuBoolean(isTrue));
-                        }
-                        return new RaiseCommand(
-                          new InterpreterError(
-                            "ComparisonOperation",
-                            "compare method did not return a number",
-                          ),
-                        );
-                      },
-                    );
-                  }
                 }
 
                 if (!ComparisonOperationTable[node.operator]) {
