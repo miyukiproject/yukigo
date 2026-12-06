@@ -68,6 +68,13 @@ const BITWISE_BINARY_OPS: Record<string, Yu.BitwiseBinaryOperator> = {
   ">>>": "BitwiseUnsignedRightShift",
 };
 
+/**
+ * yukigo keeps every Wollok entity in a single flat scope, so a fully
+ * qualified reference (`wollok.lang.Exception`) resolves to its simple name.
+ */
+const simpleName = (name: string): string =>
+  name.slice(name.lastIndexOf(".") + 1);
+
 function mapLocation(wollokNode: Node): Yu.SourceLocation | undefined {
   if (wollokNode.sourceMap && wollokNode.sourceMap.start) {
     return new Yu.SourceLocation(
@@ -197,7 +204,7 @@ export class WollokToYukigoTransformer {
 
   private visitNew(node: New): Yu.New {
     const className = new Yu.SymbolPrimitive(
-      node.instantiated.name,
+      simpleName(node.instantiated.name),
       mapLocation(node),
     );
     const args = (node.args || []).map((arg: any) => this.visit(arg));
@@ -302,7 +309,7 @@ export class WollokToYukigoTransformer {
 
     if (supertype && !isClosure) {
       const superclass = new Yu.SymbolPrimitive(
-        supertype.reference.name,
+        simpleName(supertype.reference.name),
         mapLocation(supertype),
       );
       (obj as any).extendsSymbol = superclass;
@@ -325,7 +332,7 @@ export class WollokToYukigoTransformer {
 
     const superclass = node.supertypes[0]
       ? new Yu.SymbolPrimitive(
-          node.supertypes[0].reference.name,
+          simpleName(node.supertypes[0].reference.name),
           mapLocation(node.supertypes[0]),
         )
       : undefined;
@@ -424,7 +431,7 @@ export class WollokToYukigoTransformer {
 
   private visitReference(node: Reference<any>): Yu.SymbolPrimitive | Yu.Self {
     if (node.name === "self") return new Yu.Self(mapLocation(node));
-    return new Yu.SymbolPrimitive(node.name, mapLocation(node));
+    return new Yu.SymbolPrimitive(simpleName(node.name), mapLocation(node));
   }
   private visitSelf(node: Self): Yu.Self {
     return new Yu.Self(mapLocation(node));

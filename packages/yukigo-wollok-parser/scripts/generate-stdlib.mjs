@@ -57,12 +57,6 @@ const PATCHES = [
     find: "class Date {\n",
     replace: "class Date {\n  method compare(aDate) native\n",
   },
-  {
-    module: "lib",
-    reason: "yukigo does not resolve fully qualified references.",
-    find: "class OtherValueExpectedException inherits wollok.lang.Exception {}",
-    replace: "class OtherValueExpectedException inherits Exception {}",
-  },
 ];
 
 const sources = Object.fromEntries(
