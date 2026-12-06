@@ -12,10 +12,9 @@ import * as parse from "wollok-ts/dist/parser.js";
 import { WollokToYukigoTransformer, operatorSelectors } from "./transformer.js";
 import { lang, lib, mirror } from "./generated/stdlib.js";
 import { Failure } from "parsimmon";
-import { buildWollokNativeProviders } from "./utils.js";
-import nativeSpecs, {
-  CorePrimitiveExtensions,
-} from "./wollok/natives/index.js";
+import { buildWollokNativeProviders } from "./natives/bridge.js";
+import { upstreamNatives } from "./natives/upstream.js";
+import { CorePrimitiveExtensions } from "./natives/primitiveExtensions.js";
 import {
   Interpreter,
   StepCommand,
@@ -174,7 +173,7 @@ function findMatchingBrace(str: string, openIndex: number): number {
   return -1;
 }
 
-const providers: Map<string, any> = buildWollokNativeProviders(nativeSpecs);
+const providers: Map<string, any> = buildWollokNativeProviders(upstreamNatives);
 for (const [key, impl] of Object.entries(CorePrimitiveExtensions)) {
   providers.set(key, impl);
 }
