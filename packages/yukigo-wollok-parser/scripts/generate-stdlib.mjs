@@ -31,16 +31,7 @@ const outFile = join(
 /** Modules loaded into the prelude, in order. */
 const MODULES = ["lang", "lib", "mirror"];
 
-const PATCHES = [
-  {
-    module: "lang",
-    reason:
-      "Comparison operators are not sent as messages to objects; yukigo compares " +
-      "them through compare(), which Date implements as a native.",
-    find: "class Date {\n",
-    replace: "class Date {\n  method compare(aDate) native\n",
-  },
-];
+const PATCHES = [];
 
 const sources = Object.fromEntries(
   MODULES.map((name) => [

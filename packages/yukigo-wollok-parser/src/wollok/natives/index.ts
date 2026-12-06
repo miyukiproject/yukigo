@@ -427,6 +427,22 @@ export const CorePrimitiveExtensions: Record<
     return new StepCommand(new YuString(receiver.value.toUpperCase()));
   },
 
+  // ==================== DATE ====================
+  // The upstream native compares field values by identity, which the native
+  // bridge cannot preserve: compare day, month and year by value instead.
+  "Date.==": (self: RuntimeObject, args) => {
+    const other = args[0];
+    if (!isRuntimeObject(other) || other.className !== self.className) {
+      return new StepCommand(new YuBoolean(false));
+    }
+    const sameField = (field: string) =>
+      (self.getField(field) as YuNumber).value ===
+      (other.getField(field) as YuNumber).value;
+    return new StepCommand(
+      new YuBoolean(["day", "month", "year"].every(sameField)),
+    );
+  },
+
   // ==================== RUNTIMEFUNCTION EXTENSIONS ====================
   "RuntimeFunction.apply": (receiver: RuntimeFunction, args, ctx) => {
     return ctx.funcRuntime.apply(receiver, args);

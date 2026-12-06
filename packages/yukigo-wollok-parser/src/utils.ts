@@ -156,6 +156,32 @@ function isNamedObject(arg: YuValue): boolean {
   );
 }
 
+interface ModuleFacade {
+  fullyQualifiedName: string;
+  name: string;
+  is: (kind: unknown) => boolean;
+}
+
+/**
+ * Natives compare modules by identity (`aDate.module !== self.module`), as
+ * wollok-ts does, so every object of the same class must share one module.
+ */
+const moduleFacades = new Map<string, ModuleFacade>();
+
+function moduleFacade(name: string, namedObject: boolean): ModuleFacade {
+  const key = `${namedObject ? "object" : "class"}:${name}`;
+  let module = moduleFacades.get(key);
+  if (!module) {
+    module = {
+      fullyQualifiedName: name,
+      name,
+      is: (kind: unknown) => kind === Singleton && namedObject,
+    };
+    moduleFacades.set(key, module);
+  }
+  return module;
+}
+
 function toWollokFacade(arg: any): any {
   if (!arg || typeof arg !== "object") return arg;
   const innerVal = typeof arg.value !== "undefined" ? arg.value : arg;
@@ -185,11 +211,7 @@ function toWollokFacade(arg: any): any {
       if (typeof arg.getField === "function") return arg.getField(fieldName);
       return arg.fields?.get(fieldName);
     },
-    module: {
-      fullyQualifiedName: objectName,
-      name: objectName,
-      is: (kind: unknown) => kind === Singleton && namedObject,
-    },
+    module: moduleFacade(objectName, namedObject),
   };
 }
 
