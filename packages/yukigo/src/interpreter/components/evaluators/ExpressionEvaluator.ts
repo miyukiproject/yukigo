@@ -53,6 +53,7 @@ import {
   getClassFields,
   getClassInitializers,
   getLogicEngine,
+  evaluateInitializer,
 } from "./utils.js";
 
 export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
@@ -363,9 +364,33 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       const instance = classDef.instantiate(node.identifier.value);
       instance.fields = getClassFields(classDef, this.context);
 
+      // Named arguments are assigned first; then fields not given as arguments
+      // are initialized in declaration order, seeing self and the fields so far
+      const givenFields = new Set<string>();
+
+      const initializers = getClassInitializers(classDef, this.context);
+      const initializerKeys = Array.from(initializers.keys());
+
+      const evaluateInitializers = (keyIndex: number): ExecutionCommand => {
+        if (keyIndex >= initializerKeys.length) {
+          return new StepCommand(instance);
+        }
+        const key = initializerKeys[keyIndex];
+        if (givenFields.has(key)) {
+          return evaluateInitializers(keyIndex + 1);
+        }
+        return new BindCommand(
+          evaluateInitializer(this, this.context, instance, initializers.get(key)),
+          (val) => {
+            instance.setField(key, val);
+            return evaluateInitializers(keyIndex + 1);
+          },
+        );
+      };
+
       const evaluateArgs = (index: number): ExecutionCommand => {
         if (index >= node.args.length) {
-          return new StepCommand(instance);
+          return evaluateInitializers(0);
         }
         const arg = node.args[index];
         if (
@@ -377,6 +402,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
             this.evaluate((arg as any).expression),
             (val) => {
               instance.setField(fieldName, val);
+              givenFields.add(fieldName);
               return evaluateArgs(index + 1);
             },
           );
@@ -384,22 +410,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         return evaluateArgs(index + 1);
       };
 
-      const initializers = getClassInitializers(classDef, this.context);
-      const initializerKeys = Array.from(initializers.keys());
-
-      const evaluateInitializers = (keyIndex: number): ExecutionCommand => {
-        if (keyIndex >= initializerKeys.length) {
-          return evaluateArgs(0);
-        }
-        const key = initializerKeys[keyIndex];
-        const expr = initializers.get(key);
-        return new BindCommand(this.evaluate(expr), (val) => {
-          instance.setField(key, val);
-          return evaluateInitializers(keyIndex + 1);
-        });
-      };
-
-      return evaluateInitializers(0);
+      return evaluateArgs(0);
     }
 
     visitListComprehension(node: ListComprehension): ExecutionCommand {

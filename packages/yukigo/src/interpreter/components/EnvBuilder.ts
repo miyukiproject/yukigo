@@ -342,6 +342,8 @@ class DeferredInitialization {
     expr: ASTNode,
     ctx: RuntimeContext,
   ): void {
+    // initializers see self and the fields set so far
+    ctx.pushEnv(this.runtimeObject.createInitializerScope());
     try {
       const rawResult = InterpreterVisitor.evaluateLiteral(expr, ctx);
       const evaluatedValue = this.resolveExecutionValue(rawResult, ctx);
@@ -349,6 +351,8 @@ class DeferredInitialization {
       this.runtimeObject.setField(fieldName, evaluatedValue);
     } catch (error) {
       this.logWarning(fieldName, error, ctx);
+    } finally {
+      ctx.popEnv();
     }
   }
 
