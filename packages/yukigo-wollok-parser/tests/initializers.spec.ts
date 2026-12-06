@@ -14,6 +14,45 @@ describe("Field initializers", () => {
   const evaluate = (interpreter: Interpreter, expression: string): string =>
     interpreter.evaluate(parser.parseExpression(expression)).toString();
 
+  describe("initialization order and scope", () => {
+    const program = `
+      object rosario {}
+      class Ave {
+        var property energia = 5
+        var property doble = energia * 2
+        var property ciudad = rosario
+        var property triple = self.calcular()
+        method calcular() = energia * 3
+      }
+      object fabrica {
+        method heredado() = object inherits Ave(energia = 10) {}
+        method propio() = object { var x = 5  var y = x + 1  method y() = y }
+        method conLocal() { const rosario = 99  return new Ave() }
+        method leerLocal() { const rosario = 99  return rosario }
+      }
+    `;
+    let interpreter: Interpreter;
+    beforeEach(() => {
+      interpreter = interpreterFor(program);
+    });
+
+    it("lets initializers read named arguments of new", () => {
+      expect(evaluate(interpreter, "new Ave(energia = 10).doble()")).to.equal("20");
+    });
+
+    it("lets anonymous objects read named arguments of their superclass", () => {
+      expect(evaluate(interpreter, "fabrica.heredado().doble()")).to.equal("20");
+    });
+
+    it("evaluates the own initializers of anonymous objects", () => {
+      expect(evaluate(interpreter, "fabrica.propio().y()")).to.equal("6");
+    });
+
+    it("lets initializers send messages to self", () => {
+      expect(evaluate(interpreter, "new Ave(energia = 2).triple()")).to.equal("6");
+    });
+  });
+
   describe("when an initializer fails inside a method call", () => {
     const program = `
       object rosario {}

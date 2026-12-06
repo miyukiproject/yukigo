@@ -14,7 +14,6 @@ import {
   Lambda,
   LetInExpression,
   ListComprehension,
-  NamedArgument,
   New,
   Not,
   Generator as YuGenerator,
@@ -53,8 +52,12 @@ import {
   getClassFields,
   getClassInitializers,
   getLogicEngine,
-  evaluateInitializer,
 } from "./utils.js";
+import {
+  initializationSteps,
+  initializeObject,
+  namedArguments,
+} from "./objectInitialization.js";
 
 export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
   Base: TBase,
@@ -364,53 +367,11 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       const instance = classDef.instantiate(node.identifier.value);
       instance.fields = getClassFields(classDef, this.context);
 
-      // Named arguments are assigned first; then fields not given as arguments
-      // are initialized in declaration order, seeing self and the fields so far
-      const givenFields = new Set<string>();
-
-      const initializers = getClassInitializers(classDef, this.context);
-      const initializerKeys = Array.from(initializers.keys());
-
-      const evaluateInitializers = (keyIndex: number): ExecutionCommand => {
-        if (keyIndex >= initializerKeys.length) {
-          return new StepCommand(instance);
-        }
-        const key = initializerKeys[keyIndex];
-        if (givenFields.has(key)) {
-          return evaluateInitializers(keyIndex + 1);
-        }
-        return new BindCommand(
-          evaluateInitializer(this, this.context, instance, initializers.get(key)),
-          (val) => {
-            instance.setField(key, val);
-            return evaluateInitializers(keyIndex + 1);
-          },
-        );
-      };
-
-      const evaluateArgs = (index: number): ExecutionCommand => {
-        if (index >= node.args.length) {
-          return evaluateInitializers(0);
-        }
-        const arg = node.args[index];
-        if (
-          arg instanceof NamedArgument ||
-          arg.constructor.name === "NamedArgument"
-        ) {
-          const fieldName = (arg as any).identifier.value;
-          return new BindCommand(
-            this.evaluate((arg as any).expression),
-            (val) => {
-              instance.setField(fieldName, val);
-              givenFields.add(fieldName);
-              return evaluateArgs(index + 1);
-            },
-          );
-        }
-        return evaluateArgs(index + 1);
-      };
-
-      return evaluateArgs(0);
+      const steps = initializationSteps(
+        getClassInitializers(classDef, this.context),
+        namedArguments(node.args),
+      );
+      return initializeObject(this, this.context, instance, steps);
     }
 
     visitListComprehension(node: ListComprehension): ExecutionCommand {

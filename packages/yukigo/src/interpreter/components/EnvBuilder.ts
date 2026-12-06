@@ -11,7 +11,6 @@ import {
   Object,
   Variable,
   Sequence,
-  NamedArgument,
 } from "yukigo-ast";
 import { RuntimeContext } from "./RuntimeContext.js";
 import { InterpreterError, UnexpectedNode } from "../errors.js";
@@ -27,6 +26,12 @@ import {
   YuValue,
 } from "../primitives/index.js";
 import { InterpreterVisitor } from "./evaluators/index.js";
+import {
+  evaluateStep,
+  type InitializationStep,
+  initializationSteps,
+  namedArguments,
+} from "./evaluators/objectInitialization.js";
 
 class NotValidPredicate extends InterpreterError {
   constructor(identifier: string) {
@@ -156,9 +161,12 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     );
 
     // Encolamos de forma declarativa la inicialización tardía delegando la tarea
-    const initializers = this.collectAllInitializers(node, collector);
+    const steps = initializationSteps(
+      this.collectAllInitializers(node, collector),
+      namedArguments((node as any).extendsArgs ?? []),
+    );
     this.deferredInitializations.push(
-      new DeferredInitialization(runtimeObject, initializers),
+      new DeferredInitialization(runtimeObject, steps),
     );
 
     this.ctx.defineGlobal(identifier, runtimeObject);
@@ -203,20 +211,6 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     // 2. Definiciones locales del propio Objeto
     for (const [k, expr] of collector.fieldInitializers.entries()) {
       initializers.set(k, expr);
-    }
-
-    // 3. Argumentos nombrados por constructor inline
-    const extendsArgs = (node as any).extendsArgs || [];
-    for (const arg of extendsArgs) {
-      if (
-        arg instanceof NamedArgument ||
-        arg.constructor.name === "NamedArgument"
-      ) {
-        initializers.set(
-          (arg as any).identifier.value,
-          (arg as any).expression,
-        );
-      }
     }
 
     return initializers;
@@ -325,48 +319,39 @@ export class EnvBuilderVisitor extends TraverseVisitor {
   }
 }
 
+/**
+ * Initializes a named object once every global is defined. Unlike `new`, a
+ * failing step does not abort the rest: the field keeps its placeholder and
+ * the other fields are still initialized.
+ */
 class DeferredInitialization {
   constructor(
     private runtimeObject: RuntimeObject,
-    private initializers: Map<string, ASTNode>,
+    private steps: InitializationStep[],
   ) {}
 
   public execute(ctx: RuntimeContext): void {
-    for (const [fieldName, expression] of this.initializers.entries()) {
-      this.initializeField(fieldName, expression, ctx);
+    for (const step of this.steps) {
+      this.runStep(step, ctx);
     }
   }
 
-  private initializeField(
-    fieldName: string,
-    expr: ASTNode,
-    ctx: RuntimeContext,
-  ): void {
-    // initializers see self and the fields set so far. The whole environment
-    // is restored afterwards: if the initializer fails inside a method call,
-    // the frames pushed by that call are never popped.
+  private runStep(step: InitializationStep, ctx: RuntimeContext): void {
+    // The whole environment is restored afterwards: if the step fails inside
+    // a method call, the frames pushed by that call are never popped.
     const savedEnv = ctx.env;
-    ctx.pushEnv(this.runtimeObject.createInitializerScope());
     try {
-      const rawResult = InterpreterVisitor.evaluateLiteral(expr, ctx);
-      const evaluatedValue = this.resolveExecutionValue(rawResult, ctx);
-
-      this.runtimeObject.setField(fieldName, evaluatedValue);
+      const visitor = new InterpreterVisitor(ctx);
+      const kernel = new YukigoKernel(visitor, "first");
+      const value = kernel.run(
+        evaluateStep(visitor, ctx, this.runtimeObject, step),
+      );
+      this.runtimeObject.setField(step.field, value);
     } catch (error) {
-      this.logWarning(fieldName, error, ctx);
+      this.logWarning(step.field, error, ctx);
     } finally {
       ctx.setEnv(savedEnv);
     }
-  }
-
-  private resolveExecutionValue(rawResult: any, ctx: RuntimeContext): YuValue {
-    // Si el resultado requiere ejecución diferida en el Kernel de Yukigo, lo resolvemos de forma atómica
-    if (rawResult && typeof rawResult.execute === "function") {
-      const visitor = new InterpreterVisitor(ctx);
-      const uniqueKernel = new YukigoKernel(visitor, "first");
-      return uniqueKernel.run(rawResult);
-    }
-    return rawResult;
   }
 
   private logWarning(fieldName: string, error: any, ctx: RuntimeContext): void {
