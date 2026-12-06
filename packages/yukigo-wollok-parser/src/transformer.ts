@@ -7,8 +7,6 @@ import {
   Expression,
   Field,
   If,
-  Import,
-  List,
   Literal,
   LiteralValue,
   Method,
@@ -30,8 +28,8 @@ import {
   Test,
   Describe,
   Program,
-} from "wollok-ts";
-import { inspect } from "util";
+} from "wollok-ts/dist/model.js";
+import type { List } from "wollok-ts/dist/extensions.js";
 
 const ARITHMETIC_BINARY_OPS: Record<string, Yu.ArithmeticBinaryOperator> = {
   "+": "Plus",
