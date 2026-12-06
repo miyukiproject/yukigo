@@ -6,9 +6,12 @@ import {
 } from "../../primitives/index.js";
 import {
   BindCommand,
+  CatchCommand,
   type ExecutionCommand,
+  RaiseCommand,
   StepCommand,
 } from "../kernel/commands.js";
+import type { InterpreterError } from "../../errors.js";
 import { LogicEngine } from "../logic/LogicEngine.js";
 import { RuntimeContext } from "../RuntimeContext.js";
 import { EvaluatorBase } from "./BaseEvaluator.js";
@@ -82,9 +85,19 @@ export const evaluateInitializer = (
   target: RuntimeObject,
   expr: ASTNode,
 ): ExecutionCommand => {
+  const savedEnv = ctx.env;
   ctx.pushEnv(target.createInitializerScope());
-  return new BindCommand(evaluator.evaluate(expr), (value) => {
-    ctx.popEnv();
-    return new StepCommand(value);
-  });
+  // Restore the caller's environment whether the initializer succeeds or
+  // raises: a failing method call inside it leaves its own frames pushed.
+  const restoreAndRaise = (exception: YuValue | InterpreterError) => {
+    ctx.setEnv(savedEnv);
+    return new RaiseCommand(exception);
+  };
+  return new CatchCommand(
+    restoreAndRaise,
+    new BindCommand(evaluator.evaluate(expr), (value) => {
+      ctx.setEnv(savedEnv);
+      return new StepCommand(value);
+    }),
+  );
 };

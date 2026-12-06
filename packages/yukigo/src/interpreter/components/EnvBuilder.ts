@@ -342,7 +342,10 @@ class DeferredInitialization {
     expr: ASTNode,
     ctx: RuntimeContext,
   ): void {
-    // initializers see self and the fields set so far
+    // initializers see self and the fields set so far. The whole environment
+    // is restored afterwards: if the initializer fails inside a method call,
+    // the frames pushed by that call are never popped.
+    const savedEnv = ctx.env;
     ctx.pushEnv(this.runtimeObject.createInitializerScope());
     try {
       const rawResult = InterpreterVisitor.evaluateLiteral(expr, ctx);
@@ -352,7 +355,7 @@ class DeferredInitialization {
     } catch (error) {
       this.logWarning(fieldName, error, ctx);
     } finally {
-      ctx.popEnv();
+      ctx.setEnv(savedEnv);
     }
   }
 
