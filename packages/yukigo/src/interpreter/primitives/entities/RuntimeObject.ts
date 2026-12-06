@@ -14,12 +14,20 @@ type OOPMatch = {
   holder: RuntimeObject | RuntimeClass;
 };
 
+/**
+ * How an object came to exist: declared by name in the program
+ * (`object pepita {}`), written as a literal inside an expression (an
+ * anonymous object), or created from a class (`new Ave()`).
+ */
+export type RuntimeObjectKind = "declared" | "literal" | "instance";
+
 export class RuntimeObject extends YuValue {
   constructor(
     public identifier: string,
     public className: string,
     public fields: Map<string, YuValue>,
     public methods: Map<string, RuntimeFunction>,
+    public readonly kind: RuntimeObjectKind = "instance",
   ) {
     super();
   }

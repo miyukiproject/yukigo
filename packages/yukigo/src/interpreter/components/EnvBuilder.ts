@@ -158,6 +158,7 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       (node as any).extendsSymbol?.value || "",
       fields,
       methods,
+      "declared",
     );
 
     // Encolamos de forma declarativa la inicialización tardía delegando la tarea

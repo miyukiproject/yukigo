@@ -49,6 +49,21 @@ describe("Wollok stdlib running on yukigo", () => {
       expect(evaluate("fabrica.anonimo().toString()")).to.equal("an Object");
     });
 
+    it("does not infer the kind of an object from its name", () => {
+      const other = new Interpreter(
+        parser.parse("object anonymous_object_x {}\nclass pepita {}"),
+        { nativeProviders: providers, operatorSelectors },
+      );
+      const evaluateIn = (expression: string) =>
+        other.evaluate(parser.parseExpression(expression)).toString();
+
+      expect(evaluateIn("anonymous_object_x.kindName()")).to.equal(
+        "anonymous_object_x",
+      );
+      expect(evaluateIn("new pepita().kindName()")).to.equal("a pepita");
+      expect(evaluate("pepita.kindName()")).to.equal("pepita");
+    });
+
     it("answers className for stdlib classes", () => {
       expect(evaluate("new Exception(message = 'x').className()")).to.equal(
         "Exception",

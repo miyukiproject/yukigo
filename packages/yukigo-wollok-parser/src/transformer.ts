@@ -91,7 +91,7 @@ const BITWISE_BINARY_OPS: Record<string, Yu.BitwiseBinaryOperator> = {
 const simpleName = (name: string): string =>
   name.slice(name.lastIndexOf(".") + 1);
 
-export const ANONYMOUS_OBJECT_PREFIX = "anonymous_object_";
+const ANONYMOUS_OBJECT_PREFIX = "anonymous_object_";
 
 function mapLocation(wollokNode: Node): Yu.SourceLocation | undefined {
   if (wollokNode.sourceMap && wollokNode.sourceMap.start) {

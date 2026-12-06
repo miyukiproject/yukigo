@@ -311,6 +311,7 @@ export function StatementEvaluator<
         extendsSymbol || "",
         fields,
         methods,
+        "literal",
       );
 
       // Inherited initializers first, then the object's own ones, which
