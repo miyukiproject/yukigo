@@ -51,6 +51,17 @@ describe("Field initializers", () => {
     it("lets initializers send messages to self", () => {
       expect(evaluate(interpreter, "new Ave(energia = 2).triple()")).to.equal("6");
     });
+
+    it("keeps method locals out of the global scope", () => {
+      expect(evaluate(interpreter, "fabrica.leerLocal()")).to.equal("99");
+      expect(evaluate(interpreter, "rosario.toString()")).to.equal("rosario");
+    });
+
+    it("does not see the locals of whoever creates the object", () => {
+      expect(evaluate(interpreter, "fabrica.conLocal().ciudad().toString()")).to.equal(
+        "rosario",
+      );
+    });
   });
 
   describe("when an initializer fails inside a method call", () => {

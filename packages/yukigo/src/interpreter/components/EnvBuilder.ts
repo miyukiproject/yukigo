@@ -304,12 +304,11 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     if (this.ctx.config.debug)
       console.log(`[EnvBuilder] Defining variable: ${identifier}`);
 
+    // Defined in the current frame: global when building the program, local
+    // when hoisting the declarations of a method body or a let expression.
     const visitor = new InterpreterVisitor(this.ctx);
     const kernel = new YukigoKernel(visitor);
-    this.ctx.defineGlobal(
-      identifier,
-      kernel.run(new EvalCommand(node.expression)),
-    );
+    this.ctx.define(identifier, kernel.run(new EvalCommand(node.expression)));
   }
   visit(node: ASTNode): void {
     return node.accept(this);
