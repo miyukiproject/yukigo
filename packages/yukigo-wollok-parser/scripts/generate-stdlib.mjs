@@ -49,14 +49,7 @@ const PATCHES = [
     replace:
       '  const property daysOfWeek = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]\n',
   },
-  {
-    module: "lang",
-    reason:
-      "Comparison operators are not sent as messages to objects; yukigo compares " +
-      "them through compare(), which Date implements as a native.",
-    find: "class Date {\n",
-    replace: "class Date {\n  method compare(aDate) native\n",
-  },
+
   {
     module: "lib",
     reason: "yukigo does not resolve fully qualified references.",

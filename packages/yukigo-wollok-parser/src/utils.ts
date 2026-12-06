@@ -140,6 +140,27 @@ type WollokNativeFunction = (
   ctx: any,
 ) => Generator<any, any, any>;
 
+interface ModuleFacade {
+  fullyQualifiedName: string;
+  name: string;
+  is: (kind: unknown) => boolean;
+}
+
+/**
+ * Natives compare modules by identity (`aDate.module !== self.module`), as
+ * wollok-ts does, so every object of the same class must share one module.
+ */
+const moduleFacades = new Map<string, ModuleFacade>();
+
+function moduleFacade(name: string): ModuleFacade {
+  let module = moduleFacades.get(name);
+  if (!module) {
+    module = { fullyQualifiedName: name, name, is: () => true };
+    moduleFacades.set(name, module);
+  }
+  return module;
+}
+
 function toWollokFacade(arg: any): any {
   if (!arg || typeof arg !== "object") return arg;
   const innerVal = typeof arg.value !== "undefined" ? arg.value : arg;
@@ -166,11 +187,7 @@ function toWollokFacade(arg: any): any {
       if (typeof arg.getField === "function") return arg.getField(fieldName);
       return arg.fields?.get(fieldName);
     },
-    module: {
-      fullyQualifiedName: objectName,
-      name: objectName,
-      is: () => true,
-    },
+    module: moduleFacade(objectName),
   };
 }
 

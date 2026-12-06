@@ -54,6 +54,52 @@ import { boolean, Environment, error, isTrue, raise } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
 import { getLogicEngine } from "./utils.js";
 
+/**
+ * Selectors of the binary operators an object can implement as methods
+ * (e.g. a Wollok `method <(other)`). Identity (`===`, `!==`) is never
+ * redefinable and always uses the native comparison.
+ */
+const OPERATOR_SELECTORS: Partial<Record<string, string>> = {
+  Equal: "==",
+  NotEqual: "!=",
+  GreaterThan: ">",
+  GreaterOrEqualThan: ">=",
+  LessThan: "<",
+  LessOrEqualThan: "<=",
+  Plus: "+",
+  Minus: "-",
+  Multiply: "*",
+  Divide: "/",
+  Modulo: "%",
+  Power: "**",
+};
+
+/**
+ * If `left` is an object that understands the operator's selector, the
+ * operation is sent to it as a message. Returns undefined otherwise, so the
+ * caller falls back to the native operation.
+ */
+const sendOperatorMessage = (
+  evaluator: EvaluatorBase,
+  operator: string,
+  left: YuValue,
+  right: YuValue,
+): ExecutionCommand | undefined => {
+  const selector = OPERATOR_SELECTORS[operator];
+  if (selector === undefined || !(left instanceof RuntimeObject)) {
+    return undefined;
+  }
+  const objRuntime = evaluator.context.objRuntime;
+  const chain = objRuntime.getResolutionChain(left);
+  const match =
+    objRuntime.findMethodInChain(chain, `${selector}/1`) ??
+    objRuntime.findMethodInChain(chain, selector);
+  if (match === undefined) {
+    return undefined;
+  }
+  return objRuntime.dispatch(left, selector, [right]);
+};
+
 const processBinary = <T extends YuValue>(
   evaluator: EvaluatorBase,
   node: BinaryOperation,
@@ -67,6 +113,16 @@ const processBinary = <T extends YuValue>(
         return new BindCommand(
           evaluator.context.forceValue(rawRight),
           (right) => {
+            const message = sendOperatorMessage(
+              evaluator,
+              node.operator,
+              left,
+              right,
+            );
+            if (message !== undefined) {
+              return message;
+            }
+
             if (!typeGuard(left, right)) {
               return new FailCommand(
                 new InterpreterError(
@@ -267,6 +323,16 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
             return new BindCommand(
               this.context.forceValue(rawRight),
               (right) => {
+                const message = sendOperatorMessage(
+                  this,
+                  node.operator,
+                  left,
+                  right,
+                );
+                if (message !== undefined) {
+              return message;
+            }
+
                 if (node.operator === "Equal" || node.operator === "NotEqual") {
                   return new BindCommand(
                     EqualityComparer.compare(left, right, this.context),
