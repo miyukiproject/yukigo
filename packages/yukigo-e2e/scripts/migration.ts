@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { MulangAdapter } from 'yukigo';
 import { ExerciseFixtureSchema, type ExerciseFixture } from '../src/types';
+import { applyTestOverrides, TEST_OVERRIDES, type TestOverride } from './testOverrides';
 
 const SOURCE_DIR = '../../exercises-tests/output'; // adjust if you've moved it
 const TARGET_DIR = './fixtures';
@@ -23,6 +24,7 @@ function detectLanguage(filename: string): ExerciseFixture['language'] {
 // group by (language, guideId), preserving source order within each group
 const byLanguageAndGuide = new Map<string, ExerciseFixture[]>();
 const skipped: { id: number; reason: string }[] = [];
+const overrideMatches = new Map<TestOverride, number>();
 
 for (const file of readdirSync(SOURCE_DIR)) {
   if (!file.endsWith('.json')) continue;
@@ -38,7 +40,7 @@ for (const file of readdirSync(SOURCE_DIR)) {
       continue;
     }
 
-    const fixture: ExerciseFixture = {
+    const migrated: ExerciseFixture = {
       id: c.id,
       guideId: c.guide_id,
       lesson: c.name,
@@ -48,12 +50,21 @@ for (const file of readdirSync(SOURCE_DIR)) {
       test: c.test ?? null,
       expectations,
     };
+    const fixture = applyTestOverrides(migrated, overrideMatches);
     ExerciseFixtureSchema.parse(fixture); // fail fast on malformed data
 
     const key = `${language}/guide-${fixture.guideId}`;
     if (!byLanguageAndGuide.has(key)) byLanguageAndGuide.set(key, []);
     byLanguageAndGuide.get(key)!.push(fixture); // push in source order — no sort
   }
+}
+
+const unusedOverrides = TEST_OVERRIDES.filter((o) => !overrideMatches.has(o));
+if (unusedOverrides.length) {
+  console.warn(
+    `${unusedOverrides.length} test overrides no longer match any test:`,
+    unusedOverrides.map((o) => o.pattern.source),
+  );
 }
 
 if (skipped.length) {
