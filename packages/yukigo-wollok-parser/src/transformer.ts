@@ -68,6 +68,8 @@ const BITWISE_BINARY_OPS: Record<string, Yu.BitwiseBinaryOperator> = {
   ">>>": "BitwiseUnsignedRightShift",
 };
 
+export const ANONYMOUS_OBJECT_PREFIX = "anonymous_object_";
+
 function mapLocation(wollokNode: Node): Yu.SourceLocation | undefined {
   if (wollokNode.sourceMap && wollokNode.sourceMap.start) {
     return new Yu.SourceLocation(
@@ -291,7 +293,8 @@ export class WollokToYukigoTransformer {
     }
 
     // 3. Fallback: Si no es Closure, armamos el objeto anónimo normal
-    const name = node.name || `anonymous_object_${anonymousIdCounter++}`;
+    const name =
+      node.name || `${ANONYMOUS_OBJECT_PREFIX}${anonymousIdCounter++}`;
     const identifier = new Yu.SymbolPrimitive(name, mapLocation(node));
 
     const members = node.members.map((m: Node) => this.visit(m));
@@ -320,6 +323,19 @@ export class WollokToYukigoTransformer {
     return obj;
   }
 
+  /**
+   * In Wollok every class without an explicit superclass inherits from Object
+   * (except Object itself). Mixins have no superclass.
+   */
+  private implicitSuperclass(
+    node: Class | Mixin,
+  ): Yu.SymbolPrimitive | undefined {
+    if (node.kind !== "Class" || node.name === "Object") {
+      return undefined;
+    }
+    return new Yu.SymbolPrimitive("Object", mapLocation(node));
+  }
+
   private visitClass(node: Class | Mixin): Yu.Class {
     const identifier = new Yu.SymbolPrimitive(node.name, mapLocation(node));
 
@@ -328,7 +344,7 @@ export class WollokToYukigoTransformer {
           node.supertypes[0].reference.name,
           mapLocation(node.supertypes[0]),
         )
-      : undefined;
+      : this.implicitSuperclass(node);
 
     const members = node.members.map((m: any) => this.visit(m));
     const bodyExpression = new Yu.Sequence(members, mapLocation(node));

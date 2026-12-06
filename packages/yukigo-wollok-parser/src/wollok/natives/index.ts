@@ -6,12 +6,15 @@ import {
   RuntimeContext,
   InterpreterError,
   isRuntimeObject,
+  isRuntimeClass,
   RuntimeFunction,
   YuArray,
   YuBoolean,
   YuNumber,
   YuString,
+  YuNil,
   type YuValue,
+  type RuntimeObject,
   error,
 } from "yukigo";
 import game from "./game.js";
@@ -427,6 +430,34 @@ export const CorePrimitiveExtensions: Record<
   // ==================== RUNTIMEFUNCTION EXTENSIONS ====================
   "RuntimeFunction.apply": (receiver: RuntimeFunction, args, ctx) => {
     return ctx.funcRuntime.apply(receiver, args);
+  },
+
+  // ==================== MIRROR (wollok.mirror) ====================
+  // Implemented against yukigo's runtime: the native bridge hands natives a
+  // read-only facade, which cannot give back the target's actual values.
+  "ObjectMirror.resolve": (self: RuntimeObject, args) => {
+    const target = self.getField("target");
+    const name = (args[0] as YuString).value;
+    const value =
+      isRuntimeObject(target) && target.hasField(name)
+        ? target.getField(name)
+        : YuNil.getInstance();
+    return new StepCommand(value);
+  },
+
+  "ObjectMirror.instanceVariables": (self: RuntimeObject, _args, ctx) => {
+    const target = self.getField("target");
+    const mirrorClass = ctx.lookup("InstanceVariableMirror");
+    const mirrors: YuValue[] = [];
+    if (isRuntimeObject(target) && isRuntimeClass(mirrorClass)) {
+      for (const name of target.fields.keys()) {
+        const mirror = mirrorClass.instantiate("InstanceVariableMirror");
+        mirror.fields.set("target", target);
+        mirror.fields.set("name", new YuString(name));
+        mirrors.push(mirror);
+      }
+    }
+    return new StepCommand(new YuArray(mirrors));
   },
 };
 

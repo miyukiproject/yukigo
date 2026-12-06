@@ -63,7 +63,7 @@
     "language": "wollok",
     "solution": null,
     "extra": "object pepita {\n  var energia = 100\n  \n  method estaFeliz() {\n     return energia >= 90\n  }\n  \n  method volarEnCirculos() {\n     energia = energia - 20\n  }\n}",
-    "test": "test \"pepita tiene inicialmente 100 unidades de energía\" {\n  assert.equals(pepita.toString().contains(\"energia=100\"))\n}\n\ntest \"pepita pierde 20 unidades de energía cuando vuela en circulos\" {\n  pepita.volarEnCirculos()\n  assert.equals(pepita.toString().contains(\"energia=80\"))\n  \n}\n\ntest \"pepita gana 10 unidades de energía cuando come una lombriz\" {\n  pepita.comerLombriz()\n  assert.equals(pepita.toString().contains(\"energia=110\"))\n}",
+    "test": "test \"pepita tiene inicialmente 100 unidades de energía\" {\n  assert.equals(100, new ObjectMirror(target = pepita).resolve(\"energia\"))\n}\n\ntest \"pepita pierde 20 unidades de energía cuando vuela en circulos\" {\n  pepita.volarEnCirculos()\n  assert.equals(80, new ObjectMirror(target = pepita).resolve(\"energia\"))\n  \n}\n\ntest \"pepita gana 10 unidades de energía cuando come una lombriz\" {\n  pepita.comerLombriz()\n  assert.equals(110, new ObjectMirror(target = pepita).resolve(\"energia\"))\n}",
     "expectations": []
   },
   {
@@ -73,7 +73,7 @@
     "language": "wollok",
     "solution": "object pepita {\n  var energia = 100\n  \n  method estaFeliz() {\n    return energia >= 90\n  }\n  method volarEnCirculos() {\n    energia = energia - 20\n  }\n  \n  method comerLombriz() {\n    energia += 10\n  }\n}",
     "extra": null,
-    "test": "test \"pepita tiene inicialmente 100 unidades de energía\" {\n  assert.that(pepita.toString().contains(\"energia=100\"))\n}\n\ntest \"pepita pierde 20 unidades de energía cuando vuela en circulos\" {\n  pepita.volarEnCirculos()\n  assert.that(pepita.toString().contains(\"energia=80\"))\n  \n}\n\ntest \"pepita gana 10 unidades de energía cuando come una lombriz\" {\n  pepita.comerLombriz()\n  assert.that(pepita.toString().contains(\"energia=110\"))\n}",
+    "test": "test \"pepita tiene inicialmente 100 unidades de energía\" {\n  assert.equals(100, new ObjectMirror(target = pepita).resolve(\"energia\"))\n}\n\ntest \"pepita pierde 20 unidades de energía cuando vuela en circulos\" {\n  pepita.volarEnCirculos()\n  assert.equals(80, new ObjectMirror(target = pepita).resolve(\"energia\"))\n  \n}\n\ntest \"pepita gana 10 unidades de energía cuando come una lombriz\" {\n  pepita.comerLombriz()\n  assert.equals(110, new ObjectMirror(target = pepita).resolve(\"energia\"))\n}",
     "expectations": []
   },
   {
@@ -83,7 +83,7 @@
     "language": "wollok",
     "solution": "object pepita {\n  var energia = 100\n  var ciudad = rosario\n  \n  method estaFeliz() {\n    return energia >= 90\n  }\n  \n  method volarEnCirculos() {\n    energia = energia - 20\n  }\n  \n  method comerLombriz() {\n    energia = energia + 10\n  }\n  \n  method volarHacia(ciudadDestino) {\n    ciudad = ciudadDestino\n    energia -= 100\n  }\n}\n\n\nobject rosario {}\nobject buenosAires {}",
     "extra": null,
-    "test": "test \"pepita tiene un atributo ciudad\" {\n  assert.that(pepita.toString().contains(\"ciudad\")) \n}\n\ntest \"la ciudad de pepita inicial es rosario\" {\n  assert.that(pepita.toString().contains(\"ciudad=rosario\")) \n}\n\ntest \"si pepita vuela hacia Buenos Aires pierde 100 de energia\" {\n  pepita.volarHacia(buenosAires)\n  assert.that(pepita.toString().contains(\"energia=0\")) \n}\n\ntest \"si pepita vuela hacia Buenos Aires su ciudad es Buenos Aires\" {\n  pepita.volarHacia(buenosAires)\n  assert.that(pepita.toString().contains(\"ciudad=buenosAires\")) \n}",
+    "test": "test \"pepita tiene un atributo ciudad\" {\n  assert.that(new ObjectMirror(target = pepita).instanceVariables().map({ v => v.name() }).contains(\"ciudad\")) \n}\n\ntest \"la ciudad de pepita inicial es rosario\" {\n  assert.equals(rosario, new ObjectMirror(target = pepita).resolve(\"ciudad\")) \n}\n\ntest \"si pepita vuela hacia Buenos Aires pierde 100 de energia\" {\n  pepita.volarHacia(buenosAires)\n  assert.equals(0, new ObjectMirror(target = pepita).resolve(\"energia\")) \n}\n\ntest \"si pepita vuela hacia Buenos Aires su ciudad es Buenos Aires\" {\n  pepita.volarHacia(buenosAires)\n  assert.equals(buenosAires, new ObjectMirror(target = pepita).resolve(\"ciudad\")) \n}",
     "expectations": []
   },
   {

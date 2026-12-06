@@ -29,17 +29,10 @@ const outFile = join(
 );
 
 /** Modules loaded into the prelude, in order. */
-const MODULES = ["lang", "lib"];
+const MODULES = ["lang", "lib", "mirror"];
 
 const PATCHES = [
-  {
-    module: "lang",
-    reason:
-      "Object.toString calls the kindName native, which the native bridge cannot " +
-      "answer correctly yet; fall back to yukigo's default toString.",
-    find: "  method toString() {\n    return self.kindName()\n  }\n",
-    replace: "  // method toString() {\n  //  return self.kindName()\n  // }\n",
-  },
+
   {
     module: "lang",
     reason:
