@@ -14,35 +14,60 @@ import type { SExpr } from "../reader.js";
 import { checkArity, fail, type Form, optional, symbol } from "../syntax.js";
 import { equation } from "./core.js";
 
-const EXTENDS = ":extends";
+/** What a class or an object declares before its members. */
+interface Header {
+  extendsSymbol?: SymbolPrimitive;
+  includes: SymbolPrimitive[];
+  members: SExpr[];
+}
 
-const isExtends = (expr: SExpr | undefined): boolean =>
-  expr?.kind === "symbol" && expr.name === EXTENDS;
+const includedNames = (expr: SExpr): SymbolPrimitive[] =>
+  expr.kind === "list"
+    ? expr.items.map((item) => symbol(item, "a mixin name"))
+    : fail("Expected a list of mixins after ':includes'", expr);
 
-/** Splits `[:extends Super] members...` into the superclass and the members. */
-const superclassAndMembers = (
-  rest: SExpr[],
-): [SymbolPrimitive | undefined, SExpr[]] => {
-  if (!isExtends(rest[0])) {
-    return [undefined, rest];
+const HEADER_OPTIONS: Record<string, (header: Header, value: SExpr) => void> = {
+  ":extends": (header, value) => {
+    header.extendsSymbol = symbol(value, "a superclass name");
+  },
+  ":includes": (header, value) => {
+    header.includes = includedNames(value);
+  },
+};
+
+const optionAt = (rest: SExpr[], index: number): string | undefined => {
+  const expr = rest.at(index);
+  return expr?.kind === "symbol" && expr.name in HEADER_OPTIONS ? expr.name : undefined;
+};
+
+/** Splits `[:extends Super] [:includes (Mixin...)] members...`. */
+const header = (rest: SExpr[]): Header => {
+  const result: Header = { includes: [], members: rest };
+  let index = 0;
+  for (let option = optionAt(rest, index); option !== undefined; option = optionAt(rest, index)) {
+    const value = rest.at(index + 1) ?? fail(`Expected a value after '${option}'`, rest[index]);
+    HEADER_OPTIONS[option](result, value);
+    index += 2;
   }
-  if (rest.length < 2) {
-    return fail(`Expected a superclass after '${EXTENDS}'`, rest[0]);
-  }
-  return [symbol(rest[1], "a superclass name"), rest.slice(2)];
+  result.members = rest.slice(index);
+  return result;
 };
 
 export const OBJECT_FORMS: Record<string, Form> = {
   object: (args, form, ctx) => {
     checkArity(args, form, 1, Infinity);
     const identifier = symbol(args[0], "an object name");
-    return new ObjectNode(identifier, ctx.sequence(args.slice(1)));
+    const { extendsSymbol, includes, members } = header(args.slice(1));
+    const object = new ObjectNode(identifier, ctx.sequence(members));
+    object.extendsSymbol = extendsSymbol;
+    object.includes = includes;
+    return object;
   },
   class: (args, form, ctx) => {
     checkArity(args, form, 1, Infinity);
     const identifier = symbol(args[0], "a class name");
-    const [extendsSymbol, members] = superclassAndMembers(args.slice(1));
-    return new Class({ identifier, extendsSymbol, expression: ctx.sequence(members) });
+    const { extendsSymbol, includes, members } = header(args.slice(1));
+    return new Class({ identifier, extendsSymbol, includes, expression: ctx.sequence(members) });
   },
   field: (args, form, ctx) => {
     checkArity(args, form, 1, 2);

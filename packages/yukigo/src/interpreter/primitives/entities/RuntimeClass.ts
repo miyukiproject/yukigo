@@ -37,10 +37,11 @@ export class RuntimeClass extends YuValue {
     return raise(error("RuntimeClass.compare", "Classes are not comparable"));
   }
 
+  /** Names of the parents, in lookup order: mixins, then the superclass. */
   public getHierarchy(): string[] {
-    const hierarchy = [...this.mixins.reverse()];
-    if (this.superclass) hierarchy.push(this.superclass);
-    return hierarchy;
+    return this.superclass === undefined
+      ? [...this.mixins]
+      : [...this.mixins, this.superclass];
   }
   /**
    * Creates a new instance of an Object.

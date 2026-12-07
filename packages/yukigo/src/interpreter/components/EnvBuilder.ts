@@ -32,6 +32,7 @@ import {
   initializationSteps,
   namedArguments,
 } from "./evaluators/objectInitialization.js";
+import { inheritedFrom, objectParents } from "./evaluators/utils.js";
 
 class NotValidPredicate extends InterpreterError {
   constructor(identifier: string) {
@@ -150,71 +151,29 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     const collector = new OOPCollector(this.ctx);
     node.expression.accept(collector);
 
-    const fields = this.resolveObjectFields(node, collector);
-    const methods = collector.collectedMethods;
-
+    const inherited = inheritedFrom(objectParents(node), this.ctx);
+    const fields = new Map([...inherited.fields, ...collector.collectedFields])
     const runtimeObject = new RuntimeObject(
       identifier,
-      (node as any).extendsSymbol?.value || "",
+      node.extendsSymbol?.value ?? "",
       fields,
-      methods,
+      collector.collectedMethods,
       "declared",
-    ).withConstantFields(collector.constantFields);
+    )
+      .withConstantFields(collector.constantFields)
+      .withMixins(node.includes.map((mixin) => mixin.value));
 
-    // Encolamos de forma declarativa la inicialización tardía delegando la tarea
+    // Inherited initializers first, then the object's own ones.
+    const initializers = new Map([...inherited.initializers, ...collector.fieldInitializers])
     const steps = initializationSteps(
-      this.collectAllInitializers(node, collector),
-      namedArguments((node as any).extendsArgs ?? []),
+      initializers,
+      namedArguments(node.extendsArgs ?? []),
     );
     this.deferredInitializations.push(
       new DeferredInitialization(runtimeObject, steps),
     );
 
     this.ctx.defineGlobal(identifier, runtimeObject);
-  }
-
-  private resolveObjectFields(
-    node: Object,
-    collector: OOPCollector,
-  ): Map<string, YuValue> {
-    const fields = collector.collectedFields;
-    const extendsSymbol = (node as any).extendsSymbol?.value;
-
-    if (extendsSymbol) {
-      const classDef = this.ctx.lookup(extendsSymbol);
-      if (classDef && classDef instanceof RuntimeClass) {
-        const inheritedFields = this.getClassFields(classDef);
-        for (const [k, v] of inheritedFields.entries()) {
-          if (!fields.has(k)) fields.set(k, v);
-        }
-      }
-    }
-    return fields;
-  }
-
-  private collectAllInitializers(
-    node: Object,
-    collector: OOPCollector,
-  ): Map<string, ASTNode> {
-    const initializers = new Map<string, ASTNode>();
-    const extendsSymbol = (node as any).extendsSymbol?.value;
-
-    // 1. Heredados de la Clase Madre
-    if (extendsSymbol) {
-      const classDef = this.ctx.lookup(extendsSymbol);
-      if (classDef && classDef instanceof RuntimeClass) {
-        for (const [k, expr] of this.getClassInitializers(classDef).entries()) {
-          initializers.set(k, expr);
-        }
-      }
-    }
-
-    // 2. Definiciones locales del propio Objeto
-    for (const [k, expr] of collector.fieldInitializers.entries()) {
-      initializers.set(k, expr);
-    }
-
-    return initializers;
   }
 
   visitFact(node: Fact): void {
@@ -249,54 +208,6 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       const predicate = new RuntimePredicate(identifier, [node]);
       this.ctx.defineGlobal(identifier, predicate);
     }
-  }
-  private getClassFields(classDef: RuntimeClass): Map<string, YuValue> {
-    const fields = new Map<string, YuValue>();
-    const collect = (c: RuntimeClass) => {
-      if (c.superclass) {
-        const superDef = this.ctx.lookup(c.superclass);
-        if (superDef && superDef instanceof RuntimeClass) {
-          collect(superDef);
-        }
-      }
-      for (const mixin of c.mixins) {
-        const mixinDef = this.ctx.lookup(mixin);
-        if (mixinDef && mixinDef instanceof RuntimeClass) {
-          collect(mixinDef);
-        }
-      }
-      for (const [k, v] of c.fields.entries()) {
-        fields.set(k, v);
-      }
-    };
-    collect(classDef);
-    return fields;
-  }
-
-  private getClassInitializers(classDef: RuntimeClass): Map<string, any> {
-    const initializers = new Map<string, any>();
-    const collect = (c: RuntimeClass) => {
-      if (c.superclass) {
-        const superDef = this.ctx.lookup(c.superclass);
-        if (superDef && superDef instanceof RuntimeClass) {
-          collect(superDef);
-        }
-      }
-      for (const mixin of c.mixins) {
-        const mixinDef = this.ctx.lookup(mixin);
-        if (mixinDef && mixinDef instanceof RuntimeClass) {
-          collect(mixinDef);
-        }
-      }
-      const cInitializers = c.fieldInitializers;
-      if (cInitializers) {
-        for (const [k, v] of cInitializers.entries()) {
-          initializers.set(k, v);
-        }
-      }
-    };
-    collect(classDef);
-    return initializers;
   }
 
   visitVariable(node: Variable): void {

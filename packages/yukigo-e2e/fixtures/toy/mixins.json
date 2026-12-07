@@ -1,0 +1,22 @@
+[
+  {
+    "id": 24,
+    "guideId": 9,
+    "lesson": "class mixins",
+    "language": "toy",
+    "solution": "(class Flier (method fly () \"flies\") (method who () \"flier\"))\n(class Swimmer (method swim () \"swims\") (method who () \"swimmer\"))\n(class Animal (method eat () \"eats\") (method who () \"animal\"))\n(class Duck :extends Animal :includes (Flier Swimmer))\n(class Robot :includes (Flier) (method who () \"robot\"))\n(class Base (method greet () \"base\"))\n(class Polite (method greet () \"polite\"))\n(class Formal :includes (Polite))\n(class Loud (method greet () \"loud\"))\n(class Speaker :includes (Formal Loud))\n",
+    "extra": null,
+    "test": "(test \"methods of every mixin are found\" (assert-equals \"flies\" (send (new Duck) fly)) (assert-equals \"swims\" (send (new Duck) swim)))\n(test \"methods of the superclass are found\" (assert-equals \"eats\" (send (new Duck) eat)))\n(test \"the first mixin wins over the next ones and the superclass\" (assert-equals \"flier\" (send (new Duck) who)))\n(test \"the lookup order does not change between sends\" (assert-equals \"flier\" (send (new Duck) who)) (assert-equals \"flier\" (send (new Duck) who)) (assert-equals \"flier\" (send (new Duck) who)))\n(test \"the class's own methods win over its mixins\" (assert-equals \"robot\" (send (new Robot) who)))\n(test \"a mixin's own mixins come before the next mixin\" (assert-equals \"polite\" (send (new Speaker) greet)))\n",
+    "expectations": []
+  },
+  {
+    "id": 25,
+    "guideId": 9,
+    "lesson": "object mixins",
+    "language": "toy",
+    "solution": "(class Flier (method fly () \"flies\") (method who () \"flier\"))\n(class Animal (method eat () \"eats\") (method who () \"animal\"))\n(object lucas :extends Animal :includes (Flier))\n",
+    "extra": null,
+    "test": "(test \"an object finds the methods of its mixins\" (assert-equals \"flies\" (send lucas fly)))\n(test \"an object with mixins keeps its superclass\" (assert-equals \"eats\" (send lucas eat)))\n(test \"an object's mixins win over its superclass\" (assert-equals \"flier\" (send lucas who)))\n",
+    "expectations": []
+  }
+]

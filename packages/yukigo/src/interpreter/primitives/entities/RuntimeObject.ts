@@ -22,10 +22,24 @@ export type RuntimeObjectKind = "declared" | "literal" | "instance";
 export class RuntimeObject extends YuValue {
   /** Names of the fields this object declares as constant. */
   public constantFields: ReadonlySet<string> = new Set();
+  /** Mixins of the object, in lookup order. */
+  public mixins: readonly string[] = [];
 
   public withConstantFields(names: ReadonlySet<string>): this {
     this.constantFields = names;
     return this;
+  }
+
+  public withMixins(names: readonly string[]): this {
+    this.mixins = names;
+    return this;
+  }
+
+  /** Names of the parents, in lookup order: mixins, then the class. */
+  public getHierarchy(): string[] {
+    return this.className === ""
+      ? [...this.mixins]
+      : [...this.mixins, this.className];
   }
 
   constructor(

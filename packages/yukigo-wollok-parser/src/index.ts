@@ -33,6 +33,10 @@ class UnexpectedToken extends Error {
 export class YukigoWollokParser implements YukigoParser {
   public errors: string[] = [];
   private prelude: AST;
+  /** Mixins declared by the prelude. */
+  private preludeMixins: ReadonlySet<string> = new Set();
+  /** Mixins declared by the prelude and the last parsed program. */
+  private mixins: ReadonlySet<string> = new Set();
 
   constructor() {
     const preludeParseRes = parse.File("example").parse([lang, lib, mirror].join("\n"));
@@ -42,6 +46,8 @@ export class YukigoWollokParser implements YukigoParser {
 
     const transformer = new WollokToYukigoTransformer();
     this.prelude = transformer.transform(preludeParseRes.value);
+    this.preludeMixins = transformer.mixins;
+    this.mixins = transformer.mixins;
 
     this.errors = [];
   }
@@ -71,9 +77,10 @@ export class YukigoWollokParser implements YukigoParser {
     if (parserResult.status === false)
       throw this.handleUnexpectedToken(parserResult);
     const resultAST = parserResult.value;
-    const transformer = new WollokToYukigoTransformer();
+    const transformer = new WollokToYukigoTransformer(this.preludeMixins);
 
     const yukigoAst = transformer.transform(resultAST);
+    this.mixins = transformer.mixins;
 
     return this.prelude.concat(yukigoAst);
   }
@@ -83,7 +90,7 @@ export class YukigoWollokParser implements YukigoParser {
       throw this.handleUnexpectedToken(parserResult);
     const resultAST = parserResult.value;
 
-    const transformer = new WollokToYukigoTransformer();
+    const transformer = new WollokToYukigoTransformer(this.mixins);
     const yukigoAst = transformer.transformExpr(resultAST);
 
     return yukigoAst;

@@ -21,6 +21,8 @@ export class Object extends ASTNode {
   public extendsSymbol?: SymbolPrimitive;
   /** @hidden */
   public extendsArgs?: Expression[];
+  /** Mixins of the object, in lookup order: the first one is consulted first. */
+  public includes: SymbolPrimitive[] = [];
 
   constructor(
     identifier: SymbolPrimitive,
@@ -45,6 +47,7 @@ export class Object extends ASTNode {
         this.extendsArgs != null
           ? this.extendsArgs.map((a) => a.toJSON())
           : undefined,
+      includes: this.includes.map((s) => s.toJSON()),
     };
   }
 }
@@ -82,7 +85,7 @@ export class Class extends ASTNode {
   public extendsSymbol: SymbolPrimitive | undefined;
   /** @hidden */
   public identifier: SymbolPrimitive;
-  /** @hidden */
+  /** Mixins of the class, in lookup order: the first one is consulted first. */
   public includes: SymbolPrimitive[];
 
   constructor(options: ClassOptions, loc?: SourceLocation) {

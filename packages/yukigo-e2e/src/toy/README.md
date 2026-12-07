@@ -25,8 +25,8 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(raise e)` | `Raise` |
 | `(try body (catch name handler...)... [(finally body...)])` | `Try`, `Catch` with a `VariablePattern` |
 | `(catch (name Type) handler...)` inside `try` | `Catch` with a `TypePattern` on a `SimpleType` |
-| `(object name members...)` | `Object` |
-| `(class name [:extends super] members...)` | `Class` |
+| `(object name [:extends super] [:includes (mixin...)] members...)` | `Object` |
+| `(class name [:extends super] [:includes (mixin...)] members...)` | `Class` (`includes` in lookup order) |
 | `(field name [e])` | `Attribute` |
 | `(const-field name [e])` | `Attribute` with `constant` |
 | `(method name (params...) body...)` | `Method` with one `Equation` |

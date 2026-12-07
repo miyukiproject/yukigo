@@ -1,5 +1,4 @@
 import {
-  type ASTNode,
   Assignment,
   Attribute,
   type Expression,
@@ -37,7 +36,6 @@ import {
 import {
   LogicAnswer,
   LogicResult,
-  RuntimeClass,
   RuntimeObject,
   YuBoolean,
   YuNil,
@@ -48,8 +46,8 @@ import { InterpreterError } from "../../errors.js";
 import { boolean, isTrue } from "../../utils.js";
 import { OOPCollector } from "../EnvBuilder.js";
 import {
-  getClassFields,
-  getClassInitializers,
+  inheritedFrom,
+  objectParents,
   getLogicEngine,
 } from "./utils.js";
 import {
@@ -209,46 +207,26 @@ export function StatementEvaluator<
       const collector = new OOPCollector(this.context);
       node.expression.accept(collector);
 
-      const fields = collector.collectedFields;
-      const methods = collector.collectedMethods;
-
-      const extendsSymbol = (node as any).extendsSymbol?.value;
-      if (extendsSymbol) {
-        const classDef = this.context.lookup(extendsSymbol);
-        if (classDef && classDef instanceof RuntimeClass) {
-          const classFields = getClassFields(classDef, this.context);
-          for (const [k, v] of classFields.entries()) {
-            if (!fields.has(k)) {
-              fields.set(k, v);
-            }
-          }
-        }
-      }
-
+      const inherited = inheritedFrom(objectParents(node), this.context);
+      const fields = new Map([...inherited.fields, ...collector.collectedFields])
       const runtimeObject = new RuntimeObject(
         identifier,
-        extendsSymbol || "",
+        node.extendsSymbol?.value ?? "",
         fields,
-        methods,
+        collector.collectedMethods,
         "literal",
-      ).withConstantFields(collector.constantFields);
+      )
+        .withConstantFields(collector.constantFields)
+        .withMixins(node.includes.map((mixin) => mixin.value));
 
       // Inherited initializers first, then the object's own ones, which
       // override inherited fields with the same name.
-      const initializers = new Map<string, ASTNode>();
-      if (extendsSymbol) {
-        const classDef = this.context.lookup(extendsSymbol);
-        if (classDef instanceof RuntimeClass) {
-          for (const [field, expr] of getClassInitializers(classDef, this.context)) {
-            initializers.set(field, expr);
-          }
-        }
-      }
-      for (const [field, expr] of collector.fieldInitializers) {
-        initializers.set(field, expr);
-      }
+      const initializers = new Map([
+        ...inherited.initializers,
+        ...collector.fieldInitializers,
+      ]);
 
-      const extendsArgs: Expression[] = (node as any).extendsArgs ?? [];
+      const extendsArgs: Expression[] = node.extendsArgs ?? [];
       const steps = initializationSteps(initializers, namedArguments(extendsArgs));
       return new BindCommand(
         initializeObject(this, this.context, runtimeObject, steps),
