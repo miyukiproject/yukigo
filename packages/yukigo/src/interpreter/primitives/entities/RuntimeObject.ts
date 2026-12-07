@@ -20,6 +20,14 @@ type OOPMatch = {
 export type RuntimeObjectKind = "declared" | "literal" | "instance";
 
 export class RuntimeObject extends YuValue {
+  /** Names of the fields this object declares as constant. */
+  public constantFields: ReadonlySet<string> = new Set();
+
+  public withConstantFields(names: ReadonlySet<string>): this {
+    this.constantFields = names;
+    return this;
+  }
+
   constructor(
     public identifier: string,
     public className: string,
@@ -93,13 +101,18 @@ export class RuntimeObject extends YuValue {
     match: OOPMatch,
     targetName: YuValue,
     outer: EnvStack,
+    constants: ReadonlySet<string>,
   ): EnvStack {
     const context = new Map<string, YuValue>([
       ["self", this],
       ["__CONTEXT_CLASS__", match.holder],
       ["__METHOD_NAME__", targetName],
     ]);
-    return { head: this.fields, tail: { head: context, tail: outer } };
+    return {
+      head: this.fields,
+      constants,
+      tail: { head: context, tail: outer },
+    };
   }
 
   public toJSON(keyOrSeen?: string | Set<YuValue>): unknown {

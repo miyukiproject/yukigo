@@ -187,7 +187,7 @@ export class WollokToYukigoTransformer {
       value = new Yu.NilPrimitive(null, mapLocation(node));
     }
 
-    return new Yu.Attribute(identifier, value, mapLocation(node));
+    return new Yu.Attribute(identifier, value, mapLocation(node), node.isConstant);
   }
 
   private visitVariable(node: Variable): Yu.Variable {
@@ -205,6 +205,7 @@ export class WollokToYukigoTransformer {
       expression,
       undefined,
       mapLocation(node),
+      node.isConstant,
     );
   }
 

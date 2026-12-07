@@ -1,0 +1,22 @@
+[
+  {
+    "id": 22,
+    "guideId": 8,
+    "lesson": "constants",
+    "language": "toy",
+    "solution": "(fun reassign () (const x 1) (set x 2) x)\n(fun increment () (const x 1) (set x (+ x 1)))\n(fun caught () (try (seq (const x 1) (set x 2)) (catch e \"caught\")))\n(fun variable () (var x 1) (set x 2) x)\n(fun redeclare () (const x 1) (const x 2) x)\n(fun backToVariable () (const x 1) (var x 2) (set x 3) x)\n(fun closure () (const x 1) (var f (lambda () (set x 2))) (call f))\n",
+    "extra": null,
+    "test": "(test \"a constant cannot be reassigned\" (assert-throws (call reassign) \"x\"))\n(test \"a constant cannot be reassigned from its own value\" (assert-throws (call increment) \"x\"))\n(test \"reassigning a constant can be caught\" (assert-equals \"caught\" (call caught)))\n(test \"a variable can still be reassigned\" (assert-equals 2 (call variable)))\n(test \"a constant can be declared again\" (assert-equals 2 (call redeclare)))\n(test \"declaring a constant again as a variable makes it reassignable\" (assert-equals 3 (call backToVariable)))\n(test \"a closure cannot reassign a captured constant\" (assert-throws (call closure) \"x\"))\n",
+    "expectations": []
+  },
+  {
+    "id": 23,
+    "guideId": 8,
+    "lesson": "constant fields",
+    "language": "toy",
+    "solution": "(object counter\n  (const-field limit 10)\n  (field n 0)\n  (method limit () limit)\n  (method bump () (set n (+ n 1)) n)\n  (method raise () (set limit 20)))\n(class Point\n  (const-field x 0)\n  (method x () x)\n  (method move () (set x 1)))\n",
+    "extra": null,
+    "test": "(test \"a constant field can be read\" (assert-equals 10 (send counter limit)))\n(test \"a constant field cannot be reassigned\" (assert-throws (send counter raise) \"limit\"))\n(test \"other fields can still be reassigned\" (assert-equals 1 (send counter bump)))\n(test \"a constant field can be initialized with new\" (assert-equals 5 (send (new Point (arg x 5)) x)))\n(test \"a constant field of an instance cannot be reassigned\" (assert-throws (send (new Point) move) \"x\"))\n",
+    "expectations": []
+  }
+]

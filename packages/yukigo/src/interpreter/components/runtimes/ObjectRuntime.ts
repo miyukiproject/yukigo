@@ -88,6 +88,7 @@ export class ObjectRuntime {
       match,
       new YuString(methodName),
       definitionEnv,
+      this.constantFieldsOf(receiver),
     );
     return this.context.funcRuntime.apply(match.method.withClosure(scope), args);
   }
@@ -167,6 +168,15 @@ export class ObjectRuntime {
     return this.applyMethod(self, match, baseName, args);
   }
 
+  /** The constant fields of `receiver`, its classes and its mixins. */
+  private constantFieldsOf(receiver: RuntimeObject): ReadonlySet<string> {
+    return new Set(
+      this.getResolutionChain(receiver).flatMap((entity) => [
+        ...entity.constantFields,
+      ]),
+    );
+  }
+
   public getResolutionChain(receiver: RuntimeObject): OOPEntity[] {
     const chain: OOPEntity[] = [receiver];
 
@@ -244,6 +254,12 @@ export class ObjectRuntime {
 
     if (!isRuntimeObject(receiver))
       throw new InterpreterError("FieldAssignment", "Target is not an object");
+    if (this.constantFieldsOf(receiver).has(fieldName)) {
+      throw new InterpreterError(
+        "FieldAssignment",
+        `Cannot reassign constant '${fieldName}'`,
+      );
+    }
 
     receiver.setField(fieldName, value);
     return new YuBoolean(true);

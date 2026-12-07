@@ -154,6 +154,11 @@ export const CORE_FORMS: Record<string, Form> = {
     checkArity(args, form, 2);
     return new Variable(symbol(args[0], "a variable name"), ctx.expression(args[1]));
   },
+  const: (args, form, ctx) => {
+    checkArity(args, form, 2);
+    const name = symbol(args[0], "a constant name");
+    return new Variable(name, ctx.expression(args[1]), undefined, undefined, true);
+  },
   set: (args, form, ctx) => {
     checkArity(args, form, 2);
     return new Assignment(symbol(args[0], "a variable name"), ctx.expression(args[1]));

@@ -49,6 +49,11 @@ export const OBJECT_FORMS: Record<string, Form> = {
     const value = optional(args, 1, ctx, () => new NilPrimitive(null));
     return new Attribute(symbol(args[0], "a field name"), value);
   },
+  "const-field": (args, form, ctx) => {
+    checkArity(args, form, 1, 2);
+    const value = optional(args, 1, ctx, () => new NilPrimitive(null));
+    return new Attribute(symbol(args[0], "a field name"), value, undefined, true);
+  },
   method: (args, form, ctx) =>
     new Method(symbol(args[0], "a method name"), [equation(args, form, ctx)]),
   send: (args, form, ctx) => {

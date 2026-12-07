@@ -10,6 +10,14 @@ import { RuntimeFunction } from "./RuntimeFunction.js";
 import { RuntimeObject } from "./RuntimeObject.js";
 
 export class RuntimeClass extends YuValue {
+  /** Names of the fields this class declares as constant. */
+  public constantFields: ReadonlySet<string> = new Set();
+
+  public withConstantFields(names: ReadonlySet<string>): this {
+    this.constantFields = names;
+    return this;
+  }
+
   constructor(
     public identifier: string,
     public fields: Map<string, YuValue>,

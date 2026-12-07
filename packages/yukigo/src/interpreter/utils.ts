@@ -59,6 +59,8 @@ export type Environment = Map<string, YuValue>;
 export type EnvStack = {
   head: Environment;
   tail: EnvStack | null;
+  /** Names bound in `head` that cannot be reassigned. */
+  constants?: ReadonlySet<string>;
 };
 
 export function isArrayOfNumbers(arr: YuValue): boolean {

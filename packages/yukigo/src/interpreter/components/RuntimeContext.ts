@@ -7,7 +7,7 @@ import {
   EnvStack,
   withPrecision,
 } from "../utils.js";
-import { UnboundVariable } from "../errors.js";
+import { InterpreterError, UnboundVariable } from "../errors.js";
 import { YuValue } from "../primitives/YuValue.js";
 import { YukigoHook } from "./hooks/YukigoHook.js";
 
@@ -19,6 +19,30 @@ import {
 } from "./kernel/commands.js";
 import { InterpreterConfig } from "../../utils/helpers.js";
 import { Evaluator } from "./evaluators/BaseEvaluator.js";
+
+function assertReassignable(frame: EnvStack, name: string): void {
+  if (frame.constants?.has(name) === true) {
+    throw new InterpreterError("Assignment", `Cannot reassign constant '${name}'`);
+  }
+}
+
+/** `constants` with `name` added or removed; the set itself is not changed. */
+function markConstant(
+  constants: ReadonlySet<string> | undefined,
+  name: string,
+  constant: boolean,
+): ReadonlySet<string> | undefined {
+  if (constant === (constants?.has(name) === true)) {
+    return constants;
+  }
+  const updated = new Set(constants);
+  if (constant) {
+    updated.add(name);
+  } else {
+    updated.delete(name);
+  }
+  return updated;
+}
 
 export const DefaultConfiguration: InterpreterConfig = {
   nativeProviders: new Map(),
@@ -128,6 +152,7 @@ export class RuntimeContext {
 
     while (current !== null) {
       if (current.head.has(name)) {
+        assertReassignable(current, name);
         current.head.set(name, value);
         if (onReplace) onReplace(current.head);
         return true;
@@ -157,8 +182,10 @@ export class RuntimeContext {
   public remove(name: string): void {
     this.env.head.delete(name);
   }
-  public define(name: string, value: YuValue): void {
+  /** Declares `name` in the current frame; declaring again is not assigning. */
+  public define(name: string, value: YuValue, constant = false): void {
     this.env.head.set(name, value);
+    this.env.constants = markConstant(this.env.constants, name, constant);
   }
   /** The outermost frame of the environment, where global definitions live. */
   public globalEnv(): EnvStack {
@@ -178,6 +205,7 @@ export class RuntimeContext {
     return {
       head: new Map(target.head),
       tail: target.tail ? this.cloneEnv(target.tail) : null,
+      constants: target.constants,
     };
   }
 

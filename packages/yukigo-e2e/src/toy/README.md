@@ -17,6 +17,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(lambda (params...) body...)` | `Lambda` |
 | `(call name args...)` | `Call` |
 | `(var name e)` | `Variable` |
+| `(const name e)` | `Variable` with `constant` |
 | `(set name e)` | `Assignment` |
 | `(if cond then [else])` | `If` (else defaults to an empty `Sequence`) |
 | `(while cond body)` | `While` |
@@ -27,6 +28,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(object name members...)` | `Object` |
 | `(class name [:extends super] members...)` | `Class` |
 | `(field name [e])` | `Attribute` |
+| `(const-field name [e])` | `Attribute` with `constant` |
 | `(method name (params...) body...)` | `Method` with one `Equation` |
 | `(send receiver selector args...)` | `Send` |
 | `(new class args...)` | `New` |

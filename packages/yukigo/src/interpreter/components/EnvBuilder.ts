@@ -137,7 +137,7 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       mixins,
       superclass,
       collector.fieldInitializers,
-    );
+    ).withConstantFields(collector.constantFields);
 
     this.ctx.defineGlobal(identifier, runtimeClass);
   }
@@ -159,7 +159,7 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       fields,
       methods,
       "declared",
-    );
+    ).withConstantFields(collector.constantFields);
 
     // Encolamos de forma declarativa la inicialización tardía delegando la tarea
     const steps = initializationSteps(
@@ -368,6 +368,7 @@ export class OOPCollector extends TraverseVisitor {
   public collectedMethods: Map<string, RuntimeFunction> = new Map();
   public collectedFields: Map<string, YuValue> = new Map();
   public fieldInitializers: Map<string, ASTNode> = new Map();
+  public constantFields = new Set<string>();
 
   constructor(private ctx: RuntimeContext) {
     super();
@@ -393,6 +394,9 @@ export class OOPCollector extends TraverseVisitor {
     const fieldName = node.identifier.value;
     // Registramos la expresión diferida
     this.fieldInitializers.set(fieldName, node.expression);
+    if (node.constant) {
+      this.constantFields.add(fieldName);
+    }
 
     // Inicializamos transitoriamente el campo con YuNil para reservar su espacio en la firma
     const initialPlaceholder = (global as any).YuNil?.getInstance() || null;

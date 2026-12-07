@@ -164,7 +164,7 @@ export function StatementEvaluator<
     visitVariable(node: Variable): ExecutionCommand {
       const name = node.identifier.value;
       return new BindCommand(this.evaluate(node.expression), (value) => {
-        this.context.define(name, value);
+        this.context.define(name, value, node.constant);
         return boolean(true);
       });
     }
@@ -200,7 +200,7 @@ export function StatementEvaluator<
     visitAttribute(node: Attribute): ExecutionCommand {
       const name = node.identifier.value;
       return new BindCommand(this.evaluate(node.expression), (value) => {
-        this.context.define(name, value);
+        this.context.define(name, value, node.constant);
         return boolean(true);
       });
     }
@@ -231,7 +231,7 @@ export function StatementEvaluator<
         fields,
         methods,
         "literal",
-      );
+      ).withConstantFields(collector.constantFields);
 
       // Inherited initializers first, then the object's own ones, which
       // override inherited fields with the same name.
