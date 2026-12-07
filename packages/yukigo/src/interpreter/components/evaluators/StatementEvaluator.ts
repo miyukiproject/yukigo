@@ -45,7 +45,7 @@ import {
   YuValue,
 } from "../../primitives/index.js";
 import { InterpreterError } from "../../errors.js";
-import { boolean, Environment, isTrue } from "../../utils.js";
+import { boolean, isTrue } from "../../utils.js";
 import { OOPCollector } from "../EnvBuilder.js";
 import {
   getClassFields,
@@ -187,15 +187,9 @@ export function StatementEvaluator<
 
       const name = node.identifier.value;
       return new BindCommand(this.evaluate(node.expression), (value) => {
-        const onReplace = (scope: Environment) => {
-          if (scope.has("self")) {
-            const self = scope.get("self");
-            if (self instanceof RuntimeObject && self.fields.has(name))
-              self.fields.set(name, value);
-          }
-        };
-
-        if (!this.context.replace(name, value, onReplace))
+        // A field is assigned like any variable: a method's scope holds the
+        // receiver's own fields map (see RuntimeObject.createDispatchScope).
+        if (!this.context.replace(name, value))
           return new FailCommand(
             new InterpreterError(
               "Assignment",

@@ -70,18 +70,26 @@ export class ObjectRuntime {
       );
     }
 
-    const objectScope = receiver.createDispatchScope(
+    return this.applyMethod(receiver, match, methodName, args);
+  }
+
+  /**
+   * Runs a method on the environment where its object or class was defined,
+   * never on the caller's, with the receiver's scope on top of it.
+   */
+  private applyMethod(
+    receiver: RuntimeObject,
+    match: OOPMatch,
+    methodName: string,
+    args: YuValue[],
+  ): ExecutionCommand {
+    const definitionEnv = match.method.closure ?? this.context.globalEnv();
+    const scope = receiver.createDispatchScope(
       match,
       new YuString(methodName),
+      definitionEnv,
     );
-    this.context.pushEnv(objectScope);
-    return new BindCommand(
-      this.context.funcRuntime.apply(match.method, args),
-      (res) => {
-        this.context.popEnv();
-        return new StepCommand(res);
-      },
-    );
+    return this.context.funcRuntime.apply(match.method.withClosure(scope), args);
   }
 
   /**
@@ -156,16 +164,7 @@ export class ObjectRuntime {
     if (!match)
       return raise(error("Super", `Super method '${baseName}' not found`));
 
-    const objectScope = self.createDispatchScope(match, new YuString(baseName));
-    this.context.pushEnv(objectScope);
-
-    return new BindCommand(
-      this.context.funcRuntime.apply(match.method, args),
-      (res) => {
-        this.context.popEnv();
-        return new StepCommand(res);
-      },
-    );
+    return this.applyMethod(self, match, baseName, args);
   }
 
   public getResolutionChain(receiver: RuntimeObject): OOPEntity[] {

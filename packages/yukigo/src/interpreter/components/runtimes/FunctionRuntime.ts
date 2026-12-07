@@ -63,14 +63,17 @@ export class FunctionRuntime {
       return new BindCommand(
         this.patternsMatch(eq, args, bindings),
         (matchRes) => {
-          if (!isTrue(matchRes)) return tryNextEquation(eqIndex + 1);
+          if (!isTrue(matchRes)) { 
+            return tryNextEquation(eqIndex + 1);
+          }
 
           const localEnv = new Map<string, YuValue>(bindings);
-          if (func.closure)
-            this.context.setEnv(this.context.cloneEnv(func.closure));
+          if (func.closure) {
+            this.context.setEnv(func.closure);
+          }
           this.context.pushEnv(localEnv);
 
-          const nextWithEnvRestore = (res: YuValue) => {
+          const nextWithEnvRestore = (res: YuValue): StepCommand => {
             this.context.setEnv(oldEnv);
             return new StepCommand(res);
           };
@@ -97,7 +100,9 @@ export class FunctionRuntime {
                 return new BindCommand(
                   this.evaluate(guard.condition),
                   (cond) => {
-                    if (!isTrue(cond)) return tryNextGuard(guardIndex + 1);
+                    if (!isTrue(cond)) {
+                      return tryNextGuard(guardIndex + 1);
+                    }
                     return this.evaluate(guard.body);
                   },
                 );

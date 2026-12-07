@@ -191,7 +191,7 @@ export class TestRunner implements Visitor<ExecutionCommand> {
   visitTest(node: Test): ExecutionCommand {
     if (node.body.is(Sequence)) {
       const hasLogicGoal = node.body.statements.some(
-        (stmt) => stmt.is(Exist) || stmt.is(LogicConstraint) || stmt.is(Assert),
+        (stmt) => stmt.is(Exist) || stmt.is(LogicConstraint),
       );
       if (hasLogicGoal) {
         const engine = new LogicEngine(

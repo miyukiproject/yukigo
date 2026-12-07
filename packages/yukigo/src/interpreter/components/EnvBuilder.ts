@@ -377,7 +377,15 @@ export class OOPCollector extends TraverseVisitor {
     const name = node.identifier.value;
     const arity = node.equations[0].patterns.length;
     const key = `${name}/${arity}`;
-    const runtimeMethod = new RuntimeFunction(arity, [...node.equations], name);
+    // Methods close over the environment where their object or class is
+    // defined; dispatch adds the receiver's scope on top of it.
+    const runtimeMethod = new RuntimeFunction(
+      arity,
+      [...node.equations],
+      name,
+      undefined,
+      this.ctx.env,
+    );
     this.collectedMethods.set(key, runtimeMethod);
   }
 

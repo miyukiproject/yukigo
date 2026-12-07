@@ -8,7 +8,7 @@ import type { YukigoKernel } from "./index.js";
  * producing a value. The kernel unwinds a signal to the innermost barrier
  * that intercepts it (see `BarrierCommand`); each barrier recognizes the
  * signals it handles. Languages can define their own signals (a labeled
- * break, a generator's yield) by extending this class.
+ * break, a generator's yield) by implementing this interface.
  */
 export interface Signal {
   /** What happens when the signal reaches the bottom with no barrier left. */
