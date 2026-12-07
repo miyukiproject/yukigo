@@ -222,4 +222,7 @@ function createWollokTestConfig(ast: AST): YukigoHook {
   };
 }
 
-export { providers, operatorSelectors, createWollokTestConfig };
+/** Decimal digits Wollok numbers keep, as in wollok-ts (`DECIMAL_PRECISION`). */
+const numericPrecision = 5;
+
+export { providers, operatorSelectors, numericPrecision, createWollokTestConfig };

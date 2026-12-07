@@ -5,6 +5,7 @@ import {
   createGlobalEnv,
   Environment,
   EnvStack,
+  withPrecision,
 } from "../utils.js";
 import { UnboundVariable } from "../errors.js";
 import { YuValue } from "../primitives/YuValue.js";
@@ -79,6 +80,11 @@ export class RuntimeContext {
     this.funcRuntime = new FunctionRuntime(this);
     this.objRuntime = new ObjectRuntime(this);
     this.env = createGlobalEnv();
+  }
+
+  /** Rounds a number to the language's precision, if it sets one. */
+  public withPrecision(value: YuValue): YuValue {
+    return withPrecision(value, this.config.numericPrecision);
   }
 
   public setEnv(env: EnvStack) {

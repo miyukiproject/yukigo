@@ -70,7 +70,7 @@ export function PrimitiveEvaluator<TBase extends Constructor<EvaluatorBase>>(
       return new StepCommand(new YuString(node.value));
     }
     visitNumberPrimitive(node: NumberPrimitive): ExecutionCommand {
-      return new StepCommand(new YuNumber(node.value));
+      return new StepCommand(this.context.withPrecision(new YuNumber(node.value)));
     }
 
     visitBooleanPrimitive(node: BooleanPrimitive): ExecutionCommand {

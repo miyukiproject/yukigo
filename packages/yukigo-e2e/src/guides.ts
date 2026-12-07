@@ -4,6 +4,7 @@ import {
   YukigoWollokParser,
   providers,
   operatorSelectors,
+  numericPrecision,
   createWollokTestConfig,
 } from "yukigo-wollok-parser";
 import { isRuntimeClass, YuString, type InterpreterConfig } from "yukigo";
@@ -59,6 +60,7 @@ export const guideConfigs: Record<string, GuideConfig> = {
     interpreterConfig: {
       nativeProviders: providers,
       operatorSelectors,
+      numericPrecision,
       hooks: [
         {
           onInterpreterError: (error, ctx) => {

@@ -1,0 +1,25 @@
+[
+  {
+    "id": 18,
+    "guideId": 6,
+    "lesson": "exact numbers",
+    "language": "toy",
+    "solution": "(fun tenth () (+ 0.1 0.2))\n",
+    "extra": null,
+    "test": "(test \"numbers keep full precision by default\" (assert-equals 0.30000000000000004 (call tenth)))\n(test \"close numbers stay distinct by default\" (assert-true (< 1.000001 1.000002)))\n",
+    "expectations": []
+  },
+  {
+    "id": 19,
+    "guideId": 6,
+    "lesson": "rounded numbers",
+    "language": "toy",
+    "solution": "(fun tenth () (+ 0.1 0.2))\n",
+    "extra": null,
+    "test": "(test \"results are rounded to the configured decimals\" (assert-equals 0.3 (call tenth)))\n(test \"literals are rounded to the configured decimals\" (assert-true (not (< 1.000001 1.000002))))\n",
+    "expectations": [],
+    "config": {
+      "numericPrecision": 5
+    }
+  }
+]

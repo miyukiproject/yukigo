@@ -2,7 +2,7 @@
 
 A minimal language for **conformance fixtures of the interpreter core**. It has no semantics of its own: each form maps onto one yukigo AST node, so a toy fixture tests the core and never a parser's decisions. See `docs/design/language-agnostic-roadmap.md` §7.
 
-Fixtures live in `fixtures/toy/`, one file per area. Each fixture can set `config` (`lazyLoading`, `mutability`, `outputMode`) over the toy defaults (`mutability: true`, `lazyLoading: false`), so the same program can be checked under different policies.
+Fixtures live in `fixtures/toy/`, one file per area. Each fixture can set `config` (`lazyLoading`, `mutability`, `outputMode`, `numericPrecision`) over the toy defaults (`mutability: true`, `lazyLoading: false`), so the same program can be checked under different policies.
 
 ## Syntax
 
