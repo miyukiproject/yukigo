@@ -3,7 +3,7 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
 const argv = yargs(hideBin(process.argv))
-  .option('language', { alias: 'l', type: 'string', choices: ['haskell', 'prolog', 'wollok'] })
+  .option('language', { alias: 'l', type: 'string', choices: ['haskell', 'prolog', 'wollok', 'toy'] })
   .option('guide', { alias: 'g', type: 'number' })
   .option('lesson', { type: 'string' })
   .option('exercise', { alias: 'e', type: 'number' })

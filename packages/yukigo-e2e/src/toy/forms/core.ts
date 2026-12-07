@@ -1,0 +1,178 @@
+/** Forms for functions, bindings, control flow and operators. */
+import {
+  ArithmeticBinaryOperation,
+  type ArithmeticBinaryOperator,
+  Assignment,
+  Call,
+  Catch,
+  ComparisonOperation,
+  type ComparisonOperatorType,
+  Equation,
+  type Expression,
+  Function,
+  If,
+  Lambda,
+  ListPrimitive,
+  LogicalBinaryOperation,
+  type LogicalBinaryOperator,
+  LogicalUnaryOperation,
+  Raise,
+  Return,
+  Try,
+  UnguardedBody,
+  Variable,
+  VariablePattern,
+  While,
+} from "yukigo-ast";
+import type { SExpr } from "../reader.js";
+import {
+  checkArity,
+  emptySequence,
+  fail,
+  type Form,
+  type FormContext,
+  type ListExpr,
+  optional,
+  parameters,
+  symbol,
+  symbolName,
+} from "../syntax.js";
+
+/** `(name (params...) body...)`, shared by functions and methods. */
+export const equation = (
+  args: SExpr[],
+  form: ListExpr,
+  ctx: FormContext,
+): Equation => {
+  checkArity(args, form, 2, Infinity);
+  const body = new UnguardedBody(ctx.sequence(args.slice(2)));
+  return new Equation(parameters(args[1]), body);
+};
+
+interface TryClauses {
+  catches: Catch[];
+  ensure: Expression;
+}
+
+const CLAUSE_SHAPE = "Expected (catch name body...) or (finally body...)";
+
+/** Splits `(head rest...)` into the clause name and its arguments. */
+const clauseParts = (clause: SExpr): [string, SExpr[]] =>
+  clause.kind === "list" && clause.items.length > 0
+    ? [symbolName(clause.items[0], "a clause name"), clause.items.slice(1)]
+    : fail(CLAUSE_SHAPE, clause);
+
+const addClause = (
+  clauses: TryClauses,
+  clause: SExpr,
+  ctx: FormContext,
+): void => {
+  const [name, rest] = clauseParts(clause);
+  if (name === "catch" && rest.length > 0) {
+    const pattern = new VariablePattern(symbol(rest[0], "an exception name"));
+    clauses.catches.push(new Catch([pattern], ctx.sequence(rest.slice(1))));
+  } else if (name === "finally") {
+    clauses.ensure = ctx.sequence(rest);
+  } else {
+    fail(CLAUSE_SHAPE, clause);
+  }
+};
+
+const ARITHMETIC: Record<string, ArithmeticBinaryOperator> = {
+  "+": "Plus",
+  "-": "Minus",
+  "*": "Multiply",
+  "/": "Divide",
+  "%": "Modulo",
+  "**": "Power",
+};
+
+const COMPARISON: Record<string, ComparisonOperatorType> = {
+  "==": "Equal",
+  "!=": "NotEqual",
+  "===": "Same",
+  "!==": "NotSame",
+  "<": "LessThan",
+  "<=": "LessOrEqualThan",
+  ">": "GreaterThan",
+  ">=": "GreaterOrEqualThan",
+};
+
+const LOGICAL: Record<string, LogicalBinaryOperator> = { and: "And", or: "Or" };
+
+type BinaryNode = new (
+  operator: never,
+  left: Expression,
+  right: Expression,
+) => Expression;
+
+const binaryForms = (
+  operators: Record<string, string>,
+  Node: BinaryNode,
+): Record<string, Form> =>
+  Object.fromEntries(
+    Object.entries(operators).map(([operator, kind]): [string, Form] => [
+      operator,
+      (args, form, ctx) => {
+        checkArity(args, form, 2);
+        const [left, right] = args.map((a) => ctx.expression(a));
+        return new Node(kind as never, left, right);
+      },
+    ]),
+  );
+
+export const CORE_FORMS: Record<string, Form> = {
+  seq: (args, _form, ctx) => ctx.sequence(args),
+  fun: (args, form, ctx) =>
+    new Function(symbol(args[0], "a function name"), [equation(args, form, ctx)]),
+  lambda: (args, form, ctx) => {
+    checkArity(args, form, 1, Infinity);
+    return new Lambda(parameters(args[0]), ctx.sequence(args.slice(1)));
+  },
+  call: (args, form, ctx) => {
+    checkArity(args, form, 1, Infinity);
+    const callee = symbol(args[0], "a function name");
+    return new Call(callee, args.slice(1).map((a) => ctx.expression(a)));
+  },
+  var: (args, form, ctx) => {
+    checkArity(args, form, 2);
+    return new Variable(symbol(args[0], "a variable name"), ctx.expression(args[1]));
+  },
+  set: (args, form, ctx) => {
+    checkArity(args, form, 2);
+    return new Assignment(symbol(args[0], "a variable name"), ctx.expression(args[1]));
+  },
+  if: (args, form, ctx) => {
+    checkArity(args, form, 2, 3);
+    const otherwise = optional(args, 2, ctx, emptySequence);
+    return new If(ctx.expression(args[0]), ctx.expression(args[1]), otherwise);
+  },
+  while: (args, form, ctx) => {
+    checkArity(args, form, 2);
+    return new While(ctx.expression(args[0]), ctx.expression(args[1]));
+  },
+  return: (args, form, ctx) => {
+    checkArity(args, form, 0, 1);
+    return args.length > 0 ? new Return(ctx.expression(args[0])) : new Return();
+  },
+  raise: (args, form, ctx) => {
+    checkArity(args, form, 1);
+    return new Raise(ctx.expression(args[0]));
+  },
+  try: (args, form, ctx) => {
+    checkArity(args, form, 1, Infinity);
+    const clauses: TryClauses = { catches: [], ensure: emptySequence() };
+    args.slice(1).forEach((clause) => {
+      addClause(clauses, clause, ctx);
+    });
+    return new Try(ctx.expression(args[0]), clauses.catches, clauses.ensure);
+  },
+  list: (args, _form, ctx) => new ListPrimitive(args.map((a) => ctx.expression(a))),
+  not: (args, form, ctx) => {
+    checkArity(args, form, 1);
+    return new LogicalUnaryOperation("Negation", ctx.expression(args[0]));
+  },
+  ...binaryForms(ARITHMETIC, ArithmeticBinaryOperation),
+  ...binaryForms(COMPARISON, ComparisonOperation),
+  ...binaryForms(LOGICAL, LogicalBinaryOperation),
+};

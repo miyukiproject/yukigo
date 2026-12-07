@@ -1,0 +1,22 @@
+[
+  {
+    "id": 6,
+    "guideId": 2,
+    "lesson": "objects",
+    "language": "toy",
+    "solution": "(object pepita\n  (field energia 100)\n  (method energia () energia)\n  (method volar (km) (set energia (- energia km)) self))\n",
+    "extra": null,
+    "test": "(test \"a method can change a field and return self\" (assert-equals 90 (send (send pepita volar 10) energia)))\n",
+    "expectations": []
+  },
+  {
+    "id": 7,
+    "guideId": 2,
+    "lesson": "classes",
+    "language": "toy",
+    "solution": "(class Ave\n  (field nombre \"ave\")\n  (method saludo () (+ \"soy \" nombre)))\n(class Loro :extends Ave\n  (method hablar () (send self saludo)))\n",
+    "extra": null,
+    "test": "(test \"new sets fields from named arguments\" (assert-equals \"soy loro\" (send (new Ave (arg nombre \"loro\")) saludo)))\n(test \"fields keep their initial value when not given\" (assert-equals \"soy ave\" (send (new Ave) saludo)))\n(test \"a subclass inherits methods\" (assert-equals \"soy loro\" (send (new Loro (arg nombre \"loro\")) hablar)))\n",
+    "expectations": []
+  }
+]

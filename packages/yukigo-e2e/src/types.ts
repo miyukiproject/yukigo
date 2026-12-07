@@ -13,11 +13,23 @@ export const ExerciseFixtureSchema = z.object({
   id: z.number(),
   guideId: z.number(),
   lesson: z.string(),
-  language: z.enum(["haskell", "prolog", "wollok"]),
+  language: z.enum(["haskell", "prolog", "wollok", "toy"]),
   solution: z.string().nullable(),
   extra: z.string().nullable(),
   test: z.string().nullable(),
   expectations: z.array(InspectionRuleSchema),
+  /**
+   * Interpreter options this fixture runs with, over its language's defaults.
+   * Lets one program be checked under different semantic policies.
+   */
+  config: z
+    .object({
+      lazyLoading: z.boolean(),
+      mutability: z.boolean(),
+      outputMode: z.enum(["first", "all", "stream"]),
+    })
+    .partial()
+    .optional(),
 });
 
 export type ExerciseFixture = z.infer<typeof ExerciseFixtureSchema>;
