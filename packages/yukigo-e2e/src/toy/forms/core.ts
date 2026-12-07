@@ -18,7 +18,9 @@ import {
   LogicalUnaryOperation,
   Raise,
   Return,
+  SimpleType,
   Try,
+  TypePattern,
   UnguardedBody,
   Variable,
   VariablePattern,
@@ -54,13 +56,27 @@ interface TryClauses {
   ensure: Expression;
 }
 
-const CLAUSE_SHAPE = "Expected (catch name body...) or (finally body...)";
+const CLAUSE_SHAPE =
+  "Expected (catch name body...), (catch (name Type) body...) or (finally body...)";
 
 /** Splits `(head rest...)` into the clause name and its arguments. */
 const clauseParts = (clause: SExpr): [string, SExpr[]] =>
   clause.kind === "list" && clause.items.length > 0
     ? [symbolName(clause.items[0], "a clause name"), clause.items.slice(1)]
     : fail(CLAUSE_SHAPE, clause);
+
+/** `name` catches anything; `(name Type)` only exceptions of that type. */
+const catchPattern = (expr: SExpr): VariablePattern | TypePattern => {
+  if (expr.kind !== "list") {
+    return new VariablePattern(symbol(expr, "an exception name"));
+  }
+  if (expr.items.length !== 2) {
+    return fail("Expected (name Type)", expr);
+  }
+  const [name, type] = expr.items;
+  const variable = new VariablePattern(symbol(name, "an exception name"));
+  return new TypePattern(new SimpleType(symbolName(type, "a type"), []), variable);
+};
 
 const addClause = (
   clauses: TryClauses,
@@ -69,7 +85,7 @@ const addClause = (
 ): void => {
   const [name, rest] = clauseParts(clause);
   if (name === "catch" && rest.length > 0) {
-    const pattern = new VariablePattern(symbol(rest[0], "an exception name"));
+    const pattern = catchPattern(rest[0]);
     clauses.catches.push(new Catch([pattern], ctx.sequence(rest.slice(1))));
   } else if (name === "finally") {
     clauses.ensure = ctx.sequence(rest);

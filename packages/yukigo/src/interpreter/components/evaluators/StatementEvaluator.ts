@@ -22,15 +22,16 @@ import {
   Constructor as EvaluatorConstructor,
   EvaluatorBase,
 } from "./BaseEvaluator.js";
+import { evaluateTry } from "./tryStatement.js";
 import {
   BacktrackCommand,
   BindCommand,
-  CatchCommand,
-  CatchHandler,
   EvalCommand,
   ExecutionCommand,
   FailCommand,
   RaiseCommand,
+  ReturnSignal,
+  SignalCommand,
   StepCommand,
 } from "../kernel/commands.js";
 import {
@@ -75,10 +76,9 @@ export function StatementEvaluator<
         if (index >= node.statements.length) return new StepCommand(lastResult);
 
         const stmt = node.statements[index];
-        return new BindCommand(this.evaluate(stmt), (result) => {
-          if (stmt instanceof Return) return new StepCommand(result);
-          return evaluateNext(index + 1, result);
-        });
+        return new BindCommand(this.evaluate(stmt), (result) =>
+          evaluateNext(index + 1, result),
+        );
       };
 
       return evaluateNext(0, YuNil.getInstance());
@@ -134,87 +134,19 @@ export function StatementEvaluator<
       });
     }
     visitReturn(node: Return): ExecutionCommand {
-      if (!node.body) return new StepCommand(YuNil.getInstance());
-      return this.evaluate(node.body);
+      const value = node.body
+        ? this.evaluate(node.body)
+        : new StepCommand(YuNil.getInstance());
+      return new BindCommand(
+        value,
+        (result) => new SignalCommand(new ReturnSignal(result)),
+      );
     }
     visitFunction(node: Function): ExecutionCommand {
       return new StepCommand(YuNil.getInstance());
     }
     visitTry(node: Try): ExecutionCommand {
-      const tryStartEnv = this.context.env;
-
-      // Comando que evaluará el cuerpo del Try (ej: block.apply())
-      const bodyCommand = new EvalCommand(node.body);
-
-      // Este handler es el que el Kernel llamará cuando reciba el RaiseCommand
-      const catchHandler: CatchHandler = (errorObj) => {
-        this.context.env = tryStartEnv; // Restauramos entorno
-
-        // 1. Reificamos la excepción para Wollok
-        let exceptionObj: YuValue | undefined;
-
-        if (errorObj instanceof InterpreterError) {
-          const mappedErrors = this.context.dispatchHook(
-            "onInterpreterError",
-            errorObj,
-            this.context,
-          );
-          exceptionObj = mappedErrors.find(
-            (res: any) => res !== undefined && res !== null,
-          ) as YuValue;
-        }
-
-        if (!exceptionObj) {
-          if (errorObj instanceof InterpreterError) {
-            exceptionObj = new YuString(errorObj.message);
-          } else {
-            exceptionObj = errorObj as YuValue;
-          }
-        }
-
-        // 2. Buscamos si el Try tiene bloques catch
-        const catches = node.catchExpr;
-
-        if (catches.length > 0) {
-          const catchBlock = catches[0];
-          const pattern = catchBlock.patterns[0] as any;
-          const paramName =
-            pattern.name?.value ?? pattern.identifier?.value ?? String(pattern);
-
-          // Inyectamos la variable 'e' (excepción) en el scope
-          this.context.pushEnv();
-          this.context.define(paramName, exceptionObj);
-
-          // Retornamos la evaluación del catchBlock
-          return new BindCommand(
-            new EvalCommand(catchBlock.body),
-            (catchRes) => {
-              this.context.env = tryStartEnv;
-
-              // Si había bloque finally, podrías evaluarlo acá antes del StepCommand
-              if (node.finallyExpr) {
-                return new BindCommand(
-                  new EvalCommand(node.finallyExpr),
-                  () => new StepCommand(catchRes),
-                );
-              }
-              return new StepCommand(catchRes);
-            },
-          );
-        }
-
-        // Si no había bloque catch (solo finally), relanzamos al Kernel superior
-        if (node.finallyExpr) {
-          return new BindCommand(
-            new EvalCommand(node.finallyExpr),
-            () => new RaiseCommand(errorObj),
-          );
-        }
-        return new RaiseCommand(errorObj);
-      };
-
-      // Le entregamos el CatchCommand al Kernel para que lo apile ANTES de ejecutar el cuerpo
-      return new CatchCommand(catchHandler, bodyCommand);
+      return evaluateTry(node, this.context, (expr) => this.evaluate(expr));
     }
 
     visitRaise(node: Raise): ExecutionCommand {

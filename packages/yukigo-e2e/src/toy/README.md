@@ -22,7 +22,8 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(while cond body)` | `While` |
 | `(return [e])` | `Return` |
 | `(raise e)` | `Raise` |
-| `(try body (catch name handler...)... [(finally body...)])` | `Try`, `Catch` |
+| `(try body (catch name handler...)... [(finally body...)])` | `Try`, `Catch` with a `VariablePattern` |
+| `(catch (name Type) handler...)` inside `try` | `Catch` with a `TypePattern` on a `SimpleType` |
 | `(object name members...)` | `Object` |
 | `(class name [:extends super] members...)` | `Class` |
 | `(field name [e])` | `Attribute` |

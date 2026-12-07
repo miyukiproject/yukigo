@@ -1,14 +1,22 @@
 import {
-  CatchHandler,
   Continuation,
   ExecutionCommand,
+  SignalHandler,
+  StepCommand,
 } from "./commands.js";
+import type { Signal } from "./signals.js";
 import { boolean, EnvStack } from "../../utils.js";
 import { ErrorFrame, InterpreterError } from "../../errors.js";
 import { YuNil, YuValue } from "../../primitives/index.js";
 import { Evaluator } from "../evaluators/BaseEvaluator.js";
 
 export type LogicSearchMode = "first" | "all" | "stream";
+
+/** A point the kernel can unwind to; see `BarrierCommand`. */
+export interface Barrier {
+  readonly handler: SignalHandler;
+  readonly continuationDepth: number;
+}
 
 export interface ChoicePoint {
   alternatives: ExecutionCommand[];
@@ -24,7 +32,7 @@ export class YukigoKernel {
   private finalResult: YuValue | undefined;
   private searchExhausted = false;
 
-  private catchHandlerStack: { handler: CatchHandler; continuationDepth: number }[] = [];
+  private barrierStack: Barrier[] = [];
 
   constructor(
     public readonly evaluator: Evaluator,
@@ -51,42 +59,48 @@ export class YukigoKernel {
     return next(value);
   }
 
-  public pushCatchHandler(handler: CatchHandler): void {
-    // Save current continuation stack length so we know where to unwind if an error is raised inside the try block
-    this.catchHandlerStack.push({
-      handler,
-      continuationDepth: this.continuationStack.length,
-    });
-  }
-
-  public popCatchHandler(): CatchHandler | undefined {
-    const entry = this.catchHandlerStack.pop();
-    return entry?.handler;
+  public pushBarrier(handler: SignalHandler): Barrier {
+    // The depth tells where to cut the continuation stack when a signal
+    // raised inside the barrier reaches it.
+    const barrier = { handler, continuationDepth: this.continuationStack.length };
+    this.barrierStack.push(barrier);
+    return barrier;
   }
 
   /**
-   * Handles RaiseCommand.
+   * Removes a barrier its computation left normally, together with any
+   * barrier above it that was left behind (e.g. by backtracking).
    */
-  public handleRaise(
-    exception: YuValue | InterpreterError,
-  ): ExecutionCommand | void {
-    const entry = this.catchHandlerStack.pop();
-    if (!entry) {
-      // if no catch found, we have no other option than to throw the error and break the flow.
-      if (exception instanceof InterpreterError) {
-        throw this.buildSemanticError(exception);
-      } else {
-        // TODO: I think this if-else is unnecessary
-        throw this.buildSemanticError(
-          new InterpreterError("UncaughtException", String(exception)),
-        );
+  public removeBarrier(barrier: Barrier): void {
+    const index = this.barrierStack.lastIndexOf(barrier);
+    if (index >= 0) {
+      this.barrierStack.length = index;
+    }
+  }
+
+  /**
+   * Unwinds to the innermost barrier that intercepts the signal, cutting the
+   * continuation stack back to each barrier it reaches.
+   */
+  public handleSignal(signal: Signal): ExecutionCommand {
+    // intentional infinite loop cuts with return
+    for (;;) {
+      const barrier = this.barrierStack.pop();
+      if (barrier === undefined) {
+        return signal.unintercepted(this);
+      }
+      this.continuationStack.length = barrier.continuationDepth;
+      const next = barrier.handler(signal);
+      if (next !== undefined) {
+        return next;
       }
     }
+  }
 
-    // Unwind continuation stack to the point where the try block was entered
-    this.continuationStack.length = entry.continuationDepth;
-
-    return entry.handler(exception);
+  /** Ends the computation with `value`, discarding pending continuations. */
+  public finish(value: YuValue): ExecutionCommand {
+    this.continuationStack = [];
+    return new StepCommand(value);
   }
 
   /**

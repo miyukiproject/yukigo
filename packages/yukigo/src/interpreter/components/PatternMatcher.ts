@@ -38,6 +38,8 @@ import {
   LazyList,
   LazyStepResult,
   YuChar,
+  isRuntimeClass,
+  isRuntimeObject,
 } from "../primitives/index.js";
 
 /**
@@ -189,13 +191,28 @@ export class PatternMatcher {
     });
   }
 
+  /**
+   * Whether the value is an object whose class, or one of its ancestors, is
+   * named `typeName`.
+   */
+  private belongsTo(typeName: string): boolean {
+    if (!isRuntimeObject(this.value)) {
+      return false;
+    }
+    return this.ctx.objRuntime
+      .getResolutionChain(this.value)
+      .some((entity) => isRuntimeClass(entity) && entity.identifier === typeName);
+  }
+
   visitTypePattern(node: TypePattern): ExecutionCommand {
     const actualType = getYukigoType(this.value);
     let matches = false;
     const targetType = node.targetType;
 
     if (targetType instanceof SimpleType) {
-      matches = targetType.value === actualType;
+      matches =
+        targetType.value === actualType ||
+        this.belongsTo(targetType.value);
     } else if (targetType instanceof ListType) {
       matches =
         actualType === "List" ||

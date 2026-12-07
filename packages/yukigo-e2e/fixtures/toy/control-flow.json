@@ -1,0 +1,42 @@
+[
+  {
+    "id": 10,
+    "guideId": 4,
+    "lesson": "return",
+    "language": "toy",
+    "solution": "(fun sign (n) (if (> n 0) (return \"pos\")) \"neg\")\n(fun inTry () (try (return 1) (catch e 2)) 3)\n(fun fromLambda () (var f (lambda (x) (return (* x 2)) 0)) (+ (call f 1) 10))\n",
+    "extra": null,
+    "test": "(test \"return inside an if leaves the function\" (assert-equals \"pos\" (call sign 1)))\n(test \"return inside a try leaves the function\" (assert-equals 1 (call inTry)))\n(test \"return inside a lambda leaves only the lambda\" (assert-equals 12 (call fromLambda)))\n",
+    "expectations": []
+  },
+  {
+    "id": 11,
+    "guideId": 4,
+    "lesson": "finally",
+    "language": "toy",
+    "solution": "(object log\n  (field n 0)\n  (method bump () (set n (+ n 1)))\n  (method n () n))\n\n(fun ok () (try 1 (finally (send log bump))))\n(fun okThenCount () (call ok) (send log n))\n(fun early () (try (return 1) (finally (send log bump))) 2)\n(fun propagates () (try (try (raise \"x\") (finally (send log bump))) (catch e 0)) (send log n))\n",
+    "extra": null,
+    "test": "(test \"finally runs when the body succeeds\" (assert-equals 1 (call okThenCount)))\n(test \"finally runs when the body returns\" (assert-equals 1 (call early)) (assert-equals 1 (send log n)))\n(test \"finally runs when an error goes through\" (assert-equals 1 (call propagates)))\n",
+    "expectations": []
+  },
+  {
+    "id": 12,
+    "guideId": 4,
+    "lesson": "typed catch",
+    "language": "toy",
+    "solution": "(class DomainError)\n(class SpecificError :extends DomainError)\n(class OtherError)\n(fun handle (err) (try (raise err) (catch (e OtherError) \"other\") (catch (e DomainError) \"domain\")))\n(fun onlyOther () (try (raise (new DomainError)) (catch (e OtherError) \"other\")))\n",
+    "extra": null,
+    "test": "(test \"the first catch whose type matches handles the error\" (assert-equals \"domain\" (call handle (new DomainError))))\n(test \"a catch matches subclasses of its type\" (assert-equals \"domain\" (call handle (new SpecificError))))\n(test \"an error no catch matches keeps propagating\" (assert-throws (call onlyOther)))\n",
+    "expectations": []
+  },
+  {
+    "id": 13,
+    "guideId": 4,
+    "lesson": "catch variable",
+    "language": "toy",
+    "solution": "(class Problem\n  (field detail \"\")\n  (method detail () detail))\n(fun describe (x) (try (raise (new Problem (arg detail x))) (catch e (send e detail))))\n",
+    "extra": null,
+    "test": "(test \"the catch variable holds the raised value\" (assert-equals \"boom\" (call describe \"boom\")))\n(test \"a try body sees the function's parameters\" (assert-equals \"bang\" (call describe \"bang\")))\n",
+    "expectations": []
+  }
+]

@@ -277,10 +277,22 @@ export class WollokToYukigoTransformer {
 
   private visitCatch(node: Catch): Yu.Catch {
     const paramName = node.parameter.name;
-    const pattern = new Yu.VariablePattern(
+    const variable = new Yu.VariablePattern(
       new Yu.SymbolPrimitive(paramName, mapLocation(node.parameter)),
       mapLocation(node.parameter),
     );
+    const typeName = simpleName(node.parameterType.name);
+    // `catch e` means `catch e : Exception`, the root of everything Wollok
+    // can throw, so it catches without a type test. That also keeps it
+    // catching interpreter errors that no hook turned into an Exception.
+    const pattern =
+      typeName === "Exception"
+        ? variable
+        : new Yu.TypePattern(
+            new Yu.SimpleType(typeName, [], mapLocation(node.parameterType)),
+            variable,
+            mapLocation(node),
+          );
 
     const body = this.visit(node.body);
 

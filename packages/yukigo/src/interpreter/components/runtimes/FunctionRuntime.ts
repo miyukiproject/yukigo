@@ -20,6 +20,9 @@ import {
   BindCommand,
   FailCommand,
   RaiseCommand,
+  BarrierCommand,
+  ReturnSignal,
+  type Signal,
 } from "../kernel/commands.js";
 import { YuValue } from "../../primitives/YuValue.js";
 import {
@@ -153,7 +156,15 @@ export class FunctionRuntime {
       );
     };
 
-    return tryNextEquation(0);
+    // A `return` anywhere in the body leaves this application with its value.
+    const returnHere = (signal: Signal): ExecutionCommand | undefined => {
+      if (!(signal instanceof ReturnSignal)) {
+        return undefined;
+      }
+      this.context.setEnv(oldEnv);
+      return new StepCommand(signal.value);
+    };
+    return new BarrierCommand(returnHere, tryNextEquation(0));
   }
 
   public applyArguments(
@@ -234,14 +245,9 @@ export class FunctionRuntime {
       const stmt = seq.statements[index];
       if (stmt.is(Function)) return evaluateNext(index + 1, lastResult);
 
-      if (!stmt.is(Return))
-        return new BindCommand(evaluator.evaluate(stmt), (result) => {
-          return evaluateNext(index + 1, result);
-        });
-
-      if (!stmt.body)
-        return raise(error("FunctionRuntime", "Return \`body\` was undefined"));
-      return evaluator.evaluate(stmt.body);
+      return new BindCommand(evaluator.evaluate(stmt), (result) => {
+        return evaluateNext(index + 1, result);
+      });
     };
 
     return evaluateNext(0, YuNil.getInstance());
