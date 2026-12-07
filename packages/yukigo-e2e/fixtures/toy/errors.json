@@ -1,0 +1,22 @@
+[
+  {
+    "id": 20,
+    "guideId": 7,
+    "lesson": "catchable runtime errors",
+    "language": "toy",
+    "solution": "(object log\n  (field n 0)\n  (method bump () (set n (+ n 1)))\n  (method n () n))\n(fun one (x) x)\n(fun unbound () (try missing (catch e \"caught\")))\n(fun badCondition () (try (if 5 1 2) (catch e \"caught\")))\n(fun tooManyArgs () (try (call one 1 2) (catch e \"caught\")))\n(fun described () (try missing (catch e e)))\n(fun withFinally () (try (try missing (finally (send log bump))) (catch e 0)) (send log n))\n(fun uncaught () missing)\n",
+    "extra": null,
+    "test": "(test \"an unbound variable can be caught\" (assert-equals \"caught\" (call unbound)))\n(test \"a non-boolean condition can be caught\" (assert-equals \"caught\" (call badCondition)))\n(test \"calling with too many arguments can be caught\" (assert-equals \"caught\" (call tooManyArgs)))\n(test \"the catch variable holds the error's description\" (assert-equals \"Unbound variable: missing\" (call described)))\n(test \"finally runs when a runtime error goes through\" (assert-equals 1 (call withFinally)))\n(test \"an uncaught runtime error still fails\" (assert-throws (call uncaught) \"missing\"))\n",
+    "expectations": []
+  },
+  {
+    "id": 21,
+    "guideId": 7,
+    "lesson": "raised values",
+    "language": "toy",
+    "solution": "(fun raiseText () (try (raise \"boom\") (catch e e)))\n(fun raiseNumber () (try (raise 42) (catch e e)))\n(fun uncaught () (raise \"boom\"))\n",
+    "extra": null,
+    "test": "(test \"a raised string reaches the catch unchanged\" (assert-equals \"boom\" (call raiseText)))\n(test \"a raised number reaches the catch unchanged\" (assert-equals 42 (call raiseNumber)))\n(test \"an uncaught raised value fails with its text\" (assert-throws (call uncaught) \"boom\"))\n",
+    "expectations": []
+  }
+]

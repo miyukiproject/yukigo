@@ -150,17 +150,10 @@ export function StatementEvaluator<
     }
 
     visitRaise(node: Raise): ExecutionCommand {
-      return new BindCommand(this.evaluate(node.body), (msg) => {
-        if (msg instanceof RuntimeObject) return new RaiseCommand(msg);
-
-        const msgStr = msg.toJSON();
-        if (typeof msgStr !== "string") {
-          return new RaiseCommand(
-            new InterpreterError("Raise", msg.toString()),
-          );
-        }
-        return new RaiseCommand(new InterpreterError("Raise", msgStr));
-      });
+      return new BindCommand(
+        this.evaluate(node.body),
+        (raised) => new RaiseCommand(raised),
+      );
     }
     visitPrint(node: Print): ExecutionCommand {
       return new BindCommand(this.evaluate(node.expression), (res) => {

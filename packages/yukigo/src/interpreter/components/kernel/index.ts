@@ -4,7 +4,7 @@ import {
   SignalHandler,
   StepCommand,
 } from "./commands.js";
-import type { Signal } from "./signals.js";
+import { RaiseSignal, type Signal } from "./signals.js";
 import { boolean, EnvStack } from "../../utils.js";
 import { ErrorFrame, InterpreterError } from "../../errors.js";
 import { YuNil, YuValue } from "../../primitives/index.js";
@@ -188,13 +188,29 @@ export class YukigoKernel {
       // cleans the older traces to avoid consuming memory
       if (this.logicalTrace.length > 50) this.logicalTrace.shift();
 
-      current = current.execute(this);
+      current = this.step(current);
 
       if (!current) {
         if (this.searchExhausted) break;
         yield this.finalResult || YuNil.getInstance();
         current = this.handleBacktrack();
       }
+    }
+  }
+
+  /**
+   * Executes one command. An error the interpreter detects while executing
+   * it is raised like any other exception, so the program can catch it.
+   * Other errors are bugs of the host and end the run.
+   */
+  private step(command: ExecutionCommand): ExecutionCommand | void {
+    try {
+      return command.execute(this);
+    } catch (error) {
+      if (!(error instanceof InterpreterError)) {
+        throw error;
+      }
+      return this.handleSignal(new RaiseSignal(error));
     }
   }
 

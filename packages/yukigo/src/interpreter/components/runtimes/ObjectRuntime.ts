@@ -60,7 +60,7 @@ export class ObjectRuntime {
       }
       if (methodName === "error") {
         const errorMsg = args[0] ? args[0].toString() : "An error occurred";
-        return new RaiseCommand(new InterpreterError("Raise", errorMsg));
+        return new RaiseCommand(new YuString(errorMsg));
       }
       return raise(
         error(

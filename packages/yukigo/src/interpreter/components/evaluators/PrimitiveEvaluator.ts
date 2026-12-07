@@ -11,7 +11,6 @@ import {
 import {
   BindCommand,
   ExecutionCommand,
-  FailCommand,
   StepCommand,
 } from "../kernel/commands.js";
 import { Constructor, EvaluatorBase } from "./BaseEvaluator.js";
@@ -23,7 +22,6 @@ import {
   YuString,
   YuValue,
 } from "../../primitives/index.js";
-import { InterpreterError } from "../../errors.js";
 
 export function PrimitiveEvaluator<TBase extends Constructor<EvaluatorBase>>(
   Base: TBase,
@@ -52,19 +50,12 @@ export function PrimitiveEvaluator<TBase extends Constructor<EvaluatorBase>>(
       return new StepCommand(YuNil.getInstance());
     }
     visitSymbolPrimitive(node: SymbolPrimitive): ExecutionCommand {
-      try {
-        const isLogic = !!this.context.logicState;
-        const isVar = /^[A-Z_]/.test(node.value);
-        if (isLogic && !isVar && !this.context.isDefined(node.value)) {
-          return new StepCommand(new YuString(node.value));
-        }
-        const val = this.context.lookup(node.value);
-        return new StepCommand(val);
-      } catch (error) {
-        return new FailCommand(
-          new InterpreterError("Symbol Lookup", (error as Error).message),
-        );
+      const isLogic = !!this.context.logicState;
+      const isVar = /^[A-Z_]/.test(node.value);
+      if (isLogic && !isVar && !this.context.isDefined(node.value)) {
+        return new StepCommand(new YuString(node.value));
       }
+      return new StepCommand(this.context.lookup(node.value));
     }
     visitCharPrimitive(node: CharPrimitive): ExecutionCommand {
       return new StepCommand(new YuString(node.value));

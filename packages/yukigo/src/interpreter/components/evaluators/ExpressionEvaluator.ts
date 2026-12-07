@@ -292,24 +292,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         const args: YuValue[] = [];
         const evaluateNextArg = (index: number): ExecutionCommand => {
           if (index >= node.args.length) {
-            try {
-              return this.context.objRuntime.dispatchSuper(methodName, args);
-            } catch (error: any) {
-              if (error instanceof InterpreterError) {
-                const mappedErrors = this.context.dispatchHook(
-                  "onInterpreterError",
-                  error,
-                  this.context,
-                );
-                const userException = mappedErrors.find(
-                  (res: any) => res !== undefined && res !== null,
-                );
-                return new RaiseCommand((userException as any) || error);
-              }
-              return new RaiseCommand(
-                new InterpreterError("RuntimeError", String(error)),
-              );
-            }
+            return this.context.objRuntime.dispatchSuper(methodName, args);
           }
           return new BindCommand(this.evaluate(node.args[index]), (val) => {
             args.push(val);
@@ -324,28 +307,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         const args: YuValue[] = [];
         const evaluateNextArg = (index: number): ExecutionCommand => {
           if (index >= node.args.length) {
-            try {
-              return this.context.objRuntime.dispatch(
-                receiver,
-                methodName,
-                args,
-              );
-            } catch (error: any) {
-              if (error instanceof InterpreterError) {
-                const mappedErrors = this.context.dispatchHook(
-                  "onInterpreterError",
-                  error,
-                  this.context,
-                );
-                const userException = mappedErrors.find(
-                  (res) => res !== undefined && res !== null,
-                );
-                return new RaiseCommand((userException as any) || error);
-              }
-              return new RaiseCommand(
-                new InterpreterError("RuntimeError", String(error)),
-              );
-            }
+            return this.context.objRuntime.dispatch(receiver, methodName, args);
           }
           return new BindCommand(this.evaluate(node.args[index]), (val) => {
             args.push(val);

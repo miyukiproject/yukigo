@@ -60,7 +60,7 @@ const exceptionValue = (
   const mapped = ctx
     .dispatchHook("onInterpreterError", raised, ctx)
     .find((value: unknown) => value !== undefined && value !== null);
-  return (mapped as YuValue | undefined) ?? new YuString(raised.message);
+  return (mapped as YuValue | undefined) ?? new YuString(raised.description);
 };
 
 /**
