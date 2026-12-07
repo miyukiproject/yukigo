@@ -114,12 +114,26 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitLetInExpr(node: LetInExpression): ExecutionCommand {
       const oldEnv = this.context.env;
       this.context.pushEnv();
-      const envBuilder = new EnvBuilderVisitor(this.context);
-      node.declarations.accept(envBuilder);
-      return new BindCommand(this.evaluate(node.expression), (result) => {
+      const declarations = node.declarations.statements;
+      new EnvBuilderVisitor(this.context).hoistFunctions(declarations);
+      const restore = (result: YuValue): ExecutionCommand => {
         this.context.env = oldEnv;
         return new StepCommand(result);
-      });
+      };
+      // Functions are hoisted; any other declaration runs in order.
+      const evaluateNext = (index: number): ExecutionCommand => {
+        if (index >= declarations.length) {
+          return new BindCommand(this.evaluate(node.expression), restore);
+        }
+        const declaration = declarations[index];
+        if (declaration instanceof Function) {
+          return evaluateNext(index + 1);
+        }
+        return new BindCommand(this.evaluate(declaration), () =>
+          evaluateNext(index + 1),
+        );
+      };
+      return evaluateNext(0);
     }
     visitCall(node: Call): ExecutionCommand {
       return new BindCommand(this.evaluate(node.callee), (callee) => {

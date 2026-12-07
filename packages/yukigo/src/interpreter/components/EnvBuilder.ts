@@ -73,6 +73,16 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     this.initializeGlobalStates();
   }
 
+  /**
+   * Defines, in the current frame, the functions declared directly in a body.
+   * Nothing else is hoisted: the other statements run in order.
+   */
+  public hoistFunctions(statements: readonly ASTNode[]): void {
+    for (const stmt of statements) {
+      if (stmt instanceof Function) this.visitFunction(stmt);
+    }
+  }
+
   private declareGlobalSymbols(ast: AST): void {
     for (const node of ast) node.accept(this);
   }
@@ -99,9 +109,6 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     if (node.equations.some((eq) => eq.patterns.length !== arity))
       throw new FunctionArityMismatch(name);
 
-    let placeholder = new RuntimeFunction(0, []);
-    this.ctx.defineGlobal(name, placeholder);
-
     const equations: EquationRuntime[] = node.equations.map((eq) => ({
       patterns: eq.patterns,
       body: eq.body,
@@ -114,7 +121,10 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       undefined,
       this.ctx.env,
     );
-    this.ctx.defineGlobal(name, runtimeFunc);
+    // The current frame: global when building the program, the body's own
+    // when hoisting a body, so a local function sees its parameters and ends
+    // with the call.
+    this.ctx.define(name, runtimeFunc);
   }
   visitClass(node: Class): void {
     const identifier = node.identifier.value;
@@ -216,8 +226,6 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     if (this.ctx.config.debug)
       console.log(`[EnvBuilder] Defining variable: ${identifier}`);
 
-    // Defined in the current frame: global when building the program, local
-    // when hoisting the declarations of a method body or a let expression.
     const visitor = new InterpreterVisitor(this.ctx);
     const kernel = new YukigoKernel(visitor);
     this.ctx.define(identifier, kernel.run(new EvalCommand(node.expression)));

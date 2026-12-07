@@ -1,0 +1,22 @@
+[
+  {
+    "id": 26,
+    "guideId": 10,
+    "lesson": "variables in bodies",
+    "language": "toy",
+    "solution": "(object counter\n  (field n 0)\n  (method bump () (set n (+ n 1)) n)\n  (method n () n))\n(fun boom () (raise \"boom\"))\n(fun once () (var a (send counter bump)) (send counter n))\n(fun untaken (x) (if (> x 0) (var y (call boom))) \"ok\")\n(fun inLambda () (var f (lambda () (var z (send counter bump)) z)) (send counter n))\n",
+    "extra": null,
+    "test": "(test \"a variable's initializer runs once\" (assert-equals 1 (call once)))\n(test \"a variable in a branch that is not taken is not evaluated\" (assert-equals \"ok\" (call untaken 0)))\n(test \"a variable inside a lambda waits until the lambda runs\" (assert-equals 0 (call inLambda)))\n",
+    "expectations": []
+  },
+  {
+    "id": 27,
+    "guideId": 10,
+    "lesson": "local functions",
+    "language": "toy",
+    "solution": "(fun outer () (fun helper () 42) (call helper))\n(fun withParam (x) (fun twice () (* x 2)) (call twice))\n(fun early () (var r (call later)) (fun later () 7) r)\n(fun helperAfterOuter () (call outer) (call helper))\n",
+    "extra": null,
+    "test": "(test \"a local function can be called\" (assert-equals 42 (call outer)))\n(test \"a local function sees the parameters\" (assert-equals 10 (call withParam 5)))\n(test \"a local function can be called before its declaration\" (assert-equals 7 (call early)))\n(test \"a local function is not visible outside its body\" (assert-throws (call helperAfterOuter) \"helper\"))\n",
+    "expectations": []
+  }
+]

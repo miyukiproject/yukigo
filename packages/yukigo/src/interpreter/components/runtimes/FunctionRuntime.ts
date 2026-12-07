@@ -1,6 +1,5 @@
 import {
   Sequence,
-  Return,
   Function,
   NativeBody,
   UnguardedBody,
@@ -200,20 +199,6 @@ export class FunctionRuntime {
     });
   }
 
-  private preloadDefinitions(
-    seq: Sequence,
-    evaluatorFactory: EvaluatorFactory,
-  ): void {
-    const ctx = new RuntimeContext();
-    new EnvBuilderVisitor(ctx).build(seq.statements);
-    const evaluator = evaluatorFactory(ctx);
-
-    for (const stmt of seq.statements) {
-      if (stmt.is(Function) || stmt.is(Return)) continue;
-      evaluator.evaluate(stmt);
-    }
-  }
-
   private patternsMatch(
     eq: EquationRuntime,
     args: YuValue[],
@@ -238,7 +223,7 @@ export class FunctionRuntime {
     ctx: RuntimeContext,
     evaluatorFactory: EvaluatorFactory,
   ): ExecutionCommand {
-    new EnvBuilderVisitor(ctx).build(seq.statements);
+    new EnvBuilderVisitor(ctx).hoistFunctions(seq.statements);
     const evaluator = evaluatorFactory(ctx);
 
     const evaluateNext = (
