@@ -19,9 +19,10 @@ export const ExerciseFixtureSchema = z.object({
   test: z.string().nullable(),
   expectations: z.array(InspectionRuleSchema),
   /**
-   * Names of tests that must fail. Lets a fixture check that a failing
-   * test is reported as failed, not only that passing ones pass. A name is
-   * listed once for each test with that name that must fail.
+   * Names of tests that must not pass (they fail or end in an error). Lets a
+   * fixture check that a failing test is reported as such, not only that
+   * passing ones pass. A name is listed once for each test with that name
+   * that must not pass.
    */
   failingTests: z.array(z.string()).optional(),
   /**

@@ -27,6 +27,7 @@ import {
   FindallCommand,
   BacktrackCommand,
 } from "../kernel/commands.js";
+import { IfThenElseCommand } from "../kernel/IfThenElseCommand.js";
 import { VariableTerm, CompoundTerm, ConstantTerm } from "./LogicTerm.js";
 import { error, isTrue, raise } from "../../utils.js";
 import { YuValue } from "../../primitives/YuValue.js";
@@ -489,20 +490,10 @@ export class LogicEngine {
     substs: Substitution,
     scope?: Scope,
   ): ExecutionCommand {
-    return new BindCommand(
-      this.solveConjunction([node.condition], substs, scope),
-      (res: YuValue) => {
-        if (isLogicResult(res) && res.allSuccessful()) {
-          const solutions = res.getSuccessfulSolutions();
-          if (solutions.length === 1) {
-            return this.solveConjunction([node.then], solutions[0], scope);
-          }
-          return new ChoiceCommand(
-            solutions.map((s) => this.solveConjunction([node.then], s, scope)),
-          );
-        }
-        return this.solveConjunction([node.elseExpr], substs, scope);
-      },
+    return new IfThenElseCommand(
+      this.solveConjunction([node.condition], new Map(substs), scope),
+      (solution) => this.solveConjunction([node.then], solution, scope),
+      () => this.solveConjunction([node.elseExpr], substs, scope),
     );
   }
 }

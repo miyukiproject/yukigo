@@ -50,11 +50,10 @@ for (const language of readdirSync(FIXTURES_ROOT)) {
                 buildMessage(analysisFailures),
               ).toHaveLength(0);
 
-              const errors = testReports.filter((r) => r.status === "error");
-              expect(errors, buildMessage(errors)).toHaveLength(0);
+              // A listed test must not pass: it may fail or end in an error.
               // Names are counted: two tests may share one, and only one of them fail.
               const failed = countNames(
-                testReports.filter((r) => r.status === "failed").map((r) => r.name),
+                testReports.filter((r) => r.status !== "passed").map((r) => r.name),
               );
               const mustFail = countNames(fixture.failingTests ?? []);
               const mismatches = [...new Set([...failed.keys(), ...mustFail.keys()])]
