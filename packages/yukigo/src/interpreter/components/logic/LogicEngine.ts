@@ -28,7 +28,7 @@ import {
   BacktrackCommand,
 } from "../kernel/commands.js";
 import { VariableTerm, CompoundTerm, ConstantTerm } from "./LogicTerm.js";
-import { error, raise } from "../../utils.js";
+import { error, isTrue, raise } from "../../utils.js";
 import { YuValue } from "../../primitives/YuValue.js";
 import {
   Substitution,
@@ -304,12 +304,11 @@ export class LogicEngine {
         this.translator.expressionToTerm(op.left, scope),
         (leftTerm: YuValue) => {
           if (!isLogicTerm(leftTerm)) return new BacktrackCommand();
-          if (leftTerm.unify(resultTerm, substs)) {
-            return new StepCommand(
-              new LogicResult([new LogicAnswer(true, substs)]),
-            );
-          }
-          return new BacktrackCommand();
+          return new BindCommand(leftTerm.unify(resultTerm, substs), (res) =>
+            isTrue(res)
+              ? new StepCommand(new LogicResult([new LogicAnswer(true, substs)]))
+              : new BacktrackCommand(),
+          );
         },
       );
     });
@@ -396,11 +395,11 @@ export class LogicEngine {
 
     return new BindCommand(localEvaluator.evaluate(expr), (result: YuValue) => {
       // fail if result is falsy
-      const isTrue =
+      const holds =
         (result instanceof YuBoolean && result.value) ||
         (result instanceof LogicResult && result.success) ||
         result instanceof YuNil;
-      if (!isTrue) return new BacktrackCommand();
+      if (!holds) return new BacktrackCommand();
 
       return new StepCommand(new LogicResult([new LogicAnswer(true, substs)]));
     });

@@ -36,7 +36,10 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(list e...)` | `ListPrimitive` |
 | `(fact name args...)` | `Fact` (a symbol is a `VariablePattern`, anything else a `LiteralPattern`) |
 | `(rule name (params...) goals...)` | `Rule` with one `Equation` |
-| `(exist name args...)` | `Exist` (a goal; arguments as in `fact`) |
+| `(exist name args...)` | `Exist` (a goal; arguments as in `fact`, plus `(list p...)` for a `ListPattern`) |
+| `(unify a b)` | `LogicConstraint` + `UnifyOperation` |
+| `(is a e)` | `LogicConstraint` + `AssignOperation` |
+| `(findall template goal bag)` | `Findall` (template and bag as `fact` arguments) |
 | `(+ a b)` `-` `*` `/` `%` `**` | `ArithmeticBinaryOperation` |
 | `(== a b)` `!=` `===` `!==` `<` `<=` `>` `>=` | `ComparisonOperation` (`==` is `Equal`, `===` is `Same`) |
 | `(and a b)` `(or a b)` | `LogicalBinaryOperation` |

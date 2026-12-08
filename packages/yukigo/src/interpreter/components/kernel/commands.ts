@@ -11,6 +11,7 @@ import {
   LogicResult,
   LogicAnswer,
   LogicTerm,
+  YuBoolean,
 } from "../../primitives/index.js";
 import { InterpreterVisitor } from "../evaluators/index.js";
 import { RaiseSignal, type Signal } from "./signals.js";
@@ -269,13 +270,12 @@ export class FindallCommand implements ExecutionCommand {
 
     // then we try to unify the list with the bag
     const finalSubsts = new Map(this.currentSubsts);
-    if (bagTerm.unify(resultList, finalSubsts))
-      return new StepCommand(
-        new LogicResult([new LogicAnswer(true, finalSubsts)]),
-      );
-
-    // finally if unification fails, findall fails
-    return new BacktrackCommand();
+    // if unification fails, findall fails
+    return new BindCommand(bagTerm.unify(resultList, finalSubsts), (res) =>
+      res instanceof YuBoolean && res.value
+        ? new StepCommand(new LogicResult([new LogicAnswer(true, finalSubsts)]))
+        : new BacktrackCommand(),
+    );
   }
   createTraceEntry() {}
 }
