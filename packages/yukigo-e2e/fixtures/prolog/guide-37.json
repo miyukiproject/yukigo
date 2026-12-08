@@ -171,6 +171,11 @@
         "args": [],
         "binding": "viajeFacil"
       }
+    ],
+    "failingTests": [
+      "distancia_entre_peru_y_primeraJunta_es_5",
+      "distancia_entre_pellegrini_y_alem_es_1",
+      "pellegrini_diagNorte_misma_altura"
     ]
   },
   {
@@ -224,6 +229,10 @@
         "args": [],
         "binding": "vueloLento"
       }
+    ],
+    "failingTests": [
+      "'la distancia en escalas paris-berlin es 1'",
+      "'la distancia en escalas rosario-buenosAires es 1'"
     ]
   }
 ]

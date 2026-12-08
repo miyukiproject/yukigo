@@ -19,6 +19,11 @@ export const ExerciseFixtureSchema = z.object({
   test: z.string().nullable(),
   expectations: z.array(InspectionRuleSchema),
   /**
+   * Names of tests that must fail. Lets a fixture check that a failing
+   * test is reported as failed, not only that passing ones pass.
+   */
+  failingTests: z.array(z.string()).optional(),
+  /**
    * Interpreter options this fixture runs with, over its language's defaults.
    * Lets one program be checked under different semantic policies.
    */

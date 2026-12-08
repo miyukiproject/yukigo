@@ -1,0 +1,32 @@
+[
+  {
+    "id": 28,
+    "guideId": 11,
+    "lesson": "goals in tests",
+    "language": "toy",
+    "solution": "(fact parent \"tom\" \"bob\")\n(fact parent \"bob\" \"ann\")\n(rule grandparent (X Z) (exist parent X Y) (exist parent Y Z))\n",
+    "extra": null,
+    "test": "(test \"a fact that holds passes\" (exist parent \"tom\" \"bob\"))\n(test \"a rule with a solution passes\" (exist grandparent \"tom\" \"ann\"))\n(test \"a goal with a variable passes when some value works\" (exist parent \"tom\" Who))\n(test \"a fact that does not hold fails\" (exist parent \"ann\" \"tom\"))\n(test \"a rule without a solution fails\" (exist grandparent \"bob\" \"tom\"))\n(test \"an undefined predicate fails\" (exist sibling \"tom\" \"bob\"))\n",
+    "failingTests": [
+      "a fact that does not hold fails",
+      "a rule without a solution fails",
+      "an undefined predicate fails"
+    ],
+    "expectations": []
+  },
+  {
+    "id": 29,
+    "guideId": 11,
+    "lesson": "conjunctions in tests",
+    "language": "toy",
+    "solution": "(fact parent \"tom\" \"bob\")\n(fact parent \"bob\" \"ann\")\n(rule grandparent (X Z) (exist parent X Y) (exist parent Y Z))\n",
+    "extra": null,
+    "test": "(test \"every goal holding passes\" (exist parent \"tom\" \"bob\") (exist parent \"bob\" \"ann\"))\n(test \"a shared variable carries between goals\" (exist parent \"tom\" X) (exist parent X \"ann\"))\n(test \"a failing last goal fails the test\" (exist parent \"tom\" \"bob\") (exist parent \"ann\" \"bob\"))\n(test \"a failing first goal fails the test\" (exist parent \"ann\" \"bob\") (exist parent \"tom\" \"bob\"))\n(test \"goals that hold only for different values fail\" (exist parent \"tom\" X) (exist parent X \"tom\"))\n",
+    "failingTests": [
+      "a failing last goal fails the test",
+      "a failing first goal fails the test",
+      "goals that hold only for different values fail"
+    ],
+    "expectations": []
+  }
+]

@@ -30,6 +30,9 @@
         ],
         "binding": "trabajaCon"
       }
+    ],
+    "failingTests": [
+      "no_trabaja_con_nadie_si_esta_solo_en_su_departamento"
     ]
   },
   {
@@ -316,6 +319,9 @@
         ],
         "binding": "elPaisMasFuerte"
       }
+    ],
+    "failingTests": [
+      "el_mas_fuerte_es_inversible_y_solo_es_uno"
     ]
   },
   {

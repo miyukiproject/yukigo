@@ -60,8 +60,9 @@ test('es persona'):- persona(socrates).
     expect(ast[0]).to.be.instanceOf(Test);
     
     const test = ast[0] as Test;
-    expect(test.name).to.be.instanceOf(SymbolPrimitive);
-    expect((test.name as SymbolPrimitive).value).to.equal("caba_esta_decidida_por_plis");
+    // An unquoted atom names the test with its text.
+    expect(test.name).to.be.instanceOf(StringPrimitive);
+    expect((test.name as StringPrimitive).value).to.equal("caba_esta_decidida_por_plis");
     
     expect(test.args[0]).to.be.instanceOf(LiteralPattern);
     const args = test.args[0] as LiteralPattern;

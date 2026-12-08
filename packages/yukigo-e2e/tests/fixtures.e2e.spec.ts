@@ -44,10 +44,14 @@ for (const language of readdirSync(FIXTURES_ROOT)) {
                 buildMessage(analysisFailures),
               ).toHaveLength(0);
 
-              const testFailures = testReports.filter(
-                (r) => r.status !== "passed",
+              const mustFail = new Set(fixture.failingTests ?? []);
+              const unexpected = testReports.filter(
+                (r) => (r.status === "failed") !== mustFail.has(r.name) || r.status === "error",
               );
-              expect(testFailures, buildMessage(testFailures)).toHaveLength(0);
+              expect(unexpected, buildMessage(unexpected)).toHaveLength(0);
+              const reported = new Set(testReports.map((r) => r.name));
+              const missing = [...mustFail].filter((name) => !reported.has(name));
+              expect(missing, "failingTests not reported").toHaveLength(0);
             },
             30000,
           );

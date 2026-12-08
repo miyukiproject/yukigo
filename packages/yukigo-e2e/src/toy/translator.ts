@@ -18,6 +18,7 @@ import {
   type YukigoParser,
 } from "yukigo-ast";
 import { CORE_FORMS } from "./forms/core.js";
+import { LOGIC_FORMS } from "./forms/logic.js";
 import { OBJECT_FORMS } from "./forms/objects.js";
 import { TESTING_FORMS } from "./forms/testing.js";
 import { read, ToySyntaxError, type SExpr } from "./reader.js";
@@ -26,6 +27,7 @@ import { fail, type Form, type FormContext, type ListExpr, symbolName } from "./
 const FORMS: Partial<Record<string, Form>> = {
   ...CORE_FORMS,
   ...OBJECT_FORMS,
+  ...LOGIC_FORMS,
   ...TESTING_FORMS,
 };
 

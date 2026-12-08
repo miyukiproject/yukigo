@@ -83,6 +83,12 @@ list_to_set([H|T], [H|Rest]) :-
 ==(H, T) :-
     H == T.
 
+% plunit_set_equal(+Actual, +Expected)
+% Same values, ignoring order and repetitions: the check of a set(V == L) test
+plunit_set_equal(Actual, Expected) :-
+    forall(member(X, Actual), member(X, Expected)),
+    forall(member(Y, Expected), member(Y, Actual)).
+
 % nth0(?Index, ?List, ?Elem)
 % Index starts at 0
 nth0(0, [H|_], H).

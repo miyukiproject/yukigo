@@ -1,4 +1,5 @@
 import { AST, Expression, Rule, YukigoParser } from "yukigo-ast";
+import { lowerTests } from "./plunit.js";
 import nearley from "nearley";
 import grammar from "./parser/grammar.cjs";
 import { Token } from "moo";
@@ -37,8 +38,8 @@ export class YukigoPrologParser implements YukigoParser {
     this.std = this.feedParser(std);
   }
   public parse(code: string): AST {
-    const result = this.feedParser(code);
-    const ast = groupRuleDeclarations(this.std.concat(result));
+    const result: AST = this.feedParser(code);
+    const ast = groupRuleDeclarations(this.std.concat(lowerTests(result)));
     return ast;
   }
   public parseExpression(code: string): Expression {

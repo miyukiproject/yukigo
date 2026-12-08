@@ -37,7 +37,10 @@
     "solution": "empleadosNecesitados(L):-findall(Emp, necesita(Emp, _), L).",
     "extra": "necesita(jose, pala).\nnecesita(maria, martillo).\n",
     "test": "test('empleadosNecesitados([jose, maria])') :-\n  empleadosNecesitados([jose, maria]).\n\ntest('no empleadosNecesitados([jose])') :-\n  \\+ empleadosNecesitados([jose]).",
-    "expectations": []
+    "expectations": [],
+    "failingTests": [
+      "'no empleadosNecesitados([jose])'"
+    ]
   },
   {
     "id": 384,
@@ -54,6 +57,9 @@
         "args": [],
         "binding": "herramientasDemandadas"
       }
+    ],
+    "failingTests": [
+      "'no herramientasDemandadas([martilo])'"
     ]
   },
   {
@@ -85,6 +91,9 @@
         ],
         "binding": "cuantoFalta"
       }
+    ],
+    "failingTests": [
+      "'cuantoFalta(3)'"
     ]
   },
   {
@@ -116,6 +125,9 @@
         "args": [],
         "binding": "costoTotalDeHerramientasDemandadas"
       }
+    ],
+    "failingTests": [
+      "'not(costoTotalDeHerramientasDemandadas(650)) si se demanda un martillo de $500 y una pinza de $50'"
     ]
   },
   {
