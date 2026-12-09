@@ -7,6 +7,7 @@ import type { YukigoHook } from "../interpreter/components/hooks/YukigoHook.js";
 import type { InterpreterError } from "../interpreter/errors.js";
 import type { YuValue } from "../interpreter/primitives/index.js";
 import type { NativeExtension } from "../interpreter/utils.js";
+import type { MethodResolver } from "../interpreter/components/dispatch/MethodResolver.js";
 import type {
   InterpreterConfig,
   LogicSearchMode,
@@ -30,6 +31,11 @@ export interface LanguageSemantics {
   operatorSelectors?: Partial<Record<RedefinableOperator, string>>;
   /** Decimal digits numbers keep. Unset keeps full double precision. */
   numericPrecision?: number;
+  /**
+   * Resolvers asked, in order, for messages sent to values that are not
+   * objects. Default: `[nativeResolver()]`, the natives keyed `"<kind>.<selector>"`.
+   */
+  methodResolvers?: MethodResolver[];
 }
 
 /** Everything the core needs to run programs of one language. */
@@ -103,6 +109,7 @@ const semanticsConfig = (
   mutability: semantics.mutability,
   operatorSelectors: semantics.operatorSelectors,
   numericPrecision: semantics.numericPrecision,
+  methodResolvers: semantics.methodResolvers,
 });
 
 const runConfig = (

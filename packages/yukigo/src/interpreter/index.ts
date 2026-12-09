@@ -26,6 +26,13 @@ export {
 export type { YukigoHook } from "./components/hooks/YukigoHook.js";
 export { EqualityComparer } from "./components/EqualityComparer.js";
 export { raise, error, type NativeExtension } from "./utils.js";
+export {
+  nativeResolver,
+  defaultMethodResolvers,
+  type MethodResolver,
+  type DispatchRequest,
+  type ResolvedMethod,
+} from "./components/dispatch/MethodResolver.js";
 
 export type Bindings = Array<[string, YuValue]>;
 

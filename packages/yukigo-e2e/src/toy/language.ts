@@ -4,8 +4,10 @@
  */
 import {
   type LanguageDefinition,
+  type MethodResolver,
   type NativeExtension,
   isRuntimeObject,
+  nativeResolver,
   StepCommand,
   YuNil,
   YuNumber,
@@ -23,14 +25,35 @@ const NATIVES: ReadonlyMap<string, NativeExtension> = new Map<string, NativeExte
         isRuntimeObject(self) ? (self.fields.get("content") ?? YuNil.getInstance()) : YuNil.getInstance(),
       ),
   ],
+  ["Number.negated", (self) => new StepCommand(new YuNumber(-Number(self.toJSON())))],
 ]);
+
+/**
+ * A resolver of the toy's own: any value understands `describe`, which answers
+ * its kind, and a number understands `negated`, shadowing its native when asked first.
+ */
+const toyResolver: MethodResolver = {
+  resolve: ({ receiver, selector }) => {
+    if (selector === "describe") {
+      return { kind: "native", impl: (self) => new StepCommand(new YuString(self.kind)) };
+    }
+    if (selector === "negated" && receiver.kind === "Number") {
+      return { kind: "native", impl: () => new StepCommand(new YuString("toy negated")) };
+    }
+    return undefined;
+  },
+};
+
+const RESOLVERS = { natives: nativeResolver, toy: () => toyResolver } as const;
 
 export interface ToyOptions {
   prelude?: string;
   mapErrors?: boolean;
+  /** Resolvers to configure, in order. Unset leaves the core's default chain. */
+  resolvers?: (keyof typeof RESOLVERS)[];
 }
 
-export function toyLanguage({ prelude = "", mapErrors = false }: ToyOptions = {}): LanguageDefinition {
+export function toyLanguage({ prelude = "", mapErrors = false, resolvers }: ToyOptions = {}): LanguageDefinition {
   const parser = new ToyParser();
   return {
     contract: 1,
@@ -40,7 +63,11 @@ export function toyLanguage({ prelude = "", mapErrors = false }: ToyOptions = {}
       parseExpression: (code) => parser.parseExpression(code),
     },
     prelude: { ast: parser.parse(prelude), natives: NATIVES },
-    semantics: { evaluation: "strict", mutability: true },
+    semantics: {
+      evaluation: "strict",
+      mutability: true,
+      ...(resolvers && { methodResolvers: resolvers.map((name) => RESOLVERS[name]()) }),
+    },
     ...(mapErrors && {
       errors: { toLanguageValue: (error) => new YuString(`toy error: ${error.context}`) },
     }),

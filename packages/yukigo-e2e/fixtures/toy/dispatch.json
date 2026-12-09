@@ -1,0 +1,59 @@
+[
+  {
+    "id": 41,
+    "guideId": 16,
+    "lesson": "with no resolvers configured, a primitive understands its natives",
+    "language": "toy",
+    "solution": "(fun probe (value) (var caught nil) (try (send value describe) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"a native keyed by the value's kind answers\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a selector with no native is not understood\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe 3)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 42,
+    "guideId": 16,
+    "lesson": "an explicit chain with the native resolver behaves as the default",
+    "language": "toy",
+    "solution": "(fun probe (value) (var caught nil) (try (send value describe) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"the native resolver finds the native\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a selector with no native is not understood\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe 3)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": ["natives"]
+  },
+  {
+    "id": 43,
+    "guideId": 16,
+    "lesson": "a language's own resolver answers before the natives",
+    "language": "toy",
+    "solution": "",
+    "extra": null,
+    "test": "(test \"the first resolver that answers wins\" (assert-equals \"toy negated\" (send 3 negated)))\n(test \"a custom resolver answers selectors with no native\" (assert-equals \"Number\" (send 3 describe)))\n(test \"a resolver sees the receiver's kind\" (assert-equals \"String\" (send \"a\" describe)))\n",
+    "expectations": [],
+    "resolvers": ["toy", "natives"]
+  },
+  {
+    "id": 44,
+    "guideId": 16,
+    "lesson": "resolvers are asked in order",
+    "language": "toy",
+    "solution": "",
+    "extra": null,
+    "test": "(test \"the natives answer first\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a later resolver answers what the earlier ones do not\" (assert-equals \"Number\" (send 3 describe)))\n",
+    "expectations": [],
+    "resolvers": ["natives", "toy"]
+  },
+  {
+    "id": 45,
+    "guideId": 16,
+    "lesson": "an empty chain understands nothing",
+    "language": "toy",
+    "solution": "(fun probe (value) (var caught nil) (try (send value negated) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"even a selector with a native is not understood\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe 3)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": []
+  }
+]

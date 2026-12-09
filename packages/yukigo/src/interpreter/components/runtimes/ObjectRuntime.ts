@@ -8,12 +8,16 @@ import {
   YuString,
   isRuntimeClass,
   YuBoolean,
-  YuArray,
-  YuNumber,
   YuNil,
 } from "../../primitives/index.js";
 import { error, raise } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
+import {
+  defaultMethodResolvers,
+  type DispatchRequest,
+  type MethodResolver,
+  type ResolvedMethod,
+} from "../dispatch/MethodResolver.js";
 import type { RedefinableOperator } from "../../../utils/helpers.js";
 import {
   ExecutionCommand,
@@ -30,7 +34,22 @@ type OOPMatch = {
 };
 
 export class ObjectRuntime {
-  constructor(private context: RuntimeContext) {}
+  private readonly resolvers: MethodResolver[];
+
+  constructor(private context: RuntimeContext) {
+    this.resolvers = context.config.methodResolvers ?? defaultMethodResolvers();
+  }
+
+  /** Asks the language's resolvers, in order, who handles a message to a value that is not an object. */
+  private resolve(request: DispatchRequest): ResolvedMethod | undefined {
+    for (const resolver of this.resolvers) {
+      const match = resolver.resolve(request, this.context);
+      if (match !== undefined) {
+        return match;
+      }
+    }
+    return undefined;
+  }
   /**
    * Handles Method Calls (Message Passing).
    * Reuses FunctionRuntime to execute the method body.
@@ -273,16 +292,10 @@ export class ObjectRuntime {
   ): ExecutionCommand {
     if (!receiver || receiver.isNil)
       return new StepCommand(YuNil.getInstance());
-    // Natives of a primitive are keyed by its kind, e.g. "Array.map" or "RuntimeFunction.apply".
-    const lookupKey = `${receiver.kind}.${methodName}`;
-
-    // Buscamos si el ecosistema/lenguaje proveyó una implementación externa para este caso
-    const nativeImpl = this.context.config.nativeProviders.get(lookupKey);
-
-    if (nativeImpl) {
-      // Delegamos la subtarea de forma declarativa pasándole el receptor como contexto
+    const match = this.resolve({ receiver, selector: methodName, arity: args.length });
+    if (match !== undefined) {
       return new BindCommand(
-        nativeImpl(receiver, args, this.context),
+        match.impl(receiver, args, this.context),
         (res) => new StepCommand(res),
       );
     }
