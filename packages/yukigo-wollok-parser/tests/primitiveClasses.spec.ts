@@ -26,6 +26,37 @@ describe("Primitives run the methods of their lang.wlk class", () => {
     expect(evaluate("10.lcm(4)")).to.equal(20);
   });
 
+  it("a list runs methods of List and Collection", () => {
+    expect(evaluate("[1, 2, 3].copy()")).to.deep.equal([1, 2, 3]);
+    expect(evaluate("[1, 2, 3].subList(0, 1)")).to.deep.equal([1, 2]);
+    expect(evaluate("[1, 2, 3].take(2)")).to.deep.equal([1, 2]);
+    expect(evaluate("[[1], [2]].flatten()")).to.deep.equal([1, 2]);
+    expect(evaluate("[1, 2, 3].average()")).to.equal(2);
+    expect(evaluate("[1, 2, 3].sum()")).to.equal(6);
+    expect(evaluate("[3, 1, 2].sortedBy({ a, b => a < b })")).to.deep.equal([1, 2, 3]);
+    expect(evaluate("{ const l = [1] ; l.addAll([2, 3]) ; return l }.apply()")).to.deep.equal([1, 2, 3]);
+  });
+
+  it("a list reaches the upstream natives of List", () => {
+    expect(evaluate("[1, 2, 3].get(1)")).to.equal(2);
+    expect(evaluate("[1, 2, 3].fold(0, { a, b => a + b })")).to.equal(6);
+    expect(evaluate("[1, 2, 3].join('-')")).to.equal("1-2-3");
+    expect(evaluate("[1, 1, 2].withoutDuplicates()")).to.deep.equal([1, 2]);
+    expect(evaluate("[1, 2, 3].findOrElse({ x => x > 5 }, { 0 })")).to.equal(0);
+    expect(evaluate("[1, 2] == [1, 2]")).to.equal(true);
+    expect(evaluate("[1, 2].toString()")).to.equal("[1, 2]");
+  });
+
+  it("a list runs yukigo's natives for what changes it", () => {
+    expect(evaluate("{ const l = [1, 2] ; l.add(3) ; l.remove(1) ; return l }.apply()")).to.deep.equal([2, 3]);
+    expect(evaluate("{ const l = [1, 2] ; l.clear() ; return l }.apply()")).to.deep.equal([]);
+    expect(evaluate("{ const l = [3, 1, 2] ; l.sortBy({ a, b => a < b }) ; return l }.apply()")).to.deep.equal([1, 2, 3]);
+  });
+
+  it("a String method built on lists works", () => {
+    expect(evaluate("'hola mundo'.capitalize()")).to.equal("Hola Mundo");
+  });
+
   it("a string runs methods of String", () => {
     expect(evaluate("''.isEmpty()")).to.equal(true);
     expect(evaluate("'hola'.take(2)")).to.equal("ho");

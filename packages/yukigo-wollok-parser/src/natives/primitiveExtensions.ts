@@ -27,327 +27,72 @@ export const CorePrimitiveExtensions: Record<
   string,
   (receiver: any, args: YuValue[], ctx: RuntimeContext) => any
 > = {
-  // ==================== YUARRAY EXTENSIONS ====================
-  "Array.add": (receiver: YuArray, args) => {
-    receiver.items.push(args[0]);
-    return new StepCommand(receiver);
+  // ==================== LIST ====================
+  // The upstream natives that change a list edit wollok-ts' own array, which a
+  // view of a yukigo list cannot hand them, and find elements by identity,
+  // which yukigo's numbers and strings do not keep: they run here instead.
+  "List.add": (self: YuArray, args) => {
+    self.items.push(args[0]);
+    return new StepCommand(YuNil.getInstance());
   },
 
-  "Array.size": (receiver: YuArray) => {
-    return new StepCommand(new YuNumber(receiver.items.length));
-  },
-
-  "Array.isEmpty": (receiver: YuArray) => {
-    return new StepCommand(new YuBoolean(receiver.items.length === 0));
-  },
-
-  "Array.first": (receiver: YuArray) => {
-    if (receiver.items.length === 0)
-      throw new InterpreterError(
-        "[ObjectRuntime.first]",
-        "Collection is empty",
-      );
-    return new StepCommand(receiver.items[0]);
-  },
-
-  "Array.last": (receiver: YuArray) => {
-    if (receiver.items.length === 0)
-      throw new InterpreterError("[ObjectRuntime.last]", "Collection is empty");
-    return new StepCommand(receiver.items[receiver.items.length - 1]);
-  },
-
-  "Array.remove": (receiver: YuArray, args, ctx) => {
-    const removeNext = (idx: number): ExecutionCommand => {
-      if (idx >= receiver.items.length) return new StepCommand(receiver);
-      return new BindCommand(EqualityComparer.compare(receiver.items[idx], args[0], ctx), (eq) => {
-        if (eq instanceof YuBoolean && eq.value) {
-          receiver.items.splice(idx, 1);
-          return new StepCommand(receiver);
-        }
-        return removeNext(idx + 1);
-      });
-    };
-    return removeNext(0);
-  },
-
-  "Array.contains": (receiver: YuArray, args, ctx) => {
-    const checkNext = (idx: number): ExecutionCommand => {
-      if (idx >= receiver.items.length)
-        return new StepCommand(new YuBoolean(false));
-      return new BindCommand(EqualityComparer.compare(receiver.items[idx], args[0], ctx), (eq) => {
-        if (eq instanceof YuBoolean && eq.value)
-          return new StepCommand(new YuBoolean(true));
-        return checkNext(idx + 1);
-      });
-    };
-    return checkNext(0);
-  },
-
-  "Array.sum": (receiver: YuArray, args, ctx) => {
-    const mapAndSum = (idx: number, currentSum: number): ExecutionCommand => {
-      if (idx >= receiver.items.length) {
-        return new StepCommand(new YuNumber(currentSum));
+  "List.remove": (self: YuArray, args, ctx) => {
+    const removeFrom = (index: number): ExecutionCommand => {
+      if (index >= self.items.length) {
+        return new StepCommand(YuNil.getInstance());
       }
-
-      const item = receiver.items[idx];
-      const applyCmd = isRuntimeObject(args[0])
-        ? ctx.objRuntime.dispatch(args[0], "apply", [item])
-        : ctx.funcRuntime.apply(args[0] as RuntimeFunction, [item]);
-
-      // Pasamos la ejecución actual y la continuación que procesa el resultado acumulado
-      return new BindCommand(applyCmd, (res) => {
-        if (res instanceof YuNumber) {
-          return mapAndSum(idx + 1, currentSum + res.value);
+      return new BindCommand(EqualityComparer.compare(self.items[index], args[0], ctx), (equal) => {
+        if (equal instanceof YuBoolean && equal.value) {
+          self.items.splice(index, 1);
+          return new StepCommand(YuNil.getInstance());
         }
-        throw new Error("sum expected a number from closure");
+        return removeFrom(index + 1);
       });
     };
-
-    return mapAndSum(0, 0);
+    return removeFrom(0);
   },
 
-  "Array.forEach": (receiver: YuArray, args, ctx) => {
-    const loop = (idx: number): ExecutionCommand => {
-      if (idx >= receiver.items.length) return new StepCommand(receiver);
-      const item = receiver.items[idx];
-      const applyCmd = isRuntimeObject(args[0])
-        ? ctx.objRuntime.dispatch(args[0], "apply", [item])
-        : ctx.funcRuntime.apply(args[0] as RuntimeFunction, [item]);
-      return new BindCommand(applyCmd, () => loop(idx + 1));
-    };
-    return loop(0);
+  "List.clear": (self: YuArray) => {
+    self.items.splice(0, self.items.length);
+    return new StepCommand(YuNil.getInstance());
   },
 
-  "Array.filter": (receiver: YuArray, args, ctx) => {
-    const loop = (idx: number, filteredItems: YuValue[]): ExecutionCommand => {
-      if (idx >= receiver.items.length)
-        return new StepCommand(new YuArray(filteredItems));
-      const item = receiver.items[idx];
-      const applyCmd = isRuntimeObject(args[0])
-        ? ctx.objRuntime.dispatch(args[0], "apply", [item])
-        : ctx.funcRuntime.apply(args[0] as RuntimeFunction, [item]);
-      return new BindCommand(applyCmd, (res) => {
-        if (res instanceof YuBoolean && res.value) filteredItems.push(item);
-        return loop(idx + 1, filteredItems);
-      });
-    };
-    return loop(0, []);
-  },
-
-  "Array.map": (receiver: YuArray, args, ctx) => {
-    const loop = (idx: number, mappedItems: YuValue[]): ExecutionCommand => {
-      if (idx >= receiver.items.length)
-        return new StepCommand(new YuArray(mappedItems));
-      const item = receiver.items[idx];
-      const applyCmd = isRuntimeObject(args[0])
-        ? ctx.objRuntime.dispatch(args[0], "apply", [item])
-        : ctx.funcRuntime.apply(args[0] as RuntimeFunction, [item]);
-      return new BindCommand(applyCmd, (res) => {
-        mappedItems.push(res);
-        return loop(idx + 1, mappedItems);
-      });
-    };
-    return loop(0, []);
-  },
-  "Array.find": (receiver: YuArray, args, ctx) => {
-    const condition = args[0] as RuntimeFunction;
-    const loop = (idx: number): ExecutionCommand => {
-      const element = receiver.items[idx];
-      const command = ctx.funcRuntime.apply(condition, [element]);
-      return new BindCommand(command, (result) => {
-        const bool = result.asLogic;
-        if (!bool)
-          return new RaiseCommand(
-            error("Array.find", "condition did not return a boolean value."),
-          );
-        if (bool.value === true) return new StepCommand(element);
-
-        return loop(idx + 1);
-      });
-    };
-    return loop(0);
-  },
-  "Array.all": (receiver: YuArray, args, ctx) => {
-    const condition = args[0] as RuntimeFunction;
-    const loop = (idx: number): ExecutionCommand => {
-      if (idx === receiver.items.length)
-        return new StepCommand(new YuBoolean(true));
-      const element = receiver.items[idx];
-      const command = ctx.funcRuntime.apply(condition, [element]);
-      return new BindCommand(command, (result) => {
-        const bool = result.asLogic;
-        if (!bool)
-          return new RaiseCommand(
-            error("Array.all", "condition did not return a boolean value."),
-          );
-        if (bool.value === false) return new StepCommand(new YuBoolean(false));
-
-        return loop(idx + 1);
-      });
-    };
-    return loop(0);
-  },
-  "Array.any": (receiver: YuArray, args, ctx) => {
-    const condition = args[0] as RuntimeFunction;
-    const loop = (idx: number): ExecutionCommand => {
-      if (idx === receiver.items.length)
-        return new StepCommand(new YuBoolean(false));
-
-      const element = receiver.items[idx];
-      const command = ctx.funcRuntime.apply(condition, [element]);
-      return new BindCommand(command, (result) => {
-        const bool = result.asLogic;
-        if (!bool)
-          return new RaiseCommand(
-            error("Array.any", "condition did not return a boolean value."),
-          );
-        if (bool.value === true) return new StepCommand(new YuBoolean(true));
-
-        return loop(idx + 1);
-      });
-    };
-    return loop(0);
-  },
-  "Array.count": (receiver: YuArray, args, ctx) => {
-    let count = 0;
-    const condition = args[0] as RuntimeFunction;
-    const loop = (idx: number): ExecutionCommand => {
-      if (idx === receiver.items.length)
-        return new StepCommand(new YuNumber(count));
-
-      const element = receiver.items[idx];
-      const command = ctx.funcRuntime.apply(condition, [element]);
-      return new BindCommand(command, (result) => {
-        const bool = result.asLogic;
-        if (!bool)
-          return new RaiseCommand(
-            error("Array.any", "condition did not return a boolean value."),
-          );
-        if (bool.value === true) count++;
-
-        return loop(idx + 1);
-      });
-    };
-    return loop(0);
-  },
-  "Array.head": (receiver: YuArray, args, ctx) => {
-    return new StepCommand(receiver.items[0]);
-  },
-
-  "Array.asSet": (receiver: YuArray, _args, ctx) => {
-    const uniqueItems: YuValue[] = [];
-    const checkUnique = (itemIdx: number): ExecutionCommand => {
-      if (itemIdx >= receiver.items.length) {
-        return new StepCommand(new YuArray(uniqueItems));
+  /** Sorts in place: `closure.apply(a, b)` answers whether `a` goes before `b`. */
+  "List.sortBy": (self: YuArray, args, ctx) => {
+    const closure = args[0];
+    const quickSort = (items: YuValue[]): ExecutionCommand => {
+      if (items.length < 2) {
+        return new StepCommand(new YuArray([...items]));
       }
-      const item = receiver.items[itemIdx];
-      const checkContains = (uniqueIdx: number): ExecutionCommand => {
-        if (uniqueIdx >= uniqueItems.length) {
-          uniqueItems.push(item);
-          return checkUnique(itemIdx + 1);
+      const [pivot, ...rest] = items;
+      const before: YuValue[] = [];
+      const after: YuValue[] = [];
+      const partition = (index: number): ExecutionCommand => {
+        if (index >= rest.length) {
+          return new BindCommand(quickSort(before), (sortedBefore) =>
+            new BindCommand(quickSort(after), (sortedAfter) =>
+              new StepCommand(
+                new YuArray([
+                  ...(sortedBefore as YuArray).items,
+                  pivot,
+                  ...(sortedAfter as YuArray).items,
+                ]),
+              ),
+            ),
+          );
         }
-        return new BindCommand(EqualityComparer.compare(uniqueItems[uniqueIdx], item, ctx), (eq) => {
-          if (eq instanceof YuBoolean && eq.value) {
-            return checkUnique(itemIdx + 1);
-          }
-          return checkContains(uniqueIdx + 1);
+        const item = rest[index];
+        return new BindCommand(ctx.objRuntime.dispatch(closure, "apply", [item, pivot]), (goesBefore) => {
+          (goesBefore instanceof YuBoolean && goesBefore.value ? before : after).push(item);
+          return partition(index + 1);
         });
       };
-      return checkContains(0);
+      return partition(0);
     };
-    return checkUnique(0);
-  },
-
-  "Array.max": (receiver: YuArray, args, ctx) => {
-    if (receiver.items.length === 0)
-      throw new InterpreterError("Array.max", "Collection is empty");
-    
-    if (args.length === 1 && (args[0] instanceof RuntimeFunction || isRuntimeObject(args[0]))) {
-      const closure = args[0];
-      let currentMaxElement = receiver.items[0];
-      let currentMaxValue: number = -Infinity;
-      
-      const mapAndCompare = (idx: number): ExecutionCommand => {
-        if (idx >= receiver.items.length) return new StepCommand(currentMaxElement);
-        
-        const item = receiver.items[idx];
-        const applyCmd = isRuntimeObject(closure)
-          ? ctx.objRuntime.dispatch(closure, "apply", [item])
-          : ctx.funcRuntime.apply(closure as RuntimeFunction, [item]);
-
-        return new BindCommand(applyCmd, (res) => {
-          if (res instanceof YuNumber) {
-            if (idx === 0 || res.value > currentMaxValue) {
-              currentMaxValue = res.value;
-              currentMaxElement = item;
-            }
-            return mapAndCompare(idx + 1);
-          }
-          throw new InterpreterError("Array.max", "Closure must return a number");
-        });
-      };
-      return mapAndCompare(0);
-    } else if (args.length === 0) {
-      let maxItem = receiver.items[0];
-      const compareNext = (idx: number): ExecutionCommand => {
-         if (idx >= receiver.items.length) return new StepCommand(maxItem);
-         const item = receiver.items[idx];
-         return new BindCommand(item.compare(maxItem), (cmp) => {
-            if (cmp instanceof YuNumber && cmp.value > 0) {
-               maxItem = item;
-            }
-            return compareNext(idx + 1);
-         });
-      };
-      return compareNext(1);
-    }
-    throw new InterpreterError("Array.max", "Invalid arguments");
-  },
-
-  "Array.min": (receiver: YuArray, args, ctx) => {
-    if (receiver.items.length === 0)
-      throw new InterpreterError("Array.min", "Collection is empty");
-    
-    if (args.length === 1 && (args[0] instanceof RuntimeFunction || isRuntimeObject(args[0]))) {
-      const closure = args[0];
-      let currentMinElement = receiver.items[0];
-      let currentMinValue: number = Infinity;
-      
-      const mapAndCompare = (idx: number): ExecutionCommand => {
-        if (idx >= receiver.items.length) return new StepCommand(currentMinElement);
-        
-        const item = receiver.items[idx];
-        const applyCmd = isRuntimeObject(closure)
-          ? ctx.objRuntime.dispatch(closure, "apply", [item])
-          : ctx.funcRuntime.apply(closure as RuntimeFunction, [item]);
-
-        return new BindCommand(applyCmd, (res) => {
-          if (res instanceof YuNumber) {
-            if (idx === 0 || res.value < currentMinValue) {
-              currentMinValue = res.value;
-              currentMinElement = item;
-            }
-            return mapAndCompare(idx + 1);
-          }
-          throw new InterpreterError("Array.min", "Closure must return a number");
-        });
-      };
-      return mapAndCompare(0);
-    } else if (args.length === 0) {
-      let minItem = receiver.items[0];
-      const compareNext = (idx: number): ExecutionCommand => {
-         if (idx >= receiver.items.length) return new StepCommand(minItem);
-         const item = receiver.items[idx];
-         return new BindCommand(item.compare(minItem), (cmp) => {
-            if (cmp instanceof YuNumber && cmp.value < 0) {
-               minItem = item;
-            }
-            return compareNext(idx + 1);
-         });
-      };
-      return compareNext(1);
-    }
-    throw new InterpreterError("Array.min", "Invalid arguments");
+    return new BindCommand(quickSort(self.items), (sorted) => {
+      self.items.splice(0, self.items.length, ...(sorted as YuArray).items);
+      return new StepCommand(YuNil.getInstance());
+    });
   },
 
   // ==================== DATE ====================
@@ -367,8 +112,6 @@ export const CorePrimitiveExtensions: Record<
   },
 
   // ==================== toString ====================
-  "Array.toString": (receiver: YuArray) =>
-    new StepCommand(new YuString(receiver.toString())),
 
   // ==================== RUNTIMEFUNCTION EXTENSIONS ====================
   "RuntimeFunction.apply": (receiver: RuntimeFunction, args, ctx) => {

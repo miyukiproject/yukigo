@@ -43,7 +43,12 @@ const toWollokException = (error: Error & { context?: string }, ctx: RuntimeCont
  * reach no class yet (method-dispatch.md, stage 6).
  */
 const methodResolvers = [
-  classResolver({ Number: "Number", String: "String", Boolean: "Boolean" }),
+  classResolver({
+    Number: "Number",
+    String: "String",
+    Boolean: "Boolean",
+    Array: "List",
+  }),
   nativeResolver(primitiveNatives),
 ];
 

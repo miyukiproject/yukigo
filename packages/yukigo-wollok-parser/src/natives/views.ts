@@ -93,6 +93,8 @@ const idOf = (value: YuValue): number => {
  * cache goes away with the interpreter that created those entities.
  */
 const moduleViews = new WeakMap<object, ModuleView>();
+/** Values that are not objects (numbers, lists) share one module per kind. */
+const kindModules = new Map<string, ModuleView>();
 
 function moduleOwner(value: YuValue, ctx: RuntimeContext): object | undefined {
   const object = asObject(value);
@@ -119,7 +121,10 @@ function moduleName(value: YuValue): string {
 
 function moduleView(value: YuValue, ctx: RuntimeContext): ModuleView {
   const owner = moduleOwner(value, ctx);
-  const cached = owner === undefined ? undefined : moduleViews.get(owner);
+  const ofKind = asObject(value) === undefined;
+  const cached = ofKind
+    ? kindModules.get(moduleName(value))
+    : owner && moduleViews.get(owner);
   if (cached !== undefined) {
     return cached;
   }
@@ -130,7 +135,9 @@ function moduleView(value: YuValue, ctx: RuntimeContext): ModuleView {
     name,
     is: (kind: unknown) => kind === Singleton && namedObject,
   };
-  if (owner !== undefined) {
+  if (ofKind) {
+    kindModules.set(name, module);
+  } else if (owner !== undefined) {
     moduleViews.set(owner, module);
   }
   return module;

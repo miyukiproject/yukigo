@@ -60,11 +60,53 @@ const nativeFailure = (native: string, failure: unknown): ExecutionCommand =>
     error(native, failure instanceof Error ? failure.message : String(failure)),
   );
 
+/** A method as natives find it in the environment, to `invoke` it later. */
+interface MethodReference {
+  className: string;
+  selector: string;
+}
+
+const simpleName = (fqn: string): string => fqn.slice(fqn.lastIndexOf(".") + 1);
+
 /** The parts of a wollok-ts Evaluation that natives use, as `this`. */
 class NativeContext {
   public readonly console = globalThis.console;
 
+  /** Lets natives find a method of a stdlib class (e.g. `Collection.contains`) to `invoke` it. */
+  public readonly environment = {
+    getNodeByFQN: (fqn: string) => ({
+      lookupMethod: (selector: string): MethodReference => ({
+        className: simpleName(fqn),
+        selector,
+      }),
+    }),
+  };
+
   constructor(private readonly ctx: RuntimeContext) {}
+
+  /** Runs a method found through `environment` on `receiver`, whatever its own class. */
+  public *invoke(
+    method: MethodReference,
+    receiver: unknown,
+    ...args: unknown[]
+  ): Generator<ExecutionCommand, WollokView, YuValue> {
+    const holder = asClass(this.ctx.globalEnv().head.get(method.className));
+    const command =
+      holder &&
+      this.ctx.objRuntime.invokeIn(
+        holder,
+        this.toYukigo(receiver),
+        method.selector,
+        args.map((arg) => this.toYukigo(arg)),
+      );
+    if (command === undefined) {
+      throw new Error(
+        `[WollokNativeBridge] ${method.className} has no method '${method.selector}'.`,
+      );
+    }
+    const result = yield command;
+    return viewOf(result, this.ctx);
+  }
 
   // reify, list and instantiate never yield: they are generators only because
   // natives call them with `yield*`, as wollok-ts' Evaluation defines them.
@@ -85,7 +127,7 @@ class NativeContext {
     fields: Record<string, unknown> = {},
   ): Generator<never, WollokView> {
     const fqn = typeof module === "string" ? module : module.fullyQualifiedName;
-    const className = fqn.slice(fqn.lastIndexOf(".") + 1);
+    const className = simpleName(fqn);
     const classDef = asClass(this.ctx.globalEnv().head.get(className));
     if (classDef === undefined) {
       throw new Error(`[WollokNativeBridge] Class '${className}' not found.`);

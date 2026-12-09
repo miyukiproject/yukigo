@@ -12,11 +12,6 @@ export const primitiveNatives = new Map<string, NativeExtension>(
   Object.entries(CorePrimitiveExtensions) as [string, NativeExtension][],
 );
 
-primitiveNatives.set(
-  "Array.printString",
-  (arr) => new StepCommand(new YuString(arr.toString())),
-);
-
 /** The natives of Wollok's stdlib, then yukigo's own, which win on a shared key. */
 export const providers: Map<string, NativeExtension> = buildWollokNativeProviders(upstreamNatives);
 for (const [key, impl] of primitiveNatives) {

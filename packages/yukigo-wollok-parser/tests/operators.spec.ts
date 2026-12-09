@@ -64,7 +64,9 @@ describe("Operators defined as Wollok methods", () => {
       evaluate("[new Plata(monto = 2), new Plata(monto = 2)].asSet().size()"),
     ).to.equal("1");
     expect(
-      evaluate("[new Plata(monto = 2)].remove(new Plata(monto = 2)).size()"),
+      evaluate(
+        "{ const platas = [new Plata(monto = 2)] ; platas.remove(new Plata(monto = 2)) ; return platas.size() }.apply()",
+      ),
     ).to.equal("0");
     expect(evaluate("[pepita].contains(pepona)")).to.equal("false");
   });

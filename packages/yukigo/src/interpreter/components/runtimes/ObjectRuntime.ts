@@ -116,6 +116,36 @@ export class ObjectRuntime {
   }
 
   /**
+   * Runs the method `selector` that `holder` or its hierarchy defines on
+   * `receiver`, whatever the receiver's own class is: how a native reuses a
+   * generic implementation, as wollok-ts' `invoke` does. Answers undefined if
+   * `holder` has no such method.
+   */
+  public invokeIn(
+    holder: RuntimeClass,
+    receiver: YuValue,
+    selector: string,
+    args: YuValue[],
+  ): ExecutionCommand | undefined {
+    const chain = this.getResolutionChain(holder);
+    const match =
+      this.findMethodInChain(chain, `${selector}/${args.length}`) ??
+      this.findMethodInChain(chain, selector);
+    if (match === undefined) {
+      return undefined;
+    }
+    if (isRuntimeObject(receiver)) {
+      return this.applyMethod(receiver, match, selector, args);
+    }
+    return this.applyPrimitiveMethod(
+      receiver,
+      { kind: "method", method: match.method, holder: match.holder as RuntimeClass, receiverClass: holder },
+      selector,
+      args,
+    );
+  }
+
+  /**
    * Runs a method a resolver found for a value that is not an object, on the
    * method's definition environment, as `applyMethod` does for objects. Its
    * scope binds `self` and the method's context, and has no fields.
