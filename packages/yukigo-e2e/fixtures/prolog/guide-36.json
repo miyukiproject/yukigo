@@ -85,9 +85,6 @@
         ],
         "binding": "cuantoFalta"
       }
-    ],
-    "failingTests": [
-      "'cuantoFalta(3)'"
     ]
   },
   {
