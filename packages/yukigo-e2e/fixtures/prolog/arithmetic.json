@@ -1,0 +1,12 @@
+[
+  {
+    "id": 9401,
+    "guideId": 904,
+    "lesson": "arithmetic associates to the left",
+    "language": "prolog",
+    "solution": "x.\n",
+    "extra": null,
+    "test": "test('subtraction associates to the left') :- X is 6 - 1 - 2, X =:= 3.\ntest('division associates to the left') :- X is 8 / 2 / 2, X =:= 2.\ntest('addition and subtraction mix to the left') :- X is 10 - 2 + 3, X =:= 11.\ntest('multiplication and division mix to the left') :- X is 12 / 3 * 2, X =:= 8.\ntest('multiplication binds tighter than subtraction') :- X is 10 - 2 * 3 - 1, X =:= 3.\ntest('parentheses still group') :- X is 6 - (1 - 2), X =:= 7.\ntest('a comparison reads both sides to the left') :- 6 - 1 - 2 =:= 3.\ntest('addition is unchanged') :- X is 1 + 2 + 3, X =:= 6.\n",
+    "expectations": []
+  }
+]
