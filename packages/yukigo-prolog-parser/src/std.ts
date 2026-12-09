@@ -112,6 +112,11 @@ append([], L, L).
 append([H|T], L, [H|R]) :-
     append(T, L, R).
 
+% true/0 always succeeds; fail/0 never does
+true.
+fail :-
+    \\+ true.
+
 % member/2 (needed for many predicates)
 member(H, [H|_]).
 member(H, [_|T]) :-

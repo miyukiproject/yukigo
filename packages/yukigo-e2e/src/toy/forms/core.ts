@@ -5,6 +5,7 @@ import {
   Assignment,
   Call,
   Catch,
+  ConsExpression,
   ComparisonOperation,
   type ComparisonOperatorType,
   Equation,
@@ -189,6 +190,10 @@ export const CORE_FORMS: Record<string, Form> = {
     return new Try(ctx.expression(args[0]), clauses.catches, clauses.ensure);
   },
   list: (args, _form, ctx) => new ListPrimitive(args.map((a) => ctx.expression(a))),
+  cons: (args, form, ctx) => {
+    checkArity(args, form, 2);
+    return new ConsExpression(ctx.expression(args[0]), ctx.expression(args[1]));
+  },
   not: (args, form, ctx) => {
     checkArity(args, form, 1);
     return new LogicalUnaryOperation("Negation", ctx.expression(args[0]));

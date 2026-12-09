@@ -34,6 +34,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(new class args...)` | `New` |
 | `(arg name e)` | `NamedArgument` |
 | `(list e...)` | `ListPrimitive` |
+| `(cons head tail)` | `ConsExpression` |
 | `(fact name args...)` | `Fact` (a symbol is a `VariablePattern`, anything else a `LiteralPattern`) |
 | `(rule name (params...) goals...)` | `Rule` with one `Equation` |
 | `(exist name args...)` | `Exist` (a goal; arguments as in `fact`, plus `(list p...)` for a `ListPattern`) |

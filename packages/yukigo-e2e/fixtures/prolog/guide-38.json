@@ -126,9 +126,6 @@
         "args": [],
         "binding": "elMasAtareado"
       }
-    ],
-    "failingTests": [
-      "elMasAtareado_es_inversible"
     ]
   },
   {

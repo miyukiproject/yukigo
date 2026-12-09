@@ -309,9 +309,6 @@
         ],
         "binding": "anterior"
       }
-    ],
-    "failingTests": [
-      "puedo_hacer_siesta_y_cacheDistribuida"
     ]
   },
   {

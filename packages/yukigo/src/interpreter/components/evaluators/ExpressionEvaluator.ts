@@ -6,7 +6,6 @@ import {
   DataExpression,
   Exist,
   ExpressionVisitor,
-  FieldExpression,
   Findall,
   Forall,
   Goal,
@@ -22,7 +21,6 @@ import {
   Send,
   SymbolPrimitive,
   TupleExpression,
-  Expression,
   Return,
   Sequence,
   Super,
@@ -46,7 +44,7 @@ import {
   RuntimeClass,
   RuntimeFunction,
 } from "../../primitives/index.js";
-import { boolean, EnvStack, error, isTrue, raise } from "../../utils.js";
+import { boolean, EnvStack, isTrue } from "../../utils.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
 import {
   getClassFields,
@@ -77,13 +75,6 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         });
       };
       return evaluateNext(0);
-    }
-    visitFieldExpression(node: FieldExpression): ExecutionCommand {
-      return new BindCommand(this.evaluate(node.name), (obj) => {
-        return new StepCommand(
-          this.context.objRuntime.getField(obj, node.name.value),
-        );
-      });
     }
     visitDataExpr(node: DataExpression): ExecutionCommand {
       const fieldValues = new Map<string, YuValue>();
