@@ -1,12 +1,14 @@
 import {
+  classResolver,
   isRuntimeClass,
+  nativeResolver,
   type LanguageDefinition,
   type RuntimeContext,
   YuString,
   type YuValue,
 } from "yukigo";
 import { YukigoWollokParser } from "./index.js";
-import { providers } from "./natives/providers.js";
+import { primitiveNatives, providers } from "./natives/providers.js";
 import { operatorSelectors } from "./transformer.js";
 
 /** Decimal digits Wollok numbers keep, as in wollok-ts (`DECIMAL_PRECISION`). */
@@ -35,6 +37,16 @@ const toWollokException = (error: Error & { context?: string }, ctx: RuntimeCont
   return new YuString(message);
 };
 
+/**
+ * Messages to primitives: first the yukigo extensions keyed by kind, then the
+ * methods of the lang.wlk class each kind stands for, upstream natives included.
+ * The extensions go first while they are being retired (method-dispatch.md, stage 5).
+ */
+const methodResolvers = [
+  nativeResolver(primitiveNatives),
+  classResolver({ Number: "Number", String: "String", Boolean: "Boolean" }),
+];
+
 /** Wollok as a yukigo language: the stdlib as the prelude, with its natives and exceptions. */
 export const wollok: LanguageDefinition = {
   contract: 1,
@@ -49,6 +61,12 @@ export const wollok: LanguageDefinition = {
     },
     natives: providers,
   },
-  semantics: { evaluation: "strict", mutability: true, operatorSelectors, numericPrecision },
+  semantics: {
+    evaluation: "strict",
+    mutability: true,
+    operatorSelectors,
+    numericPrecision,
+    methodResolvers,
+  },
   errors: { toLanguageValue: toWollokException },
 };

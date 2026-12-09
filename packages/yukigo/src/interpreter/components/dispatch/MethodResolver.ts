@@ -42,10 +42,17 @@ export interface MethodResolver {
   resolve(request: DispatchRequest, ctx: RuntimeContext): ResolvedMethod | undefined;
 }
 
-/** Looks the message up in the language's natives, as `"<kind>.<selector>"` (e.g. `"Array.map"`). */
-export const nativeResolver = (): MethodResolver => ({
+/**
+ * Looks the message up as `"<kind>.<selector>"` (e.g. `"Array.map"`) in
+ * `natives`, or in all the language's natives when not given. A language whose
+ * natives also hold the natives of its classes passes only the ones meant for
+ * primitives, so a class native is reached through its class's method.
+ */
+export const nativeResolver = (
+  natives?: ReadonlyMap<string, NativeExtension>,
+): MethodResolver => ({
   resolve: ({ receiver, selector }, ctx) => {
-    const impl = ctx.config.nativeProviders.get(`${receiver.kind}.${selector}`);
+    const impl = (natives ?? ctx.config.nativeProviders).get(`${receiver.kind}.${selector}`);
     return impl && { kind: "native", impl };
   },
 });
