@@ -19,6 +19,9 @@ const loc = (token) => new SourceLocation(token.line, token.col);
 
 program -> addition {% (d) => [new Return(d[0])] %}
 
+# The start rule of `parseExpression`: one expression.
+expression_entry -> addition {% id %}
+
 addition -> 
     addition _ "+" _ multiplication {% (d) => new ArithmeticBinaryOperation("Plus", d[0], d[4]) %}
     | addition _ "-" _ multiplication {% (d) => new ArithmeticBinaryOperation("Minus", d[0], d[4]) %}

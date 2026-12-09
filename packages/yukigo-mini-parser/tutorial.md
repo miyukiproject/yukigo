@@ -9,6 +9,7 @@ By the end of this tutorial, you will be able to:
 - Use postprocessors to build a Yukigo-compatible AST
 - Implement support for variables, functions, lists, conditionals, and loops
 - Write and run unit tests for your parser
+- Turn the parser into a language yukigo can run
 
 First, let's check what yukigo expects from a parser.
 
@@ -16,10 +17,11 @@ First, let's check what yukigo expects from a parser.
 interface YukigoParser {
   errors?: string[];
   parse: (code: string) => AST;
+  parseExpression: (code: string) => Expression;
 }
 ```
 
-Every parser needs to expose a `parse` method and can also include an errors array. The internal checks or functionality isn't important to Yukigo. For example, if the language is typed, we could add a type checker step before returning the parsed AST.
+Every parser needs to expose a `parse` method, for whole programs, and a `parseExpression` method, for a single expression such as a REPL input. It can also include an errors array. The internal checks or functionality isn't important to Yukigo. For example, if the language is typed, we could add a type checker step before returning the parsed AST.
 
 For this tutorial we will be implementing a parser for a subset of [mini-lang](https://github.com/mini-lang/mini-lang). We will cover expressions, statements, control flow, functions, etc.
 
@@ -751,3 +753,73 @@ Parser Tests
   ✔ should parse if statement
   ✔ should parse while loop statement
 ```
+
+## Making it a language
+
+The analyzer only needs the AST, but to run programs yukigo needs to know more about the language: its library, how it evaluates and whether variables can change. A `LanguageDefinition` gathers all of it, and it is what you pass to the `Interpreter` and the `Tester`.
+
+First, `parseExpression` needs its own start rule, because `program` expects whole statements. Add one to the grammar:
+
+```
+# The start rule of `parseExpression`: one expression and nothing else.
+expression_entry -> _ expression _ %EOF {% (d) => d[1] %}
+```
+
+and let the parser start from it:
+
+```ts
+export class YukigoMiniParser implements YukigoParser {
+  // ...
+  public parseExpression(code: string): Expression {
+    return this.feedParser(code, "expression_entry");
+  }
+  private feedParser(code: string, start?: string) {
+    const compiled = nearley.Grammar.fromCompiled(grammar);
+    if (start !== undefined) {
+      compiled.start = start;
+    }
+    const parser = new nearley.Parser(compiled);
+    // ... as before
+  }
+}
+```
+
+Then describe the language in `src/language.ts`:
+
+```ts
+import type { LanguageDefinition } from "yukigo";
+import { YukigoMiniParser } from "./index.js";
+
+const parser = new YukigoMiniParser();
+
+export const mini: LanguageDefinition = {
+  contract: 1,
+  name: "mini",
+  syntax: {
+    parse: (code) => parser.parse(code),
+    parseExpression: (code) => parser.parseExpression(code),
+  },
+  // mini has no library. A language with one puts it here, already parsed,
+  // with the natives its functions need.
+  prelude: { ast: [], natives: new Map() },
+  semantics: { evaluation: "strict", mutability: true },
+};
+```
+
+- `syntax.parse` returns only the user's code. The prelude is never part of it, because yukigo adds it when it runs a program.
+- `semantics` says how the language behaves: `"strict"` or `"lazy"` evaluation, and whether variables can be reassigned.
+- A language can also give `syntax.check`, for static checks like a type checker, and `errors.toLanguageValue`, to turn yukigo's errors into values the language can catch.
+
+Now we can run mini programs:
+
+```ts
+import { Interpreter } from "yukigo";
+import { mini } from "./language.js";
+
+const program = mini.syntax.parse("int n := 20; int m := n + 1;");
+const interpreter = new Interpreter(mini, program);
+interpreter.evaluate(mini.syntax.parseExpression("m * 2")).toJSON(); // 42
+```
+
+> In this package, `language.ts` and `index.ts` import each other, because `index.ts` re-exports `mini`. That is why the real `src/language.ts` creates the parser on first use instead of when the module loads.
+

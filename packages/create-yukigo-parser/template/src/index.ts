@@ -1,6 +1,7 @@
 import grammar from "./grammar.js";
 import nearley from "nearley";
 import { AST, Expression, YukigoParser } from "yukigo-ast";
+import type { LanguageDefinition } from "yukigo";
 
 export class YukigoParserPlaceholder implements YukigoParser {
   public errors: string[] = [];
@@ -12,10 +13,15 @@ export class YukigoParserPlaceholder implements YukigoParser {
     return this.feedParser(code);
   }
   public parseExpression(code: string): Expression {
-    return this.feedParser(code);
+    return this.feedParser(code, "expression_entry");
   }
-  private feedParser(code: string) {
-    const parser = new nearley.Parser(nearley.Grammar.fromCompiled(grammar));
+  /** Parses `code` from the grammar's start rule, or from `start` if given. */
+  private feedParser(code: string, start?: string) {
+    const compiled = nearley.Grammar.fromCompiled(grammar);
+    if (start !== undefined) {
+      compiled.start = start;
+    }
+    const parser = new nearley.Parser(compiled);
     try {
       parser.feed(code);
       parser.finish();
@@ -42,3 +48,21 @@ export class YukigoParserPlaceholder implements YukigoParser {
     return ast;
   }
 }
+
+const parser = new YukigoParserPlaceholder();
+
+/**
+ * The language as yukigo runs it: pass it to `new Interpreter(language, program)`
+ * or `new Tester(language, program)`.
+ */
+export const language: LanguageDefinition = {
+  contract: 1,
+  name: "yukigo-language-placeholder",
+  syntax: {
+    parse: (code) => parser.parse(code),
+    parseExpression: (code) => parser.parseExpression(code),
+  },
+  // The language's library, parsed, and the natives it needs.
+  prelude: { ast: [], natives: new Map() },
+  semantics: { evaluation: "strict", mutability: true },
+};
