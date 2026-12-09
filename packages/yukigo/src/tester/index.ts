@@ -5,7 +5,6 @@ import {
   Test,
   TestGroup,
   TraverseVisitor,
-  VariablePattern,
 } from "yukigo-ast";
 import { Interpreter } from "../interpreter/index.js";
 import { FailedAssert } from "../interpreter/components/TestRunner.js";
@@ -14,6 +13,11 @@ import {
 } from "../interpreter/components/RuntimeContext.js";
 import { UnexpectedNode } from "../interpreter/errors.js";
 import { InterpreterConfig } from "../utils/helpers.js";
+import {
+  isLanguageDefinition,
+  type LanguageDefinition,
+  type RunOptions,
+} from "../language/index.js";
 
 export type TestStatus = "passed" | "failed" | "error";
 
@@ -25,19 +29,21 @@ export interface TestReport {
   children?: TestReport[];
 }
 
+/** A fresh interpreter for the program under test, one per test. */
+type InterpreterFactory = () => Interpreter;
+
 class TestExecutor extends TraverseVisitor {
   public report: TestReport | null = null;
 
   constructor(
-    private ast: AST,
-    private config: Partial<InterpreterConfig>,
-    private parentGroupStatements: ASTNode[] = [],
+    private readonly newInterpreter: InterpreterFactory,
+    private readonly parentGroupStatements: ASTNode[] = [],
   ) {
     super();
   }
 
   visitTest(node: Test): void {
-    const interpreter = new Interpreter(this.ast, this.config);
+    const interpreter = this.newInterpreter();
     for (const stmt of this.parentGroupStatements) {
       if (!(stmt instanceof Test) && !(stmt instanceof TestGroup)) {
         interpreter.evaluate(stmt);
@@ -69,7 +75,7 @@ class TestExecutor extends TraverseVisitor {
   }
 
   visitTestGroup(node: TestGroup): void {
-    const interpreter = new Interpreter(this.ast, this.config);
+    const interpreter = this.newInterpreter();
     const name = this.evaluateName(interpreter, node.name);
     const start = Date.now();
 
@@ -81,11 +87,10 @@ class TestExecutor extends TraverseVisitor {
 
       for (const stmt of node.group.statements) {
         if (stmt instanceof Test || stmt instanceof TestGroup) {
-          const visitor = new TestExecutor(
-            this.ast,
-            this.config,
-            [...this.parentGroupStatements, ...nonTestStmts],
-          );
+          const visitor = new TestExecutor(this.newInterpreter, [
+            ...this.parentGroupStatements,
+            ...nonTestStmts,
+          ]);
           stmt.accept(visitor);
           if (visitor.report) children.push(visitor.report);
         }
@@ -131,10 +136,36 @@ class TestExecutor extends TraverseVisitor {
  * (Tests and TestGroups) within an AST and generating a detailed report.
  */
 export class Tester {
+  private readonly newInterpreter: InterpreterFactory;
+
+  /**
+   * @param language The language of the program and its tests.
+   * @param program The user's program and tests, as `syntax.parse` returns them.
+   */
   constructor(
-    private ast: AST,
-    private config: Partial<InterpreterConfig> = DefaultConfiguration,
-  ) {}
+    language: LanguageDefinition,
+    program: AST,
+    options?: Partial<RunOptions>,
+  );
+  /**
+   * @deprecated Pass a `LanguageDefinition` instead.
+   * @param ast The whole program, prelude included.
+   */
+  constructor(ast: AST, config?: Partial<InterpreterConfig>);
+  constructor(
+    first: LanguageDefinition | AST,
+    second: AST | Partial<InterpreterConfig> = DefaultConfiguration,
+    options: Partial<RunOptions> = {},
+  ) {
+    if (isLanguageDefinition(first)) {
+      const program = second as AST;
+      this.newInterpreter = () => new Interpreter(first, program, options);
+    } else {
+      const config = second as Partial<InterpreterConfig>;
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated Tester signature needs the deprecated Interpreter one
+      this.newInterpreter = () => new Interpreter(first, config);
+    }
+  }
 
   /**
    * Executes all Test and TestGroup nodes found at the top level of the provided AST.
@@ -147,7 +178,7 @@ export class Tester {
     for (const node of nodes) {
       if (!node.is(Test) && !node.is(TestGroup)) continue;
 
-      const visitor = new TestExecutor(this.ast, this.config);
+      const visitor = new TestExecutor(this.newInterpreter);
       node.accept(visitor);
 
       if (visitor.report) reports.push(visitor.report);

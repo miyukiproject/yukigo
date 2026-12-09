@@ -7,11 +7,18 @@ import {
   numericPrecision,
   createWollokTestConfig,
 } from "yukigo-wollok-parser";
-import { isRuntimeClass, YuString, type InterpreterConfig } from "yukigo";
+import { isRuntimeClass, YuString, type InterpreterConfig, type LanguageDefinition } from "yukigo";
 import { YukigoParser } from "yukigo-ast";
 import { ToyParser } from "./toy/translator.js";
+import { toyLanguage } from "./toy/language.js";
+import type { ExerciseFixture } from "./types.js";
 
 export interface GuideConfig {
+  /**
+   * The language as a definition. When set, fixtures run through it and the
+   * fields below that assemble a language by hand are not used.
+   */
+  language?(fixture: ExerciseFixture): LanguageDefinition;
   parser: YukigoParser;
   studentParser: YukigoParser;
   interpreterConfig: Partial<InterpreterConfig>;
@@ -24,6 +31,7 @@ export interface GuideConfig {
 export const guideConfigs: Record<string, GuideConfig> = {
   // Conformance fixtures for the interpreter core; see src/toy/README.md.
   toy: {
+    language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors }),
     parser: new ToyParser(),
     studentParser: new ToyParser(),
     interpreterConfig: {

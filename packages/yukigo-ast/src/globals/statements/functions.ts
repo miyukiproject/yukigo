@@ -37,13 +37,26 @@ export class UnguardedBody extends ASTNode {
   }
 }
 
+/**
+ * A body implemented by the language package rather than in the language.
+ * `name` is the key of its native implementation. Without one, a method is
+ * looked up as `Class.method` and a function by its own name.
+ */
 export class NativeBody extends ASTNode {
+  /** @hidden */
+  public name?: string;
+
+  constructor(loc?: SourceLocation, name?: string) {
+    super(loc);
+    this.name = name;
+  }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitNativeBody);
   }
   public toJSON(): SerializeNode {
     return {
       type: "NativeBody",
+      ...(this.name === undefined ? {} : { name: this.name }),
     };
   }
 }

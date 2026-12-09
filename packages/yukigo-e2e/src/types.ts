@@ -26,6 +26,17 @@ export const ExerciseFixtureSchema = z.object({
    */
   failingTests: z.array(z.string()).optional(),
   /**
+   * Toy only: source of the prelude the toy language definition carries for
+   * this fixture. Lets a fixture check how the core assembles a prelude.
+   */
+  prelude: z.string().optional(),
+  /**
+   * Toy only: the toy language definition maps the core's errors to a string
+   * naming their context ("toy error: <context>"), so a fixture can check that
+   * the core applies a language's error mapping.
+   */
+  mapErrors: z.boolean().optional(),
+  /**
    * Interpreter options this fixture runs with, over its language's defaults.
    * Lets one program be checked under different semantic policies.
    */

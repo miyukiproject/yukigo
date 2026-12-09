@@ -7,6 +7,7 @@ import {
   prepareTestCode,
 } from "./prepareCode.js";
 import { createWollokTestConfig } from "yukigo-wollok-parser";
+import { type FixtureRun, runWithLanguage } from "./runWithLanguage.js";
 
 const mulangAdapter = new MulangAdapter();
 
@@ -22,6 +23,19 @@ export function runFixture(
   guideConfig: GuideConfig,
   analyzer: Analyzer,
 ): ExecutionResult {
+  const run = { fixture, guideFixtures, index, guideConfig, analyzer };
+  if (guideConfig.language === undefined) {
+    return runAssembledByHand(run);
+  }
+  if (fixture.solution === null) {
+    return { analysis: [], testReports: [] };
+  }
+  return runWithLanguage(run, guideConfig.language(fixture));
+}
+
+/** The old path: the guide assembles its language by hand. */
+function runAssembledByHand(run: FixtureRun): ExecutionResult {
+  const { fixture, guideFixtures, index, guideConfig, analyzer } = run;
   if (!fixture.solution) return { analysis: [], testReports: [] };
   // Step 1: static analysis — student solution alone, no extras
   const studentAst = guideConfig.studentParser.parse(fixture.solution);
@@ -72,3 +86,4 @@ export function runFixture(
 
   return { analysis, testReports };
 }
+

@@ -125,21 +125,14 @@ export class FunctionRuntime {
             },
 
             visitNativeBody: (b: NativeBody) => {
-              const currentHolder = this.context.lookup(
-                "__CONTEXT_CLASS__",
-              ) as RuntimeClass;
-              const lookupKey = `${currentHolder.identifier}.${funcName}`;
-              const nativeImpl =
-                this.context.config.nativeProviders.get(lookupKey);
+              const nativeImpl = this.context.config.nativeProviders.get(
+                this.nativeKey(b, funcName),
+              );
 
               if (nativeImpl) {
                 const capturedContext = this.context.clone();
                 return new BindCommand(
-                  nativeImpl(
-                    this.context.lookup("self"),
-                    args,
-                    capturedContext,
-                  ),
+                  nativeImpl(this.nativeSelf(), args, capturedContext),
                   nextWithEnvRestore,
                 );
               }
@@ -197,6 +190,28 @@ export class FunctionRuntime {
         );
       return this.applyArguments(result, remainingArgs);
     });
+  }
+
+  /**
+   * The key a native body is looked up by: its own name if the language gave
+   * one, `Class.method` inside a class, and the function's name otherwise.
+   */
+  private nativeKey(body: NativeBody, funcName = "<anonymous>"): string {
+    if (body.name !== undefined) {
+      return body.name;
+    }
+    if (!this.context.isDefined("__CONTEXT_CLASS__")) {
+      return funcName;
+    }
+    const holder = this.context.lookup("__CONTEXT_CLASS__") as RuntimeClass;
+    return `${holder.identifier}.${funcName}`;
+  }
+
+  /** The receiver a native gets: `self` in a method, nil in a function. */
+  private nativeSelf(): YuValue {
+    return this.context.isDefined("self")
+      ? this.context.lookup("self")
+      : YuNil.getInstance();
   }
 
   private patternsMatch(

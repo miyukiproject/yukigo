@@ -11,7 +11,7 @@ import {
   type SymbolPrimitive,
 } from "yukigo-ast";
 import type { SExpr } from "../reader.js";
-import { checkArity, fail, type Form, optional, symbol } from "../syntax.js";
+import { checkArity, fail, type Form, nativeEquation, optional, symbol } from "../syntax.js";
 import { equation } from "./core.js";
 
 /** What a class or an object declares before its members. */
@@ -81,6 +81,8 @@ export const OBJECT_FORMS: Record<string, Form> = {
   },
   method: (args, form, ctx) =>
     new Method(symbol(args[0], "a method name"), [equation(args, form, ctx)]),
+  "native-method": (args, form) =>
+    new Method(symbol(args[0], "a method name"), [nativeEquation(args, form)]),
   send: (args, form, ctx) => {
     checkArity(args, form, 2, Infinity);
     const selector = symbol(args[1], "a selector");

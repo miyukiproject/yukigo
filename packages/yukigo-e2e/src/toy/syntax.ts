@@ -3,6 +3,8 @@
  * arguments and the checks every form uses to reject malformed input.
  */
 import {
+  Equation,
+  NativeBody,
   Sequence,
   SymbolPrimitive,
   VariablePattern,
@@ -69,3 +71,16 @@ export const optional = (
 ): Expression => (args.length > index ? ctx.expression(args[index]) : fallback());
 
 export const emptySequence = (): Sequence => new Sequence([]);
+
+const nativeKey = (expr: SExpr): string =>
+  expr.kind === "string" ? expr.value : fail("Expected the native's key as a string", expr);
+
+/**
+ * The equation of `(native-fun name (params...) ["key"])` or
+ * `(native-method ...)`: a `NativeBody`, with the native's key if given.
+ */
+export const nativeEquation = (args: SExpr[], form: ListExpr): Equation => {
+  checkArity(args, form, 2, 3);
+  const name = args.length === 3 ? nativeKey(args[2]) : undefined;
+  return new Equation(parameters(args[1]), new NativeBody(undefined, name));
+};

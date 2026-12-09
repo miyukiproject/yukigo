@@ -14,6 +14,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | --- | --- |
 | `(seq e...)` | `Sequence` |
 | `(fun name (params...) body...)` | `Function` with one `Equation` |
+| `(native-fun name (params...) ["key"])` | `Function` with one `Equation` whose body is a `NativeBody` (with `key` as its `name`) |
 | `(lambda (params...) body...)` | `Lambda` |
 | `(call name args...)` | `Call` |
 | `(var name e)` | `Variable` |
@@ -30,6 +31,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(field name [e])` | `Attribute` |
 | `(const-field name [e])` | `Attribute` with `constant` |
 | `(method name (params...) body...)` | `Method` with one `Equation` |
+| `(native-method name (params...) ["key"])` | `Method` with a `NativeBody`, as `native-fun` |
 | `(send receiver selector args...)` | `Send` |
 | `(new class args...)` | `New` |
 | `(arg name e)` | `NamedArgument` |
