@@ -20,6 +20,12 @@ export interface FixtureRun {
 }
 
 type Semantics = LanguageDefinition["semantics"];
+
+/** The reports of single tests: a group's report stands for its tests. */
+const leaves = (report: TestReport): TestReport[] =>
+  report.children === undefined || report.children.length === 0
+    ? [report]
+    : report.children.flatMap(leaves);
 type FixtureConfig = NonNullable<ExerciseFixture["config"]>;
 
 const evaluationOf = (config: FixtureConfig, semantics: Semantics): Semantics["evaluation"] => {
@@ -68,7 +74,7 @@ export function runWithLanguage(
   const tests = language.syntax.parse(testCode);
   const options: Partial<RunOptions> = { outputMode: config.outputMode };
   const testReports = tests.flatMap((node) =>
-    new Tester(language, [...program, ...tests], options).test([node]),
+    new Tester(language, [...program, ...tests], options).test([node]).flatMap(leaves),
   );
   return { analysis, testReports };
 }

@@ -220,7 +220,28 @@ export class TestRunner implements Visitor<ExecutionCommand> {
   }
 
   visitTestGroup(node: TestGroup): ExecutionCommand {
-    return this.interpreter.evaluate(node.group);
+    const { setup } = node;
+    if (setup === undefined) {
+      return this.interpreter.evaluate(node.group);
+    }
+    // The setup runs before each test, and before each test of a nested group
+    // ahead of that group's own setup.
+    const statements = node.group.statements.map((stmt) => {
+      if (stmt instanceof Test) {
+        return new Sequence([setup, stmt]);
+      }
+      if (stmt instanceof TestGroup) {
+        const inner = stmt.setup?.statements ?? [];
+        return new TestGroup(
+          stmt.name,
+          stmt.group,
+          stmt.loc,
+          new Sequence([...setup.statements, ...inner]),
+        );
+      }
+      return stmt;
+    });
+    return this.interpreter.evaluate(new Sequence(statements));
   }
   visitTest(node: Test): ExecutionCommand {
     if (node.body.is(Sequence)) {

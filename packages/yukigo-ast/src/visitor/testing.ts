@@ -23,6 +23,7 @@ export function TestingTraverser<TBase extends VisitorConstructor>(
   abstract class TestingTraverser extends Base implements TestingVisitor<void> {
     visitTestGroup(node: TestGroup): void {
       node.name.accept(this);
+      node.setup?.accept(this);
       node.group.accept(this);
     }
     visitTest(node: Test): void {

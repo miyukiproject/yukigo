@@ -48,6 +48,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(and a b)` `(or a b)` | `LogicalBinaryOperation` |
 | `(not e)` | `LogicalUnaryOperation` |
 | `(test "name" body...)` | `Test` |
+| `(group "name" [(setup e...)] body...)` | `TestGroup`, with `setup` run before each of its tests |
 | `(assert-equals expected actual)` | `Assert` + `Equality` |
 | `(assert-true e)` | `Assert` + `Truth` |
 | `(assert-throws e ["message part"])` | `Assert` + `Failure` |

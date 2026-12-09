@@ -5,13 +5,25 @@ import { ASTNode } from "./generics.js";
 import type { Pattern } from "./patterns.js";
 import type { Sequence } from "./statements.js";
 
+/**
+ * A group of tests. `setup` runs before each test of the group, and of its
+ * nested groups, after the setup of any enclosing group: JUnit's
+ * `@BeforeEach`, hspec's `before`, a Wollok `describe`'s `initialize`.
+ */
 export class TestGroup extends ASTNode {
   public name: Expression;
   public group: Sequence;
-  constructor(name: Expression, group: Sequence, loc?: SourceLocation) {
+  public setup?: Sequence;
+  constructor(
+    name: Expression,
+    group: Sequence,
+    loc?: SourceLocation,
+    setup?: Sequence,
+  ) {
     super(loc);
     this.name = name;
     this.group = group;
+    this.setup = setup;
   }
 
   accept<R>(visitor: Visitor<R>): R {
@@ -22,6 +34,7 @@ export class TestGroup extends ASTNode {
       type: "TestGroup",
       name: this.name,
       group: this.group,
+      ...(this.setup === undefined ? {} : { setup: this.setup }),
     };
   }
 }

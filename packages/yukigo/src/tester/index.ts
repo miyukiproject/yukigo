@@ -2,6 +2,7 @@ import {
   AST,
   ASTNode,
   Expression,
+  Sequence,
   Test,
   TestGroup,
   TraverseVisitor,
@@ -35,9 +36,14 @@ type InterpreterFactory = () => Interpreter;
 class TestExecutor extends TraverseVisitor {
   public report: TestReport | null = null;
 
+  /**
+   * @param parentGroupStatements Declarations of the enclosing groups.
+   * @param parentSetups Setups of the enclosing groups, outermost first.
+   */
   constructor(
     private readonly newInterpreter: InterpreterFactory,
     private readonly parentGroupStatements: ASTNode[] = [],
+    private readonly parentSetups: Sequence[] = [],
   ) {
     super();
   }
@@ -54,6 +60,7 @@ class TestExecutor extends TraverseVisitor {
     const start = Date.now();
 
     try {
+      this.runSetups(interpreter);
       interpreter
         .getContext()
         .dispatchHook("beforeEachTest", interpreter, node);
@@ -87,10 +94,11 @@ class TestExecutor extends TraverseVisitor {
 
       for (const stmt of node.group.statements) {
         if (stmt instanceof Test || stmt instanceof TestGroup) {
-          const visitor = new TestExecutor(this.newInterpreter, [
-            ...this.parentGroupStatements,
-            ...nonTestStmts,
-          ]);
+          const visitor = new TestExecutor(
+            this.newInterpreter,
+            [...this.parentGroupStatements, ...nonTestStmts],
+            this.setupsWithin(node),
+          );
           stmt.accept(visitor);
           if (visitor.report) children.push(visitor.report);
         }
@@ -106,6 +114,18 @@ class TestExecutor extends TraverseVisitor {
     } catch (error) {
       this.report = this.handleError(name, start, error);
     }
+  }
+
+  /** Runs the setups of the enclosing groups, outermost first. */
+  private runSetups(interpreter: Interpreter): void {
+    this.parentSetups.forEach((setup) => interpreter.evaluate(setup));
+  }
+
+  /** The setups a test inside `group` runs: the enclosing ones, then the group's. */
+  private setupsWithin(group: TestGroup): Sequence[] {
+    return group.setup === undefined
+      ? this.parentSetups
+      : [...this.parentSetups, group.setup];
   }
 
   private evaluateName(interpreter: Interpreter, nameExpr: Expression): string {

@@ -1,0 +1,15 @@
+[
+  {
+    "id": 40,
+    "guideId": 15,
+    "lesson": "a test group's setup runs before each test",
+    "language": "toy",
+    "solution": "(var total 0)\n",
+    "extra": null,
+    "test": "(group \"with setup\" (setup (set total 10))\n  (test \"the setup runs before a test\" (assert-equals 10 total))\n  (test \"each test starts from its own setup\" (set total (+ total 1)) (assert-equals 11 total)))\n(group \"outer\" (setup (set total 1))\n  (group \"inner\" (setup (set total (* total 5)))\n    (test \"the enclosing group's setup runs first\" (assert-equals 5 total))))\n(group \"broken\" (setup (call nope))\n  (test \"a failing setup makes its test fail\" (assert-true true)))\n(group \"plain\"\n  (test \"a group without setup still runs its tests\" (assert-equals 0 total)))\n",
+    "failingTests": [
+      "a failing setup makes its test fail"
+    ],
+    "expectations": []
+  }
+]
