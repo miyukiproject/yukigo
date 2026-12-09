@@ -38,13 +38,13 @@ const toWollokException = (error: Error & { context?: string }, ctx: RuntimeCont
 };
 
 /**
- * Messages to primitives: first the yukigo extensions keyed by kind, then the
- * methods of the lang.wlk class each kind stands for, upstream natives included.
- * The extensions go first while they are being retired (method-dispatch.md, stage 5).
+ * Messages to primitives: the methods of the lang.wlk class each kind stands
+ * for, upstream natives included, then yukigo's own natives for the kinds that
+ * reach no class yet (method-dispatch.md, stage 6).
  */
 const methodResolvers = [
-  nativeResolver(primitiveNatives),
   classResolver({ Number: "Number", String: "String", Boolean: "Boolean" }),
+  nativeResolver(primitiveNatives),
 ];
 
 /** Wollok as a yukigo language: the stdlib as the prelude, with its natives and exceptions. */

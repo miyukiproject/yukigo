@@ -350,77 +350,6 @@ export const CorePrimitiveExtensions: Record<
     throw new InterpreterError("Array.min", "Invalid arguments");
   },
 
-  // ==================== YUNUMBER EXTENSIONS ====================
-  "Number.abs": (receiver: YuNumber) => {
-    return new StepCommand(new YuNumber(Math.abs(receiver.value)));
-  },
-
-  "Number.max": (receiver: YuNumber, args) => {
-    if (args[0] instanceof YuNumber) {
-      return new StepCommand(
-        new YuNumber(Math.max(receiver.value, args[0].value)),
-      );
-    }
-    throw new Error("max expects a YuNumber");
-  },
-
-  "Number.min": (receiver: YuNumber, args) => {
-    if (args[0] instanceof YuNumber) {
-      return new StepCommand(
-        new YuNumber(Math.min(receiver.value, args[0].value)),
-      );
-    }
-    throw new Error("min expects a YuNumber");
-  },
-
-  "Number.times": (receiver: YuNumber, args, ctx) => {
-    const loop = (countVal: number): ExecutionCommand => {
-      if (countVal >= receiver.value) return new StepCommand(receiver);
-      const applyCmd = isRuntimeObject(args[0])
-        ? ctx.objRuntime.dispatch(args[0], "apply", [new YuNumber(countVal)])
-        : ctx.funcRuntime.apply(args[0] as RuntimeFunction, [
-            new YuNumber(countVal),
-          ]);
-      return new BindCommand(applyCmd, () => loop(countVal + 1));
-    };
-    return loop(0);
-  },
-
-  // ==================== YUSTRING EXTENSIONS ====================
-  "String.contains": (receiver: YuString, args) => {
-    return new StepCommand(
-      new YuBoolean(receiver.value.includes(args[0].toString())),
-    );
-  },
-
-  "String.length": (receiver: YuString) => {
-    return new StepCommand(new YuNumber(receiver.value.length));
-  },
-
-  "String.size": (receiver: YuString) => {
-    return new StepCommand(new YuNumber(receiver.value.length));
-  },
-
-  "String.startsWith": (receiver: YuString, args) => {
-    return new StepCommand(
-      new YuBoolean(receiver.value.startsWith(args[0].toString())),
-    );
-  },
-
-  "String.endsWith": (receiver: YuString, args) => {
-    return new StepCommand(
-      new YuBoolean(receiver.value.endsWith(args[0].toString())),
-    );
-  },
-
-  "String.toLowerCase": (receiver: YuString) => {
-    return new StepCommand(new YuString(receiver.value.toLowerCase()));
-  },
-
-  "String.toUpperCase": (receiver: YuString) => {
-    return new StepCommand(new YuString(receiver.value.toUpperCase()));
-  },
-
   // ==================== DATE ====================
   // The upstream native compares field values by identity, which the native
   // bridge cannot preserve: compare day, month and year by value instead.
@@ -438,12 +367,6 @@ export const CorePrimitiveExtensions: Record<
   },
 
   // ==================== toString ====================
-  "Number.toString": (receiver: YuNumber) =>
-    new StepCommand(new YuString(receiver.toString())),
-  "String.toString": (receiver: YuString) =>
-    new StepCommand(new YuString(receiver.toString())),
-  "Boolean.toString": (receiver: YuBoolean) =>
-    new StepCommand(new YuString(receiver.toString())),
   "Array.toString": (receiver: YuArray) =>
     new StepCommand(new YuString(receiver.toString())),
 

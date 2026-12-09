@@ -37,8 +37,14 @@ describe("Primitives run the methods of their lang.wlk class", () => {
     expect(evaluate("true.negate()")).to.equal(false);
   });
 
-  it("the yukigo extensions still answer first", () => {
+  it("methods yukigo used to reimplement behave as upstream", () => {
     expect(evaluate("3.max(5)")).to.equal(5);
     expect(evaluate("'Hola'.toLowerCase()")).to.equal("hola");
+    expect(evaluate("'Hola'.printString()")).to.equal('"Hola"');
+    expect(evaluate("{ var total = 0 ; 3.times({ i => total += i }) ; return total }.apply()")).to.equal(6);
+  });
+
+  it("a string native checks its argument as upstream", () => {
+    expect(() => evaluate("'Hola'.contains(3)")).to.throw(/should be a string/);
   });
 });
