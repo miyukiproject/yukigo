@@ -3,7 +3,7 @@ import { Fact, Rule } from "yukigo-ast";
 import { YukigoPrologParser } from "../src/index.js";
 
 describe("Clause order", () => {
-  const parser = new YukigoPrologParser("");
+  const parser = new YukigoPrologParser();
   const kinds = (code: string): string[] =>
     parser.parse(code).map((node) => node.constructor.name);
 

@@ -6,16 +6,16 @@ import {
   type TestReport,
   Tester,
 } from "yukigo";
-import type { GuideConfig } from "./guides.js";
+import type { DefinedGuide, GuideConfig } from "./guides.js";
 import { prepareSubjectCode, prepareTestCode } from "./prepareCode.js";
 import type { ExerciseFixture } from "./types.js";
 
 /** What running one fixture needs. */
-export interface FixtureRun {
+export interface FixtureRun<Guide extends GuideConfig = GuideConfig> {
   fixture: ExerciseFixture;
   guideFixtures: ExerciseFixture[];
   index: number;
-  guideConfig: GuideConfig;
+  guideConfig: Guide;
   analyzer: Analyzer;
 }
 
@@ -53,13 +53,13 @@ function withFixtureSemantics(
 }
 
 /** Runs a fixture through its language's definition: the core assembles everything. */
-export function runWithLanguage(
-  run: FixtureRun,
-  definition: LanguageDefinition,
-): { analysis: AnalysisResult[]; testReports: TestReport[] } {
+export function runWithLanguage(run: FixtureRun<DefinedGuide>): {
+  analysis: AnalysisResult[];
+  testReports: TestReport[];
+} {
   const { fixture, guideFixtures, index, guideConfig, analyzer } = run;
   const config = fixture.config ?? {};
-  const language = withFixtureSemantics(definition, config);
+  const language = withFixtureSemantics(guideConfig.language(fixture), config);
 
   const solution = language.syntax.parse(fixture.solution ?? "");
   const analysis = analyzer.analyze(solution, fixture.expectations);
@@ -72,7 +72,10 @@ export function runWithLanguage(
   }
 
   const tests = language.syntax.parse(testCode);
-  const options: Partial<RunOptions> = { outputMode: config.outputMode };
+  const options: Partial<RunOptions> = {
+    ...guideConfig.runOptions,
+    ...(config.outputMode === undefined ? {} : { outputMode: config.outputMode }),
+  };
   const testReports = tests.flatMap((node) =>
     new Tester(language, [...program, ...tests], options).test([node]).flatMap(leaves),
   );

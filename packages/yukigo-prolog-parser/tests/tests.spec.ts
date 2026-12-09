@@ -11,7 +11,7 @@ import {
 } from "yukigo-ast";
 
 describe("Prolog Test Parsing", () => {
-  const parser = new YukigoPrologParser("");
+  const parser = new YukigoPrologParser();
 
   it("should parse a simple test rule", () => {
     const code = `test('socrates es persona'):- persona(socrates).`;

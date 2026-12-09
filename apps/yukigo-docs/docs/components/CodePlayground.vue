@@ -83,7 +83,7 @@
 import { ref, shallowRef, computed, onMounted, nextTick, watch } from "vue";
 import Editor from "./Editor.vue";
 import { YukigoHaskellParser } from "yukigo-haskell-parser";
-import { YukigoPrologParser } from "yukigo-prolog-parser";
+import { prolog } from "yukigo-prolog-parser";
 import { YukigoWollokParser } from "yukigo-wollok-parser";
 
 import { Interpreter } from "yukigo";
@@ -124,11 +124,10 @@ const languageExamples = {
   },
   prolog: {
     code: "padre(tom, bob).\npadre(tom, liz).\nabuelo(X, Y) :- padre(X, Z), padre(Z, Y).",
-    parser: new YukigoPrologParser(),
-    interpreterConfig: {
-      lazyLoading: true,
-      outputMode: "all",
-    },
+    // A language definition: the core adds the std and the semantics.
+    language: prolog,
+    parser: prolog.syntax,
+    runOptions: { outputMode: "all" },
     prefix: "?-",
     placeholder: "padre(tom, X)",
     prefixRemover: /^\?\-\s*/
@@ -178,10 +177,10 @@ watch(
     try {
       const programAst = parser.parse(newCode);
 
-      interpreterInstance.value = new Interpreter(
-        programAst,
-        currentInterpreterConfig.value
-      );
+      const { language, runOptions } = languageExamples[selectedLanguage.value];
+      interpreterInstance.value = language
+        ? new Interpreter(language, programAst, runOptions)
+        : new Interpreter(programAst, currentInterpreterConfig.value);
 
       compilationError.value = null;
 

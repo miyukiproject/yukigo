@@ -1,6 +1,6 @@
 import { Analyzer, Tester, MulangAdapter, type AnalysisResult, type TestReport } from "yukigo";
 import { ExerciseFixture } from "./types.js";
-import { GuideConfig } from "./guides.js";
+import { type GuideConfig, type HandAssembledGuide, isDefinedGuide } from "./guides.js";
 import {
   extractIndividualTests,
   prepareSubjectCode,
@@ -23,18 +23,18 @@ export function runFixture(
   guideConfig: GuideConfig,
   analyzer: Analyzer,
 ): ExecutionResult {
-  const run = { fixture, guideFixtures, index, guideConfig, analyzer };
-  if (guideConfig.language === undefined) {
-    return runAssembledByHand(run);
+  const run = { fixture, guideFixtures, index, analyzer };
+  if (!isDefinedGuide(guideConfig)) {
+    return runAssembledByHand({ ...run, guideConfig });
   }
   if (fixture.solution === null) {
     return { analysis: [], testReports: [] };
   }
-  return runWithLanguage(run, guideConfig.language(fixture));
+  return runWithLanguage({ ...run, guideConfig });
 }
 
 /** The old path: the guide assembles its language by hand. */
-function runAssembledByHand(run: FixtureRun): ExecutionResult {
+function runAssembledByHand(run: FixtureRun<HandAssembledGuide>): ExecutionResult {
   const { fixture, guideFixtures, index, guideConfig, analyzer } = run;
   if (!fixture.solution) return { analysis: [], testReports: [] };
   // Step 1: static analysis — student solution alone, no extras

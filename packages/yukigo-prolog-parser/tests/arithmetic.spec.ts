@@ -22,7 +22,7 @@ const render = (expr: Expression): string => {
 };
 
 describe("Arithmetic associativity", () => {
-  const parser = new YukigoPrologParser("");
+  const parser = new YukigoPrologParser();
 
   /** The grouping of `e` in `r(X) :- X is e.` */
   const grouping = (e: string): string => {
