@@ -415,25 +415,16 @@ export class LogicEngine {
     return env;
   }
 
+  /** An answer holds only the query's own variables, never a clause's. */
   private finalizeUserResult(ans: LogicAnswer, scope: Scope): LogicAnswer {
     const solution = ans.getSolution();
-
-    const fromScope: [string, LogicTerm][] = Array.from(scope.entries()).map(
-      ([name, term]) => [name, term.instantiate(solution)],
+    const answer: Substitution = new Map(
+      Array.from(scope.entries()).map(([name, term]) => [
+        name,
+        term.instantiate(solution),
+      ]),
     );
-
-    const fromSolution: [string, LogicTerm][] = Array.from(
-      solution.entries(),
-    ).map(([id, term]) => [
-      typeof id === "number" ? this.translator.getName(id)! : (id as string),
-      term.instantiate(solution),
-    ]);
-
-    const userMapped: Substitution = new Map(
-      [fromSolution, fromScope].flatMap((s) => [...s]),
-    );
-
-    return new LogicAnswer(ans.isSuccessful(), userMapped);
+    return new LogicAnswer(ans.isSuccessful(), answer);
   }
 
   private resolveTerms(
