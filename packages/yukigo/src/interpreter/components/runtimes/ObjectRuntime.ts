@@ -8,9 +8,11 @@ import {
   YuString,
   isRuntimeClass,
   YuBoolean,
+  YuNil,
 } from "../../primitives/index.js";
 import { error, raise } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
+import { CONSTRUCTOR, constructorKey } from "./constructorKey.js";
 import {
   defaultMethodResolvers,
   type DispatchRequest,
@@ -184,6 +186,48 @@ export class ObjectRuntime {
   }
 
   /**
+   * Runs the constructor of `target` that takes `args`: the one of that arity
+   * in the nearest entity of its hierarchy that declares any constructor.
+   * Answers the object; what the constructor answers is ignored. With no
+   * constructor anywhere, only a call with no arguments is valid.
+   */
+  public runConstructor(target: RuntimeObject, args: YuValue[]): ExecutionCommand {
+    const match = this.findConstructor(this.getResolutionChain(target), args.length);
+    if (match === "none") {
+      return args.length === 0
+        ? new StepCommand(target)
+        : this.noConstructor(target.className || target.identifier, args.length);
+    }
+    if (match === undefined) {
+      return this.noConstructor(target.className || target.identifier, args.length);
+    }
+    return new BindCommand(
+      this.applyMethod(target, match, CONSTRUCTOR, args),
+      () => new StepCommand(target),
+    );
+  }
+
+  /**
+   * The constructor of `arity` in the first entity of `chain` that declares
+   * any, `undefined` if that entity has none of that arity, and `"none"` if no
+   * entity declares a constructor.
+   */
+  private findConstructor(chain: OOPEntity[], arity: number): OOPMatch | undefined | "none" {
+    const holder = chain.find((entity) =>
+      [...entity.methods.keys()].some((key) => key.startsWith(`${CONSTRUCTOR}/`)),
+    );
+    if (holder === undefined) {
+      return "none";
+    }
+    const method = holder.methods.get(constructorKey(arity));
+    return method === undefined ? undefined : { method, holder };
+  }
+
+  private noConstructor(className: string, arity: number): ExecutionCommand {
+    return raise(error("New", `${className} has no constructor with ${arity} parameters.`));
+  }
+
+  /**
    * If the language lets objects redefine `operator` (see
    * `InterpreterConfig.operatorSelectors`) and `left` is an object that
    * understands its selector, sends the operation to it as a message.
@@ -241,6 +285,9 @@ export class ObjectRuntime {
     const remainingChain = chain.slice(currentIndex + 1);
 
     const baseName = methodName || (currentMethodName as YuString).toJSON();
+    if (baseName === CONSTRUCTOR) {
+      return this.superConstructor(self, remainingChain, args);
+    }
     const arityKey = `${baseName}/${args.length}`;
 
     let match = this.findMethodInChain(remainingChain, arityKey);
@@ -268,6 +315,22 @@ export class ObjectRuntime {
       );
     }
     return this.applyMethod(self as RuntimeObject, match, baseName, args);
+  }
+
+  /** `super(args)` inside a constructor: the parent's constructor, chosen as `new` does. */
+  private superConstructor(
+    self: YuValue,
+    remainingChain: OOPEntity[],
+    args: YuValue[],
+  ): ExecutionCommand {
+    const match = this.findConstructor(remainingChain, args.length);
+    if (match === "none" && args.length === 0) {
+      return new StepCommand(YuNil.getInstance());
+    }
+    if (match === "none" || match === undefined || !isRuntimeObject(self)) {
+      return raise(error("Super", `No parent constructor with ${args.length} parameters.`));
+    }
+    return this.applyMethod(self, match, CONSTRUCTOR, args);
   }
 
   /** The constant fields of `receiver`, its classes and its mixins. */

@@ -412,7 +412,7 @@ export class WollokToYukigoTransformer {
     );
   }
 
-  private visitMethod(node: Method): Yu.Method {
+  private visitMethod(node: Method): Yu.Method | Yu.ObjectConstructor {
     const identifier = new Yu.SymbolPrimitive(node.name, mapLocation(node));
     const patterns: Yu.Pattern[] = (node.parameters || []).map((param) =>
       this.visit(param),
@@ -427,6 +427,11 @@ export class WollokToYukigoTransformer {
       mapLocation(node),
     );
 
+    // `method initialize()` is Wollok's constructor: it runs on every new
+    // object, and `super()` inside it runs the parent's.
+    if (node.name === "initialize" && patterns.length === 0) {
+      return new Yu.ObjectConstructor([equation], identifier, mapLocation(node));
+    }
     return new Yu.Method(identifier, [equation], mapLocation(node));
   }
   private getBody(node: Method) {
@@ -527,6 +532,13 @@ export class WollokToYukigoTransformer {
       if (visited instanceof Yu.Method) {
         return new Yu.Function(
           visited.identifier,
+          visited.equations,
+          mapLocation(m),
+        );
+      }
+      if (visited instanceof Yu.ObjectConstructor) {
+        return new Yu.Function(
+          visited.identifier ?? new Yu.SymbolPrimitive("initialize"),
           visited.equations,
           mapLocation(m),
         );

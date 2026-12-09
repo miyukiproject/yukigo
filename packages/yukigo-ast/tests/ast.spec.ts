@@ -2,12 +2,17 @@ import { expect } from "chai";
 import {
   ASTNode,
   Class,
+  ObjectConstructor,
+  Equation,
   ForLoop,
   NumberPrimitive,
   Sequence,
   SourceLocation,
   StringPrimitive,
   SymbolPrimitive,
+  TraverseVisitor,
+  UnguardedBody,
+  VariablePattern,
 } from "../dist";
 import { it } from "mocha";
 
@@ -62,4 +67,29 @@ describe("AST", () => {
     expect(node.includes).to.deep.equal([]);
   });
 
+  describe("ObjectConstructor", () => {
+    const body = new UnguardedBody(new Sequence([new NumberPrimitive(1)]));
+    const equation = new Equation([new VariablePattern(new SymbolPrimitive("x"))], body);
+
+    it("serializes its equations and, when given, its name", () => {
+      const named = new ObjectConstructor([equation], new SymbolPrimitive("initialize"));
+      expect(named.toJSON()).to.include({ type: "ObjectConstructor" });
+      expect(named.toJSON()).to.have.property("identifier");
+      expect(new ObjectConstructor([equation]).toJSON()).to.not.have.property("identifier");
+    });
+
+    it("is traversed into its name and equations", () => {
+      const seen: string[] = [];
+      class Collector extends TraverseVisitor {
+        visitSymbolPrimitive(node: SymbolPrimitive): void {
+          seen.push(node.value);
+        }
+        visitNumberPrimitive(node: NumberPrimitive): void {
+          seen.push(String(node.value));
+        }
+      }
+      new ObjectConstructor([equation], new SymbolPrimitive("initialize")).accept(new Collector());
+      expect(seen).to.include.members(["initialize", "x", "1"]);
+    });
+  });
 });

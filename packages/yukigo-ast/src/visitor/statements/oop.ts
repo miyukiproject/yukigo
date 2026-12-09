@@ -1,6 +1,7 @@
 import type {
   Attribute,
   Class,
+  ObjectConstructor,
   Interface,
   Method,
   Object,
@@ -14,6 +15,7 @@ export interface StatementOopVisitor<TReturn> {
   visitSelf(node: Self): TReturn;
   visitSuper(node: Super): TReturn;
   visitMethod(node: Method): TReturn;
+  visitObjectConstructor(node: ObjectConstructor): TReturn;
   visitPrimitiveMethod(node: PrimitiveMethod): TReturn;
   visitAttribute(node: Attribute): TReturn;
   visitObject(node: Object): TReturn;
@@ -36,6 +38,10 @@ export function StatementOopTraverser<TBase extends VisitorConstructor>(
     }
     visitMethod(node: Method): void {
       node.identifier.accept(this);
+      this.traverseCollection(node.equations);
+    }
+    visitObjectConstructor(node: ObjectConstructor): void {
+      node.identifier?.accept(this);
       this.traverseCollection(node.equations);
     }
     visitPrimitiveMethod(node: PrimitiveMethod): void {

@@ -46,6 +46,42 @@ export class Method extends ASTNode {
 }
 
 /**
+ * What runs when an object is created, with the arguments given to `new`.
+ * A class or object may declare several, at most one per arity. Not to be
+ * confused with `Constructor`, a data constructor of a record.
+ *
+ * @example
+ * constructor(x, y) { this.x = x }   // JavaScript
+ * method initialize() { energy = 10 } // Wollok
+ * @category OOP
+ */
+export class ObjectConstructor extends ASTNode {
+  /** @hidden */
+  public equations: Equation[];
+  /** The language's name for it ("initialize", "__init__"), for messages and native keys. */
+  public identifier: SymbolPrimitive | undefined;
+  constructor(
+    equations: Equation[],
+    identifier?: SymbolPrimitive,
+    loc?: SourceLocation,
+  ) {
+    super(loc);
+    this.equations = equations;
+    this.identifier = identifier;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitObjectConstructor);
+  }
+  public toJSON(): SerializeNode {
+    return {
+      type: "ObjectConstructor",
+      ...(this.identifier && { identifier: this.identifier.toJSON() }),
+      equations: this.equations.map((eq) => eq.toJSON()),
+    };
+  }
+}
+
+/**
  * Represents an attribute or instance variable of an object.
  * @category OOP
  */

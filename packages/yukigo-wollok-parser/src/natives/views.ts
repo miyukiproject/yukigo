@@ -143,6 +143,57 @@ function moduleView(value: YuValue, ctx: RuntimeContext): ModuleView {
   return module;
 }
 
+/**
+ * wollok-ts natives keep internal state in fields whose names are in angle
+ * brackets (`<stackTrace>`, `<buckets>`), which no Wollok class declares. They
+ * live here, beside the object, so they never show among its fields.
+ */
+const internalFields = new WeakMap<object, Map<string, YuValue>>();
+const isInternal = (field: string): boolean => field.startsWith("<");
+
+function getField(object: RuntimeObject | undefined, field: string): YuValue | undefined {
+  if (object === undefined) {
+    return undefined;
+  }
+  if (isInternal(field)) {
+    return internalFields.get(object)?.get(field);
+  }
+  return object.hasField(field) ? object.getField(field) : undefined;
+}
+
+function setField(object: RuntimeObject | undefined, field: string, value: YuValue): void {
+  if (object === undefined) {
+    return;
+  }
+  if (!isInternal(field)) {
+    object.setField(field, value);
+    return;
+  }
+  const fields = internalFields.get(object) ?? new Map<string, YuValue>();
+  fields.set(field, value);
+  internalFields.set(object, fields);
+}
+
+const isIndex = (property: string | symbol): property is string =>
+  typeof property === "string" && /^\d+$/.test(property);
+
+/**
+ * A yukigo list as natives use wollok-ts' arrays: reading an element gives its
+ * view, and writing one (`push`, `splice`, `entry[1] = value`) stores the
+ * value it stands for in the list itself.
+ */
+const liveCollection = (items: YuValue[], ctx: RuntimeContext): WollokView[] =>
+  new Proxy(items, {
+    get: (target, property, receiver) =>
+      isIndex(property) && Number(property) < target.length
+        ? viewOf(target[Number(property)], ctx)
+        : Reflect.get(target, property, receiver),
+    set: (target, property, element, receiver) =>
+      isIndex(property)
+        ? Reflect.set(target, property, unwrap(element), receiver)
+        : Reflect.set(target, property, element, receiver),
+  }) as unknown as WollokView[];
+
 export function viewOf(value: YuValue, ctx: RuntimeContext): WollokView {
   const jsValue = jsValueOf(value);
   const object = asObject(value);
@@ -154,15 +205,16 @@ export function viewOf(value: YuValue, ctx: RuntimeContext): WollokView {
     innerString: typeof jsValue === "string" ? jsValue : undefined,
     innerBoolean: typeof jsValue === "boolean" ? jsValue : undefined,
     get innerCollection() {
-      return itemsOf(value)?.map((item) => viewOf(item, ctx));
+      const items = itemsOf(value);
+      return items === undefined ? undefined : liveCollection(items, ctx);
     },
     module: moduleView(value, ctx),
-    get: (field) =>
-      object?.hasField(field) === true
-        ? viewOf(object.getField(field), ctx)
-        : undefined,
+    get: (field) => {
+      const fieldValue = getField(object, field);
+      return fieldValue === undefined ? undefined : viewOf(fieldValue, ctx);
+    },
     set: (field, fieldValue) => {
-      object?.setField(field, unwrap(fieldValue) as YuValue);
+      setField(object, field, unwrap(fieldValue) as YuValue);
     },
     getShortRepresentation: () => value.toString(),
   };

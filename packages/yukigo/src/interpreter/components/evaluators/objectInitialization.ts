@@ -22,11 +22,15 @@ export interface InitializationStep {
   kind: "argument" | "initializer";
 }
 
+const isNamed = (arg: Expression): arg is NamedArgument =>
+  arg instanceof NamedArgument || arg.constructor.name === "NamedArgument";
+
 export const namedArguments = (args: readonly Expression[]): NamedArgument[] =>
-  args.filter(
-    (arg): arg is NamedArgument =>
-      arg instanceof NamedArgument || arg.constructor.name === "NamedArgument",
-  );
+  args.filter(isNamed);
+
+/** The arguments of `new` that go to the constructor, in order. */
+export const positionalArguments = (args: readonly Expression[]): Expression[] =>
+  args.filter((arg) => !isNamed(arg));
 
 /**
  * How every object is initialized (`new`, named and anonymous objects):
@@ -99,27 +103,36 @@ export const evaluateStep = (
     : evaluateInitializer(evaluator, ctx, target, step.expression);
 
 /**
- * Runs every step in order and answers the initialized object. A failing step
- * aborts the initialization, as it does in the language being run.
+ * Initializes an object: evaluates the constructor's arguments, runs every
+ * step in order, then the constructor that takes those arguments (see
+ * `ObjectRuntime.runConstructor`), and answers the object. A failing step or
+ * constructor aborts the initialization, as it does in the language being run.
  */
 export const initializeObject = (
   evaluator: EvaluatorBase,
   ctx: RuntimeContext,
   target: RuntimeObject,
   steps: readonly InitializationStep[],
+  constructorArgs: readonly Expression[] = [],
 ): ExecutionCommand => {
-  const run = (index: number): ExecutionCommand => {
+  const evaluateArgs = (index: number, values: YuValue[]): ExecutionCommand =>
+    index >= constructorArgs.length
+      ? run(0, values)
+      : new BindCommand(evaluator.evaluate(constructorArgs[index]), (value) =>
+          evaluateArgs(index + 1, [...values, value]),
+        );
+  const run = (index: number, args: YuValue[]): ExecutionCommand => {
     if (index >= steps.length) {
-      return new StepCommand(target);
+      return ctx.objRuntime.runConstructor(target, args);
     }
     const step = steps[index];
     return new BindCommand(
       evaluateStep(evaluator, ctx, target, step),
       (value) => {
         target.setField(step.field, value);
-        return run(index + 1);
+        return run(index + 1, args);
       },
     );
   };
-  return run(0);
+  return evaluateArgs(0, []);
 };

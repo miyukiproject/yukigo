@@ -71,6 +71,8 @@ const simpleName = (fqn: string): string => fqn.slice(fqn.lastIndexOf(".") + 1);
 /** The parts of a wollok-ts Evaluation that natives use, as `this`. */
 class NativeContext {
   public readonly console = globalThis.console;
+  /** yukigo keeps no wollok-ts frames: natives that read the stack see an empty one. */
+  public readonly frameStack: never[] = [];
 
   /** Lets natives find a method of a stdlib class (e.g. `Collection.contains`) to `invoke` it. */
   public readonly environment = {
