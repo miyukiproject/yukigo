@@ -1,0 +1,42 @@
+[
+  {
+    "id": 9101,
+    "guideId": 901,
+    "lesson": "rule before fact",
+    "language": "prolog",
+    "solution": "r(X) :- X = 1.\nr(2).\n",
+    "extra": null,
+    "test": "test('solutions come in written order') :- findall(X, r(X), L), L = [1, 2].\ntest('the first solution comes from the rule') :- ( r(X) -> R = X ; R = 0 ), R = 1.\n",
+    "expectations": []
+  },
+  {
+    "id": 9102,
+    "guideId": 901,
+    "lesson": "fact, rule, fact",
+    "language": "prolog",
+    "solution": "s(1).\ns(X) :- X = 2.\ns(3).\n",
+    "extra": null,
+    "test": "test('solutions come in written order') :- findall(X, s(X), L), L = [1, 2, 3].\n",
+    "expectations": []
+  },
+  {
+    "id": 9103,
+    "guideId": 901,
+    "lesson": "rules split by a fact",
+    "language": "prolog",
+    "solution": "t(X) :- X = 1.\nt(2).\nt(X) :- X = 3.\n",
+    "extra": null,
+    "test": "test('solutions come in written order') :- findall(X, t(X), L), L = [1, 2, 3].\n",
+    "expectations": []
+  },
+  {
+    "id": 9104,
+    "guideId": 901,
+    "lesson": "consecutive rules",
+    "language": "prolog",
+    "solution": "u(X) :- X = 1.\nu(X) :- X = 2.\nu(3).\n",
+    "extra": null,
+    "test": "test('solutions come in written order') :- findall(X, u(X), L), L = [1, 2, 3].\n",
+    "expectations": []
+  }
+]
