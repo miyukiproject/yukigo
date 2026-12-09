@@ -293,7 +293,7 @@ export class LogicEngine {
     substs: Substitution,
     scope?: Scope,
   ): ExecutionCommand {
-    const localEnv = this.createLocalEnv(substs);
+    const localEnv = this.createLocalEnv(substs, scope);
     const isolatedContext = new RuntimeContext(this.context.config);
     isolatedContext.logicState = this.context.logicState;
     isolatedContext.setEnv({ head: localEnv, tail: this.context.env });
@@ -368,7 +368,8 @@ export class LogicEngine {
     const [head, ...tail] = nodes;
     const solver: NodeSolver =
       this.dispatch.get(head.constructor.name) ??
-      ((node, s) => this.solveCondition(node as Expression | Statement, s));
+      ((node, s, scp) =>
+        this.solveCondition(node as Expression | Statement, s, scp));
 
     const currentSubst = new Map(substs);
 
@@ -387,8 +388,9 @@ export class LogicEngine {
   private solveCondition(
     expr: Expression | Statement | Assert,
     substs: Substitution,
+    scope?: Scope,
   ): ExecutionCommand {
-    const localEnv = this.createLocalEnv(substs);
+    const localEnv = this.createLocalEnv(substs, scope);
     const isolatedContext = new RuntimeContext(this.context.config);
     isolatedContext.logicState = this.context.logicState;
     isolatedContext.setEnv({ head: localEnv, tail: this.context.env });
@@ -406,11 +408,38 @@ export class LogicEngine {
     });
   }
 
-  private createLocalEnv(substs: Substitution): Map<string, YuValue> {
+  /**
+   * The values an expression in a logic body can read. With a scope, each name
+   * is the current activation's own variable: every call of a recursive clause
+   * has its own `H`, and a map built by name alone would mix them up.
+   */
+  private createLocalEnv(
+    substs: Substitution,
+    scope?: Scope,
+  ): Map<string, YuValue> {
+    return scope === undefined
+      ? this.envFromSubstitution(substs)
+      : this.envFromScope(substs, scope);
+  }
+
+  private envFromScope(substs: Substitution, scope: Scope): Map<string, YuValue> {
+    const env = new Map<string, YuValue>();
+    for (const [name, variable] of scope) {
+      const value = variable.resolve(substs);
+      if (value.logicTermType !== "Variable") {
+        env.set(name, value.instantiate(substs).toPrimitive(substs));
+      }
+    }
+    return env;
+  }
+
+  private envFromSubstitution(substs: Substitution): Map<string, YuValue> {
     const env = new Map<string, YuValue>();
     for (const [id, term] of substs) {
       const name = typeof id === "string" ? id : this.translator.getName(id);
-      if (name) env.set(name, term.instantiate(substs).toPrimitive(substs));
+      if (name !== undefined) {
+        env.set(name, term.instantiate(substs).toPrimitive(substs));
+      }
     }
     return env;
   }

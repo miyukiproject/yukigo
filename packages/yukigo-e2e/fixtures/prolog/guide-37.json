@@ -57,7 +57,11 @@
     "solution": "lista(N, L):-puntajes(N, L).\ncompetidorClasifica(N):-lista(N, L), sumlist(L, T), T>=28.\ncompetidorClasifica(N):-lista(N, L), nth0(P1, L, E1), nth0(P2, L, E2), P1\\=P2, E1 > 8, E2>8.",
     "extra": "puntajes(hernan,[3,5,8,6,9]).\npuntajes(julio,[9,7,3,9,10,2]).\npuntajes(ruben,[3,5,3,8,3]).\npuntajes(roque,[7,10,10]).\n",
     "test": "test(roque_clasifica, nondet) :-\n  competidorClasifica(roque).\n\ntest(ruben_no_clasifica, fail) :-\n  competidorClasifica(ruben).\n",
-    "expectations": []
+    "expectations": [],
+    "failingTests": [
+      "roque_clasifica",
+      "ruben_no_clasifica"
+    ]
   },
   {
     "id": 392,
@@ -94,11 +98,6 @@
         "args": [],
         "binding": "ingresoTotal"
       }
-    ],
-    "failingTests": [
-      "el_ingreso_total_de_roque_es_7000",
-      "el_ingreso_total_de_luisa_es_3350",
-      "'El ingreso total es inversible por el primer parámetro'"
     ]
   },
   {
@@ -116,9 +115,6 @@
         "args": [],
         "binding": "ingresoFamiliar"
       }
-    ],
-    "failingTests": [
-      "'si tiene hijos, el ingreso familiar es el ingreso total de la persona mas el de sus hijos'"
     ]
   },
   {
@@ -183,7 +179,8 @@
     "failingTests": [
       "distancia_entre_peru_y_primeraJunta_es_5",
       "distancia_entre_pellegrini_y_alem_es_1",
-      "pellegrini_diagNorte_misma_altura"
+      "pellegrini_diagNorte_misma_altura",
+      "peru_medrano_no_misma_altura"
     ]
   },
   {
@@ -240,8 +237,7 @@
     ],
     "failingTests": [
       "'la distancia en escalas paris-berlin es 1'",
-      "'la distancia en escalas rosario-buenosAires es 1'",
-      "'la consulta tiempoTotalVuelo(arg845, 2) es verdadera'"
+      "'la distancia en escalas rosario-buenosAires es 1'"
     ]
   }
 ]

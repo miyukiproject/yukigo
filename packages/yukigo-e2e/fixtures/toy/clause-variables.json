@@ -1,0 +1,28 @@
+[
+  {
+    "id": 34,
+    "guideId": 14,
+    "lesson": "arithmetic reads this call's variables",
+    "language": "toy",
+    "solution": "; tally(N, R): R is 1 + 2 + ... + N, reading N after the recursive call\n(fact tally 0 0)\n(rule tally (N R) (> N 0) (is M (- N 1)) (exist tally M S) (is R (+ S N)))\n; down(N): counts down to 0, then checks its own N\n(fact down 0)\n(rule down (N) (> N 0) (is M (- N 1)) (exist down M) (> N M))\n(rule checks (N) (> N 0) (is M (- N 1)) (exist down M) (== N 2))\n",
+    "extra": null,
+    "test": "(test \"arithmetic after a recursive call reads this call's variable\" (exist tally 2 R) (unify R 3))\n(test \"the result is right three calls deep\" (exist tally 3 R) (unify R 6))\n(test \"a wrong result does not hold\" (exist tally 2 2))\n(test \"one call deep was already right\" (exist tally 1 R) (unify R 1))\n",
+    "failingTests": [
+      "a wrong result does not hold"
+    ],
+    "expectations": []
+  },
+  {
+    "id": 35,
+    "guideId": 14,
+    "lesson": "conditions read this call's variables",
+    "language": "toy",
+    "solution": "; tally(N, R): R is 1 + 2 + ... + N, reading N after the recursive call\n(fact tally 0 0)\n(rule tally (N R) (> N 0) (is M (- N 1)) (exist tally M S) (is R (+ S N)))\n; down(N): counts down to 0, then checks its own N\n(fact down 0)\n(rule down (N) (> N 0) (is M (- N 1)) (exist down M) (> N M))\n(rule checks (N) (> N 0) (is M (- N 1)) (exist down M) (== N 2))\n",
+    "extra": null,
+    "test": "(test \"a condition after a recursive call reads this call's variable\" (exist checks 2))\n(test \"a condition that is false for this call fails\" (exist checks 3))\n(test \"conditions deeper in the recursion read their own variables\" (exist down 3))\n",
+    "failingTests": [
+      "a condition that is false for this call fails"
+    ],
+    "expectations": []
+  }
+]

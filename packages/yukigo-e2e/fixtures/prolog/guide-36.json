@@ -119,9 +119,6 @@
         "args": [],
         "binding": "costoTotalDeHerramientasDemandadas"
       }
-    ],
-    "failingTests": [
-      "'costoTotalDeHerramientasDemandadas(550) si se demanda un martillo de $500 y una pinza de $50'"
     ]
   },
   {

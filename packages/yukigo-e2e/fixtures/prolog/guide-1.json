@@ -117,10 +117,7 @@
     "solution": "votosTotales(P, V):-votos(P, _, _), findall(CV, votos(P, _, CV), LV), sumlist(LV, V).",
     "extra": "votos(pps, caba, 750450).\nvotos(pps, bsas, 900302).\nvotos(pps, jujuy, 43725).\nvotos(pps, salta, 35879).\nvotos(pps, cordoba, 580493).\nvotos(pps, entreRios, 47980).\nvotos(pps, corrientes, 158394).\nvotos(pps, misiones, 120865).\nvotos(pps, laRioja, 236583).\nvotos(pps, chaco, 89402).\nvotos(pps, neuquen, 130385).\nvotos(pps, rioNegro, 106097).\n\nvotos(lcd, caba, 730750).\nvotos(lcd, bsas, 1000243).\nvotos(lcd, jujuy, 44525).\nvotos(lcd, salta, 30073).\nvotos(lcd, cordoba, 481457).\nvotos(lcd, entreRios, 43910).\nvotos(lcd, corrientes, 198594).\nvotos(lcd, misiones, 187843).\nvotos(lcd, laRioja, 223509).\nvotos(lcd, formosa, 79542).\nvotos(lcd, neuquen, 150975).\nvotos(lcd, sanJuan, 122397).\n\nvotos(plis, caba, 930180).\nvotos(plis, bsas, 990398).\nvotos(plis, formosa, 41024).\nvotos(plis, salta, 17872).\nvotos(plis, laPampa, 10483).\nvotos(plis, sanJuan, 97960).\n\nvotos(dlg, caba, 250470).\nvotos(dlg, bsas, 30372).\nvotos(dlg, jujuy, 173794).\nvotos(dlg, salta, 66879).\nvotos(dlg, cordoba, 51493).\nvotos(dlg, entreRios, 40450).\nvotos(dlg, corrientes, 238604).\nvotos(dlg, misiones, 240811).\nvotos(dlg, laRioja, 296560).\nvotos(dlg, sanJuan, 81478).\nvotos(dlg, neuquen, 180320).\nvotos(dlg, laPampa, 158327).",
     "test": "test(el_total_para_un_partido_que_fue_votado_es_unico, set(Total = [3200555])):-\n\tvotosTotales(pps, Total).\n\t\ntest(no_hay_total_para_un_partido_que_no_fue_votado, fail):-\n\tvotosTotales(ads, _).\n\t\ntest(votos_totales_es_inversible_respecto_al_partido, set(Partido = [pps, lcd, plis, dlg])):-\n  votosTotales(Partido, _).",
-    "expectations": [],
-    "failingTests": [
-      "el_total_para_un_partido_que_fue_votado_es_unico"
-    ]
+    "expectations": []
   },
   {
     "id": 7,
@@ -153,10 +150,6 @@
         ],
         "binding": "decidida"
       }
-    ],
-    "failingTests": [
-      "bsas_no_esta_decidida_porque_hay_mas_de_un_partido_muy_votado",
-      "decidida_es_inversible"
     ]
   }
 ]
