@@ -6,6 +6,7 @@ import {
   type TestReport,
   Tester,
 } from "yukigo";
+import type { AST } from "yukigo-ast";
 import type { DefinedGuide, GuideConfig } from "./guides.js";
 import { prepareSubjectCode, prepareTestCode } from "./prepareCode.js";
 import type { ExerciseFixture } from "./types.js";
@@ -52,6 +53,14 @@ function withFixtureSemantics(
   };
 }
 
+/** Throws if the language's static checks find a problem in the program, prelude included. */
+function assertChecks(language: LanguageDefinition, program: AST): void {
+  const diagnostics = language.syntax.check?.([...language.prelude.ast, ...program]) ?? [];
+  if (diagnostics.length > 0) {
+    throw new Error(`Static checks failed:\n${diagnostics.map((d) => d.message).join("\n")}`);
+  }
+}
+
 /** Runs a fixture through its language's definition: the core assembles everything. */
 export function runWithLanguage(run: FixtureRun<DefinedGuide>): {
   analysis: AnalysisResult[];
@@ -66,6 +75,7 @@ export function runWithLanguage(run: FixtureRun<DefinedGuide>): {
 
   const subject = prepareSubjectCode(fixture, guideFixtures, index, guideConfig);
   const program = language.syntax.parse(subject);
+  assertChecks(language, program);
   const testCode = prepareTestCode(fixture, guideFixtures, index, guideConfig);
   if (testCode.trim() === "") {
     return { analysis, testReports: [] };

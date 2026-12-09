@@ -1,0 +1,12 @@
+[
+  {
+    "id": 9501,
+    "guideId": 905,
+    "lesson": "the prelude's prims are natives",
+    "language": "haskell",
+    "solution": "describir x = show x\n",
+    "extra": null,
+    "test": "it \"show uses primShow for numbers\" $ do\n  describir 3 `shouldBe` \"3\"\n\nit \"show of a list goes through primShow for each element\" $ do\n  describir [1, 2] `shouldBe` \"[1,2]\"\n\nit \"show of a boolean does not need a prim\" $ do\n  describir True `shouldBe` \"True\"\n",
+    "expectations": []
+  }
+]

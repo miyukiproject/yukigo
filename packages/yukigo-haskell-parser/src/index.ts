@@ -3,25 +3,21 @@ import nearley from "nearley";
 import { groupFunctionDeclarations } from "./utils/helpers.js";
 import { TypeChecker } from "./typechecker/checker.js";
 import {
-  ArithmeticUnaryOperation,
   AST,
   Equation,
   Expression,
   Function,
   Instance,
-  ListType,
-  Return,
-  Sequence,
+  NativeBody,
   SimpleType,
-  StringOperation,
-  StringPrimitive,
   SymbolPrimitive,
+  Type,
   TypePattern,
-  UnguardedBody,
   VariablePattern,
   YukigoParser,
 } from "yukigo-ast";
 import { preludeCode } from "./prelude.js";
+import { PRIMS } from "./prims.js";
 import { typeMappings } from "./utils/types.js";
 import { Token } from "moo";
 
@@ -45,146 +41,102 @@ class AmbiguityError extends Error {
     );
   }
 }
-class TypeError extends Error {
+export class TypeError extends Error {
   constructor(errors: string[]) {
     super(`Found type errors.\n\t-${errors.join("\n\t-")}`);
   }
 }
 
-export type HaskellConfig = {
-  typecheck: boolean;
-  includePrims: boolean;
+
+/** `name x = <native>`: a prim of the prelude. */
+const primFunction = (name: string): Function =>
+  new Function(new SymbolPrimitive(name), [
+    new Equation(
+      [new VariablePattern(new SymbolPrimitive("x"))],
+      new NativeBody(undefined, name),
+    ),
+  ]);
+
+const resolveYukigoType = (t: Type): Type => {
+  if (t instanceof SimpleType) {
+    const mapped = typeMappings[t.value];
+    if (mapped) {
+      const runtimeTypeName = mapped.replace(/^Yu/, "");
+      return new SimpleType(runtimeTypeName, t.constraints, t.loc);
+    }
+  }
+  return t;
 };
 
-const HaskellDefaultConfig = {
-  typecheck: true,
-  includePrims: true,
+/** An instance's functions as functions whose first pattern is the instance's type. */
+const instanceFunctions = (instance: Instance): Function[] => {
+  const yukigoType = resolveYukigoType(instance.type);
+  return instance.functions.map((func) => {
+    const overloadedEquations = func.equations.map(
+      (eq) =>
+        new Equation(
+          [new TypePattern(yukigoType, eq.patterns[0]), ...eq.patterns.slice(1)],
+          eq.body,
+          eq.returnExpr,
+          eq.loc,
+        ),
+    );
+    return new Function(func.identifier, overloadedEquations, func.loc);
+  });
+};
+
+/** Instances become overloaded functions, placed first, and equations of one function are grouped. */
+const lower = (nodes: AST): AST => {
+  const instances: AST = [];
+  const rest: AST = [];
+  for (const node of nodes) {
+    if (node instanceof Instance) {
+      instances.unshift(...instanceFunctions(node).reverse());
+    } else {
+      rest.push(node);
+    }
+  }
+  return groupFunctionDeclarations([...instances, ...rest]);
 };
 
 export class YukigoHaskellParser implements YukigoParser {
   public errors: string[] = [];
-  private prelude: AST;
-  private config: HaskellConfig;
+  private preludeAst?: AST;
   private checker?: TypeChecker;
-
-  constructor(
-    prelude: string = preludeCode,
-    config: HaskellConfig = HaskellDefaultConfig,
-  ) {
-    this.errors = [];
-    this.prelude = this.feedParser(prelude);
-    this.config = config;
-  }
 
   private preprocessor(code: string): string {
     return code.replace(/Exception\.evaluate/g, "evaluate");
   }
 
+  /** The user's code only: the prelude is the language's, see `prelude`. */
   public parse(code: string): AST {
-    const processedCode = this.preprocessor(code);
-    const result = this.feedParser(processedCode);
-    const fullAst = this.prelude.concat(result);
-
-    const makePrim = (name: string) => {
-      const returnExpr = new Return(
-        new ArithmeticUnaryOperation(
-          "ToString",
-          new SymbolPrimitive("x"),
-        ),
-      );
-      return new Function(new SymbolPrimitive(name), [
-        new Equation(
-          [new VariablePattern(new SymbolPrimitive("x"))],
-          new UnguardedBody(
-            new Sequence([returnExpr]),
-          ),
-          returnExpr,
-        ),
-      ]);
-    };
-
-    const prims = [
-      makePrim("primShow"),
-      makePrim("primShowChar"),
-      makePrim("primShowString"),
-      makePrim("primShowList"),
-    ];
-
-    const resolveYukigoType = (t: any): any => {
-      if (t instanceof SimpleType) {
-        const mapped = typeMappings[t.value];
-        if (mapped) {
-          const runtimeTypeName = mapped.replace(/^Yu/, "");
-          return new SimpleType(runtimeTypeName, t.constraints, t.loc);
-        }
-        return t;
-      }
-      if (t instanceof ListType) return t;
-      return t;
-    };
-
-    const primShowStringReturnExpr = new Return(
-      new StringOperation(
-        "Concat",
-        new StringPrimitive('"'),
-        new StringOperation(
-          "Concat",
-          new SymbolPrimitive("s"),
-          new StringPrimitive('"'),
-        ),
-      ),
-    );
-
-    const primShowString = new Function(new SymbolPrimitive("primShowString"), [
-      new Equation(
-        [new VariablePattern(new SymbolPrimitive("s"))],
-        new UnguardedBody(
-          new Sequence([primShowStringReturnExpr]),
-        ),
-        primShowStringReturnExpr,
-      ),
-    ]);
-
-    // Transform Instance nodes into Function nodes with TypePatterns
-    const transformedAst: AST = this.config.includePrims
-      ? [...prims, primShowString]
-      : [];
-    for (const node of fullAst) {
-      if (node instanceof Instance) {
-        const instanceNode = node as Instance;
-        const yukigoType = resolveYukigoType(instanceNode.type);
-
-        for (const func of instanceNode.functions) {
-          const overloadedEquations = func.equations.map((eq) => {
-            const firstPattern = eq.patterns[0];
-            const typePattern = new TypePattern(yukigoType, firstPattern);
-            return new Equation(
-              [typePattern, ...eq.patterns.slice(1)],
-              eq.body,
-              eq.returnExpr,
-              eq.loc,
-            );
-          });
-          transformedAst.unshift(
-            new Function(func.identifier, overloadedEquations, func.loc),
-          );
-        }
-      } else {
-        transformedAst.push(node);
-      }
-    }
-
-    const ast = groupFunctionDeclarations(transformedAst);
-    if (this.config.typecheck) {
-      this.checker = new TypeChecker();
-      const errors = this.checker.check(ast);
-      if (errors.length > 0) {
-        this.errors.push(...errors);
-        throw new TypeError(errors);
-      }
-    }
-    return ast;
+    return lower(this.feedParser(this.preprocessor(code)));
   }
+
+  /** The Haskell prelude with its prims, parsed on first use. */
+  public get prelude(): AST {
+    this.preludeAst ??= lower([...PRIMS.map(primFunction), ...this.feedParser(preludeCode)]);
+    return this.preludeAst;
+  }
+
+  /**
+   * Type checks a whole program, prelude included. Afterwards `typeOfExpression`
+   * and `getKnownSymbols` answer about it.
+   */
+  public check(program: AST): string[] {
+    this.checker = new TypeChecker();
+    this.errors = this.checker.check(program);
+    return this.errors;
+  }
+
+  /** Parses and type checks `code` with the prelude, and throws on a type error. */
+  public load(code: string): AST {
+    const program = this.parse(code);
+    const errors = this.check([...this.prelude, ...program]);
+    if (errors.length > 0) throw new TypeError(errors);
+    return program;
+  }
+
   public parseExpression(code: string): Expression {
     const processedCode = this.preprocessor(code);
     const expr = this.feedParser(processedCode)[0];
@@ -210,14 +162,17 @@ export class YukigoHaskellParser implements YukigoParser {
     return results[0];
   }
   public typeOfExpression(code: string): string {
-    if (!this.config.typecheck || !this.checker)
+    if (!this.checker)
       throw new Error("Type checking not initialized. Did you load a file?");
 
     const expr = this.parseExpression(code);
     return this.checker.inferExpression(expr);
   }
   public getKnownSymbols(): string[] {
-    if (!this.config.typecheck || !this.checker) return [];
+    if (!this.checker) return [];
     return this.checker.getKnownSymbols();
   }
 }
+
+export { haskell, haskellNatives } from "./language.js";
+export { PRIMS } from "./prims.js";

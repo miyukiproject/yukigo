@@ -1,4 +1,4 @@
-import { YukigoHaskellParser } from "yukigo-haskell-parser";
+import { haskell } from "yukigo-haskell-parser";
 import { prolog } from "yukigo-prolog-parser";
 import {
   YukigoWollokParser,
@@ -51,16 +51,7 @@ export const guideConfigs: Record<string, GuideConfig> = {
     language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors }),
   },
   haskell: {
-    parser: new YukigoHaskellParser(),
-    studentParser: new YukigoHaskellParser("", {
-      typecheck: false,
-      includePrims: false,
-    }),
-    interpreterConfig: {
-      lazyLoading: true,
-      mutability: false,
-      debug: false,
-    },
+    language: () => haskell,
   },
   prolog: {
     language: () => prolog,
