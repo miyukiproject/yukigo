@@ -1,40 +1,23 @@
 import { haskell } from "yukigo-haskell-parser";
 import { prolog } from "yukigo-prolog-parser";
 import { wollok } from "yukigo-wollok-parser";
-import {
-  type InterpreterConfig,
-  type LanguageDefinition,
-  type RunOptions,
-} from "yukigo";
-import { YukigoParser } from "yukigo-ast";
+import type { LanguageDefinition, RunOptions } from "yukigo";
 import { toyLanguage } from "./toy/language.js";
 import type { ExerciseFixture } from "./types.js";
 
-/** How a guide prepares a fixture's code, whatever runs it. */
+/** How a guide prepares a fixture's code. */
 interface GuideCode {
   extrasByGuide?: Record<number, string>;
   postProcessSubject?: (code: string, guideId: number) => string;
   postProcessTest?: (testCode: string, guideId: number) => string;
 }
 
-/** A guide whose language is a definition: the core assembles everything. */
-export interface DefinedGuide extends GuideCode {
+/** A guide: its language as a definition, and how it prepares a fixture's code. */
+export interface GuideConfig extends GuideCode {
   language(fixture: ExerciseFixture): LanguageDefinition;
   /** Run options for every fixture of the guide; a fixture's `config` overrides them. */
   runOptions?: Partial<RunOptions>;
 }
-
-/** A guide that assembles its language by hand, until its language exports a definition. */
-export interface HandAssembledGuide extends GuideCode {
-  parser: YukigoParser;
-  studentParser: YukigoParser;
-  interpreterConfig: Partial<InterpreterConfig>;
-}
-
-export type GuideConfig = DefinedGuide | HandAssembledGuide;
-
-export const isDefinedGuide = (guide: GuideConfig): guide is DefinedGuide =>
-  "language" in guide;
 
 export const guideConfigs: Record<string, GuideConfig> = {
   // Conformance fixtures for the interpreter core; see src/toy/README.md.
