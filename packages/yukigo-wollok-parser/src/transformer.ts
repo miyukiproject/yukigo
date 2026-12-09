@@ -533,8 +533,21 @@ export class WollokToYukigoTransformer {
       }
       return visited;
     });
-    const groupSeq = new Yu.Sequence(members, mapLocation(node));
-    return new Yu.TestGroup(nameExpr, groupSeq, mapLocation(node));
+    // `method initialize()` runs before each test of the describe: its setup.
+    const isInitialize = (m: Yu.ASTNode): m is Yu.Function =>
+      m instanceof Yu.Function && m.identifier.value === "initialize";
+    const initialize = members.find(isInitialize);
+    const setup = initialize?.equations[0]?.body;
+    const groupSeq = new Yu.Sequence(
+      members.filter((m) => !isInitialize(m)),
+      mapLocation(node),
+    );
+    return new Yu.TestGroup(
+      nameExpr,
+      groupSeq,
+      mapLocation(node),
+      setup instanceof Yu.UnguardedBody ? setup.sequence : undefined,
+    );
   }
 
   private visitTest(node: Test): Yu.Test {

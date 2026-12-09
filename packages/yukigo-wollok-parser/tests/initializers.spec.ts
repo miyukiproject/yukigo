@@ -1,21 +1,12 @@
 import { expect } from "chai";
 import { Interpreter } from "yukigo";
-import {
-  YukigoWollokParser,
-  operatorSelectors,
-  providers,
-} from "../src/index";
+import { YukigoWollokParser, wollok } from "../src/index";
 
 describe("Field initializers", () => {
   const parser = new YukigoWollokParser();
 
   const interpreterFor = (program: string) =>
-    new Interpreter(parser.parse(program), {
-      nativeProviders: providers,
-      operatorSelectors,
-      mutability: true,
-      lazyLoading: false,
-    });
+    new Interpreter(wollok, parser.parse(program));
   const evaluate = (interpreter: Interpreter, expression: string): string =>
     interpreter.evaluate(parser.parseExpression(expression)).toString();
 

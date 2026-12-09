@@ -1,10 +1,6 @@
 import { expect } from "chai";
-import { Interpreter, YuString, type InterpreterConfig } from "yukigo";
-import {
-  YukigoWollokParser,
-  operatorSelectors,
-  providers,
-} from "../src/index";
+import { Interpreter } from "yukigo";
+import { YukigoWollokParser, wollok } from "../src/index";
 
 describe("Upstream natives", () => {
   const parser = new YukigoWollokParser();
@@ -17,18 +13,6 @@ describe("Upstream natives", () => {
     class Ave {}
   `;
 
-  // Same conversion the Wollok runner configures: interpreter errors become
-  // Wollok exceptions, so a program can catch them.
-  const toWollokException: InterpreterConfig["hooks"] = [
-    {
-      onInterpreterError: (error, ctx) => {
-        const exception = (ctx.lookup("Exception") as any).instantiate("Exception");
-        exception.fields.set("message", new YuString(error.message));
-        return exception;
-      },
-    },
-  ];
-
   let interpreter: Interpreter;
   const evaluate = (expression: string): string =>
     interpreter.evaluate(parser.parseExpression(expression)).toString();
@@ -36,11 +20,7 @@ describe("Upstream natives", () => {
     `new Date(day = ${day}, month = ${month}, year = ${year})`;
 
   beforeEach(() => {
-    interpreter = new Interpreter(parser.parse(program), {
-      nativeProviders: providers,
-      operatorSelectors,
-      hooks: toWollokException,
-    });
+    interpreter = new Interpreter(wollok, parser.parse(program));
   });
 
   it("runs the Date natives of wollok-ts", () => {

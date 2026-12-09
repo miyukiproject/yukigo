@@ -1,10 +1,6 @@
 import { expect } from "chai";
 import { Interpreter } from "yukigo";
-import {
-  YukigoWollokParser,
-  operatorSelectors,
-  providers,
-} from "../src/index";
+import { YukigoWollokParser, wollok } from "../src/index";
 
 describe("Wollok stdlib running on yukigo", () => {
   const parser = new YukigoWollokParser();
@@ -22,12 +18,7 @@ describe("Wollok stdlib running on yukigo", () => {
     interpreter.evaluate(parser.parseExpression(expression)).toString();
 
   beforeEach(() => {
-    interpreter = new Interpreter(parser.parse(program), {
-      nativeProviders: providers,
-      operatorSelectors,
-      mutability: true,
-      lazyLoading: false,
-    });
+    interpreter = new Interpreter(wollok, parser.parse(program));
   });
 
   describe("kindName / toString", () => {
@@ -50,10 +41,7 @@ describe("Wollok stdlib running on yukigo", () => {
     });
 
     it("does not infer the kind of an object from its name", () => {
-      const other = new Interpreter(
-        parser.parse("object anonymous_object_x {}\nclass pepita {}"),
-        { nativeProviders: providers, operatorSelectors },
-      );
+      const other = new Interpreter(wollok, parser.parse("object anonymous_object_x {}\nclass pepita {}"));
       const evaluateIn = (expression: string) =>
         other.evaluate(parser.parseExpression(expression)).toString();
 

@@ -1,0 +1,12 @@
+[
+  {
+    "id": 9601,
+    "guideId": 906,
+    "lesson": "each describe runs its own initialize before its tests",
+    "language": "wollok",
+    "solution": "object contador {\n  var property valor = 0\n  method sumar(n) { valor = valor + n }\n}\n",
+    "extra": null,
+    "test": "describe \"suma de a uno\" {\n  method initialize() {\n    contador.valor(0)\n    contador.sumar(1)\n  }\n\n  test \"el initialize de este describe corre antes del test\" {\n    assert.equals(1, contador.valor())\n  }\n}\n\ndescribe \"suma de a diez\" {\n  method initialize() {\n    contador.valor(0)\n    contador.sumar(10)\n  }\n\n  test \"cada describe corre su propio initialize\" {\n    assert.equals(10, contador.valor())\n  }\n}\n\ndescribe \"sin initialize\" {\n  test \"un describe sin initialize no corre el de otro\" {\n    assert.equals(0, contador.valor())\n  }\n}\n",
+    "expectations": []
+  }
+]

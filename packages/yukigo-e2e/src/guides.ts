@@ -1,15 +1,7 @@
 import { haskell } from "yukigo-haskell-parser";
 import { prolog } from "yukigo-prolog-parser";
+import { wollok } from "yukigo-wollok-parser";
 import {
-  YukigoWollokParser,
-  providers,
-  operatorSelectors,
-  numericPrecision,
-  createWollokTestConfig,
-} from "yukigo-wollok-parser";
-import {
-  isRuntimeClass,
-  YuString,
   type InterpreterConfig,
   type LanguageDefinition,
   type RunOptions,
@@ -37,7 +29,6 @@ export interface HandAssembledGuide extends GuideCode {
   parser: YukigoParser;
   studentParser: YukigoParser;
   interpreterConfig: Partial<InterpreterConfig>;
-  getTestHooks?: (testsAst: any) => any[];
 }
 
 export type GuideConfig = DefinedGuide | HandAssembledGuide;
@@ -58,40 +49,7 @@ export const guideConfigs: Record<string, GuideConfig> = {
     runOptions: { outputMode: "first" },
   },
   wollok: {
-    parser: new YukigoWollokParser(),
-    studentParser: new YukigoWollokParser(),
-    interpreterConfig: {
-      nativeProviders: providers,
-      operatorSelectors,
-      numericPrecision,
-      hooks: [
-        {
-          onInterpreterError: (error, ctx) => {
-            const cleanMessage = error.message || String(error);
-
-            let targetClass = "Exception";
-            if (error.context === "PatternMatch") {
-              targetClass = "MessageNotUnderstoodException";
-            }
-
-            // 2. Buscamos la clase específica o caemos en la Exception base
-            let classDef = ctx.lookup(targetClass);
-
-            // 3. Instanciamos como RuntimeObject de Wollok
-            if (classDef && isRuntimeClass(classDef) && classDef.instantiate) {
-              const inst = classDef.instantiate(targetClass);
-              inst.fields.set("message", new YuString(cleanMessage));
-              return inst;
-            }
-            return new YuString(cleanMessage);
-          },
-        },
-      ],
-      lazyLoading: false,
-      mutability: true,
-      debug: false,
-    },
-    getTestHooks: (testsAst: any) => [createWollokTestConfig(testsAst)],
+    language: () => wollok,
     extrasByGuide: {
       4: `
         object caperucita {

@@ -6,7 +6,6 @@ import {
   prepareSubjectCode,
   prepareTestCode,
 } from "./prepareCode.js";
-import { createWollokTestConfig } from "yukigo-wollok-parser";
 import { type FixtureRun, runWithLanguage } from "./runWithLanguage.js";
 
 const mulangAdapter = new MulangAdapter();
@@ -62,21 +61,7 @@ function runAssembledByHand(run: FixtureRun<HandAssembledGuide>): ExecutionResul
   if (testCode.trim()) {
     const testsAst = guideConfig.studentParser.parse(testCode);
     const testNodes = extractIndividualTests(testsAst);
-    const testsHooks =
-      fixture.language === "wollok" ? createWollokTestConfig(testsAst) : null;
-    const config = {
-      ...guideConfig.interpreterConfig,
-      ...fixture.config,
-      hooks:
-        guideConfig.interpreterConfig.hooks && testsHooks
-          ? [
-              {
-                ...guideConfig.interpreterConfig.hooks[0],
-                beforeEachTest: testsHooks.beforeEachTest,
-              },
-            ]
-          : [],
-    };
+    const config = { ...guideConfig.interpreterConfig, ...fixture.config };
 
     for (const node of testNodes) {
       const tester = new Tester([...subjectAst, ...testsAst], config);
