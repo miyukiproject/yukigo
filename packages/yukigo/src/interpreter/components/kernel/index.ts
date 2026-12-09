@@ -219,7 +219,7 @@ export class YukigoKernel {
   }
 
   public buildSemanticError(baseError: Error): Error {
-    if (baseError.constructor.name === "FailedAssert") return baseError;
+    if (baseError.name === "FailedAssert") return baseError;
 
     const frames = this.getStackFromTrace();
 

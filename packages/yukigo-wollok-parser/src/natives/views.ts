@@ -99,7 +99,7 @@ function moduleOwner(value: YuValue, ctx: RuntimeContext): object | undefined {
   if (object === undefined) {
     return undefined;
   }
-  if (object.kind !== "instance") {
+  if (object.origin !== "instance") {
     return object;
   }
   return asClass(ctx.globalEnv().head.get(object.className));
@@ -111,7 +111,7 @@ function moduleName(value: YuValue): string {
   if (object === undefined) {
     return value.getType();
   }
-  if (object.kind === "declared") {
+  if (object.origin === "declared") {
     return object.identifier;
   }
   return object.className === "" ? "Object" : object.className;
@@ -124,7 +124,7 @@ function moduleView(value: YuValue, ctx: RuntimeContext): ModuleView {
     return cached;
   }
   const name = moduleName(value);
-  const namedObject = asObject(value)?.kind === "declared";
+  const namedObject = asObject(value)?.origin === "declared";
   const module: ModuleView = {
     fullyQualifiedName: name,
     name,

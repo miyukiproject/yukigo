@@ -22,6 +22,7 @@ import { YuValue } from "../YuValue.js";
  * If null, the list is empty.
  */
 export class LazyStepResult extends YuValue implements StepResult {
+  public readonly kind = "LazyStepResult";
   constructor(
     public readonly head: YuValue,
     public readonly tail: YuSequence | null,
@@ -51,6 +52,7 @@ export class LazyStepResult extends YuValue implements StepResult {
  * A LazyList represents a potentially infinite sequence of values evaluated on demand.
  */
 export class LazyList extends YuValue implements Sequence {
+  public readonly kind = "LazyList";
   // Use 'undefined' for un-evaluated, 'null' for empty list.
   private memoized: LazyStepResult | null | undefined = undefined;
 

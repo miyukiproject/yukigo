@@ -20,8 +20,13 @@ export abstract class YuValue {
   abstract toString(seen?: Set<YuValue>): string;
   abstract toJSON(keyOrSeen?: string | Set<YuValue>): unknown;
 
+  /**
+   * What kind of value this is, e.g. `"Number"` or `"RuntimeObject"`. Stable across minification.
+   */
+  public abstract readonly kind: string;
+
   public getType(): string {
-    return this.constructor.name.replace("Yu", "");
+    return this.kind;
   }
 
   public realize(): ExecutionCommand {

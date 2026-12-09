@@ -1,15 +1,12 @@
-import {
-  ExecutionCommand,
-  StepCommand,
-} from "../../components/kernel/commands.js";
+import { ExecutionCommand } from "../../components/kernel/commands.js";
 import { InterpreterError } from "../../errors.js";
 import { boolean, error, raise } from "../../utils.js";
-import { YuBoolean } from "../index.js";
 import { YuValue } from "../YuValue.js";
 import { RuntimeFunction } from "./RuntimeFunction.js";
 import { RuntimeObject } from "./RuntimeObject.js";
 
 export class RuntimeClass extends YuValue {
+  public readonly kind = "RuntimeClass";
   /** Names of the fields this class declares as constant. */
   public constantFields: ReadonlySet<string> = new Set();
 

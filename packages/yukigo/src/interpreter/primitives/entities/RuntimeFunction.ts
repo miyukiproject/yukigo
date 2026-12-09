@@ -17,6 +17,7 @@ export interface EquationRuntime {
  * Runtime Function used in the Interpreter
  */
 export class RuntimeFunction extends YuValue {
+  public readonly kind = "RuntimeFunction";
   constructor(
     public arity: number,
     public equations: EquationRuntime[],

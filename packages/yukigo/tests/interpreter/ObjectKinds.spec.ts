@@ -16,7 +16,7 @@ const klass = (name: string) =>
 
 const kindOf = (value: unknown) => {
   expect(value).to.be.instanceOf(RuntimeObject);
-  return (value as RuntimeObject).kind;
+  return (value as RuntimeObject).origin;
 };
 
 describe("Object kinds", () => {

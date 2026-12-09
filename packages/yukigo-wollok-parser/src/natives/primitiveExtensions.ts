@@ -20,7 +20,7 @@ import {
 } from "yukigo";
 /**
  * Natives implemented directly on yukigo's runtime: messages to yukigo
- * primitives (keyed by their runtime type, e.g. `YuArray.add`) and overrides
+ * primitives (keyed by their kind, e.g. `Array.add`) and overrides
  * of upstream natives that the native bridge cannot run faithfully.
  */
 export const CorePrimitiveExtensions: Record<
@@ -28,20 +28,20 @@ export const CorePrimitiveExtensions: Record<
   (receiver: any, args: YuValue[], ctx: RuntimeContext) => any
 > = {
   // ==================== YUARRAY EXTENSIONS ====================
-  "YuArray.add": (receiver: YuArray, args) => {
+  "Array.add": (receiver: YuArray, args) => {
     receiver.items.push(args[0]);
     return new StepCommand(receiver);
   },
 
-  "YuArray.size": (receiver: YuArray) => {
+  "Array.size": (receiver: YuArray) => {
     return new StepCommand(new YuNumber(receiver.items.length));
   },
 
-  "YuArray.isEmpty": (receiver: YuArray) => {
+  "Array.isEmpty": (receiver: YuArray) => {
     return new StepCommand(new YuBoolean(receiver.items.length === 0));
   },
 
-  "YuArray.first": (receiver: YuArray) => {
+  "Array.first": (receiver: YuArray) => {
     if (receiver.items.length === 0)
       throw new InterpreterError(
         "[ObjectRuntime.first]",
@@ -50,13 +50,13 @@ export const CorePrimitiveExtensions: Record<
     return new StepCommand(receiver.items[0]);
   },
 
-  "YuArray.last": (receiver: YuArray) => {
+  "Array.last": (receiver: YuArray) => {
     if (receiver.items.length === 0)
       throw new InterpreterError("[ObjectRuntime.last]", "Collection is empty");
     return new StepCommand(receiver.items[receiver.items.length - 1]);
   },
 
-  "YuArray.remove": (receiver: YuArray, args, ctx) => {
+  "Array.remove": (receiver: YuArray, args, ctx) => {
     const removeNext = (idx: number): ExecutionCommand => {
       if (idx >= receiver.items.length) return new StepCommand(receiver);
       return new BindCommand(EqualityComparer.compare(receiver.items[idx], args[0], ctx), (eq) => {
@@ -70,7 +70,7 @@ export const CorePrimitiveExtensions: Record<
     return removeNext(0);
   },
 
-  "YuArray.contains": (receiver: YuArray, args, ctx) => {
+  "Array.contains": (receiver: YuArray, args, ctx) => {
     const checkNext = (idx: number): ExecutionCommand => {
       if (idx >= receiver.items.length)
         return new StepCommand(new YuBoolean(false));
@@ -83,7 +83,7 @@ export const CorePrimitiveExtensions: Record<
     return checkNext(0);
   },
 
-  "YuArray.sum": (receiver: YuArray, args, ctx) => {
+  "Array.sum": (receiver: YuArray, args, ctx) => {
     const mapAndSum = (idx: number, currentSum: number): ExecutionCommand => {
       if (idx >= receiver.items.length) {
         return new StepCommand(new YuNumber(currentSum));
@@ -106,7 +106,7 @@ export const CorePrimitiveExtensions: Record<
     return mapAndSum(0, 0);
   },
 
-  "YuArray.forEach": (receiver: YuArray, args, ctx) => {
+  "Array.forEach": (receiver: YuArray, args, ctx) => {
     const loop = (idx: number): ExecutionCommand => {
       if (idx >= receiver.items.length) return new StepCommand(receiver);
       const item = receiver.items[idx];
@@ -118,7 +118,7 @@ export const CorePrimitiveExtensions: Record<
     return loop(0);
   },
 
-  "YuArray.filter": (receiver: YuArray, args, ctx) => {
+  "Array.filter": (receiver: YuArray, args, ctx) => {
     const loop = (idx: number, filteredItems: YuValue[]): ExecutionCommand => {
       if (idx >= receiver.items.length)
         return new StepCommand(new YuArray(filteredItems));
@@ -134,7 +134,7 @@ export const CorePrimitiveExtensions: Record<
     return loop(0, []);
   },
 
-  "YuArray.map": (receiver: YuArray, args, ctx) => {
+  "Array.map": (receiver: YuArray, args, ctx) => {
     const loop = (idx: number, mappedItems: YuValue[]): ExecutionCommand => {
       if (idx >= receiver.items.length)
         return new StepCommand(new YuArray(mappedItems));
@@ -149,7 +149,7 @@ export const CorePrimitiveExtensions: Record<
     };
     return loop(0, []);
   },
-  "YuArray.find": (receiver: YuArray, args, ctx) => {
+  "Array.find": (receiver: YuArray, args, ctx) => {
     const condition = args[0] as RuntimeFunction;
     const loop = (idx: number): ExecutionCommand => {
       const element = receiver.items[idx];
@@ -158,7 +158,7 @@ export const CorePrimitiveExtensions: Record<
         const bool = result.asLogic;
         if (!bool)
           return new RaiseCommand(
-            error("YuArray.find", "condition did not return a boolean value."),
+            error("Array.find", "condition did not return a boolean value."),
           );
         if (bool.value === true) return new StepCommand(element);
 
@@ -167,7 +167,7 @@ export const CorePrimitiveExtensions: Record<
     };
     return loop(0);
   },
-  "YuArray.all": (receiver: YuArray, args, ctx) => {
+  "Array.all": (receiver: YuArray, args, ctx) => {
     const condition = args[0] as RuntimeFunction;
     const loop = (idx: number): ExecutionCommand => {
       if (idx === receiver.items.length)
@@ -178,7 +178,7 @@ export const CorePrimitiveExtensions: Record<
         const bool = result.asLogic;
         if (!bool)
           return new RaiseCommand(
-            error("YuArray.all", "condition did not return a boolean value."),
+            error("Array.all", "condition did not return a boolean value."),
           );
         if (bool.value === false) return new StepCommand(new YuBoolean(false));
 
@@ -187,7 +187,7 @@ export const CorePrimitiveExtensions: Record<
     };
     return loop(0);
   },
-  "YuArray.any": (receiver: YuArray, args, ctx) => {
+  "Array.any": (receiver: YuArray, args, ctx) => {
     const condition = args[0] as RuntimeFunction;
     const loop = (idx: number): ExecutionCommand => {
       if (idx === receiver.items.length)
@@ -199,7 +199,7 @@ export const CorePrimitiveExtensions: Record<
         const bool = result.asLogic;
         if (!bool)
           return new RaiseCommand(
-            error("YuArray.any", "condition did not return a boolean value."),
+            error("Array.any", "condition did not return a boolean value."),
           );
         if (bool.value === true) return new StepCommand(new YuBoolean(true));
 
@@ -208,7 +208,7 @@ export const CorePrimitiveExtensions: Record<
     };
     return loop(0);
   },
-  "YuArray.count": (receiver: YuArray, args, ctx) => {
+  "Array.count": (receiver: YuArray, args, ctx) => {
     let count = 0;
     const condition = args[0] as RuntimeFunction;
     const loop = (idx: number): ExecutionCommand => {
@@ -221,7 +221,7 @@ export const CorePrimitiveExtensions: Record<
         const bool = result.asLogic;
         if (!bool)
           return new RaiseCommand(
-            error("YuArray.any", "condition did not return a boolean value."),
+            error("Array.any", "condition did not return a boolean value."),
           );
         if (bool.value === true) count++;
 
@@ -230,11 +230,11 @@ export const CorePrimitiveExtensions: Record<
     };
     return loop(0);
   },
-  "YuArray.head": (receiver: YuArray, args, ctx) => {
+  "Array.head": (receiver: YuArray, args, ctx) => {
     return new StepCommand(receiver.items[0]);
   },
 
-  "YuArray.asSet": (receiver: YuArray, _args, ctx) => {
+  "Array.asSet": (receiver: YuArray, _args, ctx) => {
     const uniqueItems: YuValue[] = [];
     const checkUnique = (itemIdx: number): ExecutionCommand => {
       if (itemIdx >= receiver.items.length) {
@@ -258,9 +258,9 @@ export const CorePrimitiveExtensions: Record<
     return checkUnique(0);
   },
 
-  "YuArray.max": (receiver: YuArray, args, ctx) => {
+  "Array.max": (receiver: YuArray, args, ctx) => {
     if (receiver.items.length === 0)
-      throw new InterpreterError("YuArray.max", "Collection is empty");
+      throw new InterpreterError("Array.max", "Collection is empty");
     
     if (args.length === 1 && (args[0] instanceof RuntimeFunction || isRuntimeObject(args[0]))) {
       const closure = args[0];
@@ -283,7 +283,7 @@ export const CorePrimitiveExtensions: Record<
             }
             return mapAndCompare(idx + 1);
           }
-          throw new InterpreterError("YuArray.max", "Closure must return a number");
+          throw new InterpreterError("Array.max", "Closure must return a number");
         });
       };
       return mapAndCompare(0);
@@ -301,12 +301,12 @@ export const CorePrimitiveExtensions: Record<
       };
       return compareNext(1);
     }
-    throw new InterpreterError("YuArray.max", "Invalid arguments");
+    throw new InterpreterError("Array.max", "Invalid arguments");
   },
 
-  "YuArray.min": (receiver: YuArray, args, ctx) => {
+  "Array.min": (receiver: YuArray, args, ctx) => {
     if (receiver.items.length === 0)
-      throw new InterpreterError("YuArray.min", "Collection is empty");
+      throw new InterpreterError("Array.min", "Collection is empty");
     
     if (args.length === 1 && (args[0] instanceof RuntimeFunction || isRuntimeObject(args[0]))) {
       const closure = args[0];
@@ -329,7 +329,7 @@ export const CorePrimitiveExtensions: Record<
             }
             return mapAndCompare(idx + 1);
           }
-          throw new InterpreterError("YuArray.min", "Closure must return a number");
+          throw new InterpreterError("Array.min", "Closure must return a number");
         });
       };
       return mapAndCompare(0);
@@ -347,15 +347,15 @@ export const CorePrimitiveExtensions: Record<
       };
       return compareNext(1);
     }
-    throw new InterpreterError("YuArray.min", "Invalid arguments");
+    throw new InterpreterError("Array.min", "Invalid arguments");
   },
 
   // ==================== YUNUMBER EXTENSIONS ====================
-  "YuNumber.abs": (receiver: YuNumber) => {
+  "Number.abs": (receiver: YuNumber) => {
     return new StepCommand(new YuNumber(Math.abs(receiver.value)));
   },
 
-  "YuNumber.max": (receiver: YuNumber, args) => {
+  "Number.max": (receiver: YuNumber, args) => {
     if (args[0] instanceof YuNumber) {
       return new StepCommand(
         new YuNumber(Math.max(receiver.value, args[0].value)),
@@ -364,7 +364,7 @@ export const CorePrimitiveExtensions: Record<
     throw new Error("max expects a YuNumber");
   },
 
-  "YuNumber.min": (receiver: YuNumber, args) => {
+  "Number.min": (receiver: YuNumber, args) => {
     if (args[0] instanceof YuNumber) {
       return new StepCommand(
         new YuNumber(Math.min(receiver.value, args[0].value)),
@@ -373,7 +373,7 @@ export const CorePrimitiveExtensions: Record<
     throw new Error("min expects a YuNumber");
   },
 
-  "YuNumber.times": (receiver: YuNumber, args, ctx) => {
+  "Number.times": (receiver: YuNumber, args, ctx) => {
     const loop = (countVal: number): ExecutionCommand => {
       if (countVal >= receiver.value) return new StepCommand(receiver);
       const applyCmd = isRuntimeObject(args[0])
@@ -387,37 +387,37 @@ export const CorePrimitiveExtensions: Record<
   },
 
   // ==================== YUSTRING EXTENSIONS ====================
-  "YuString.contains": (receiver: YuString, args) => {
+  "String.contains": (receiver: YuString, args) => {
     return new StepCommand(
       new YuBoolean(receiver.value.includes(args[0].toString())),
     );
   },
 
-  "YuString.length": (receiver: YuString) => {
+  "String.length": (receiver: YuString) => {
     return new StepCommand(new YuNumber(receiver.value.length));
   },
 
-  "YuString.size": (receiver: YuString) => {
+  "String.size": (receiver: YuString) => {
     return new StepCommand(new YuNumber(receiver.value.length));
   },
 
-  "YuString.startsWith": (receiver: YuString, args) => {
+  "String.startsWith": (receiver: YuString, args) => {
     return new StepCommand(
       new YuBoolean(receiver.value.startsWith(args[0].toString())),
     );
   },
 
-  "YuString.endsWith": (receiver: YuString, args) => {
+  "String.endsWith": (receiver: YuString, args) => {
     return new StepCommand(
       new YuBoolean(receiver.value.endsWith(args[0].toString())),
     );
   },
 
-  "YuString.toLowerCase": (receiver: YuString) => {
+  "String.toLowerCase": (receiver: YuString) => {
     return new StepCommand(new YuString(receiver.value.toLowerCase()));
   },
 
-  "YuString.toUpperCase": (receiver: YuString) => {
+  "String.toUpperCase": (receiver: YuString) => {
     return new StepCommand(new YuString(receiver.value.toUpperCase()));
   },
 
@@ -438,13 +438,13 @@ export const CorePrimitiveExtensions: Record<
   },
 
   // ==================== toString ====================
-  "YuNumber.toString": (receiver: YuNumber) =>
+  "Number.toString": (receiver: YuNumber) =>
     new StepCommand(new YuString(receiver.toString())),
-  "YuString.toString": (receiver: YuString) =>
+  "String.toString": (receiver: YuString) =>
     new StepCommand(new YuString(receiver.toString())),
-  "YuBoolean.toString": (receiver: YuBoolean) =>
+  "Boolean.toString": (receiver: YuBoolean) =>
     new StepCommand(new YuString(receiver.toString())),
-  "YuArray.toString": (receiver: YuArray) =>
+  "Array.toString": (receiver: YuArray) =>
     new StepCommand(new YuString(receiver.toString())),
 
   // ==================== RUNTIMEFUNCTION EXTENSIONS ====================

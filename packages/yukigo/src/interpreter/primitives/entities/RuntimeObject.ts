@@ -17,9 +17,10 @@ type OOPMatch = {
  * (`object pepita {}`), written as a literal inside an expression (an
  * anonymous object), or created from a class (`new Ave()`).
  */
-export type RuntimeObjectKind = "declared" | "literal" | "instance";
+export type RuntimeObjectOrigin = "declared" | "literal" | "instance";
 
 export class RuntimeObject extends YuValue {
+  public readonly kind = "RuntimeObject";
   /** Names of the fields this object declares as constant. */
   public constantFields: ReadonlySet<string> = new Set();
   /** Mixins of the object, in lookup order. */
@@ -47,7 +48,7 @@ export class RuntimeObject extends YuValue {
     public className: string,
     public fields: Map<string, YuValue>,
     public methods: Map<string, RuntimeFunction>,
-    public readonly kind: RuntimeObjectKind = "instance",
+    public readonly origin: RuntimeObjectOrigin = "instance",
   ) {
     super();
   }

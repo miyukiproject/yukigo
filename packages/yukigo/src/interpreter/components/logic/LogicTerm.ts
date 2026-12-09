@@ -36,6 +36,7 @@ function unifyArray(
  * Represents a logic variable with a unique numeric ID.
  */
 export class VariableTerm extends LogicTerm {
+  public readonly kind = "Variable";
   readonly logicTermType = "Variable";
   constructor(
     public readonly id: number,
@@ -44,9 +45,6 @@ export class VariableTerm extends LogicTerm {
     super();
   }
 
-  public getType(): string {
-    return "Variable";
-  }
   public toJSON(): unknown {
     return { type: "Variable", id: this.id, name: this.name };
   }
@@ -124,6 +122,7 @@ export class VariableTerm extends LogicTerm {
  * Represents a constant value (Numbers, Strings, Booleans).
  */
 export class ConstantTerm extends LogicTerm {
+  public readonly kind = "Constant";
   readonly logicTermType = "Constant";
   constructor(public readonly value: YuValue) {
     super();
@@ -137,9 +136,6 @@ export class ConstantTerm extends LogicTerm {
     if (!(other instanceof ConstantTerm))
       return raise(error("ConstantTerm", "Type mismatch in compare"));
     return this.value.compare(other.value);
-  }
-  getType(): string {
-    return "Constant";
   }
   toJSON(): unknown {
     return this.value.toJSON();
@@ -182,6 +178,7 @@ export class ConstantTerm extends LogicTerm {
  * Represents a compound structure (Functors, Constructors, Application).
  */
 export class CompoundTerm extends LogicTerm {
+  public readonly kind = "Compound";
   readonly logicTermType = "Compound";
   constructor(
     public readonly functor: string,
@@ -190,9 +187,6 @@ export class CompoundTerm extends LogicTerm {
     super();
   }
 
-  getType(): string {
-    return "Compound";
-  }
   toJSON(): unknown {
     return {
       type: "Compound",
@@ -253,14 +247,12 @@ export class CompoundTerm extends LogicTerm {
  * Represents a List [x, y, z].
  */
 export class ListTerm extends LogicTerm {
+  public readonly kind = "ListTerm";
   readonly logicTermType = "List";
   constructor(public readonly elements: LogicTerm[]) {
     super();
   }
 
-  getType(): string {
-    return "ListTerm";
-  }
   toJSON(): unknown {
     return this.elements.map((e) => e.toJSON());
   }
@@ -310,15 +302,13 @@ export class ListTerm extends LogicTerm {
  * Represents a Cons cell (head:tail).
  */
 export class ConsTerm extends LogicTerm {
+  public readonly kind = "ConsTerm";
   readonly logicTermType = "Cons";
   constructor(
     public readonly head: LogicTerm,
     public readonly tail: LogicTerm,
   ) {
     super();
-  }
-  getType(): string {
-    return "ConsTerm";
   }
   toJSON(): unknown {
     return { head: this.head.toJSON(), tail: this.tail.toJSON() };

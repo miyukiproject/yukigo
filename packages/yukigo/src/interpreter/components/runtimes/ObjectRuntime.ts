@@ -273,9 +273,8 @@ export class ObjectRuntime {
   ): ExecutionCommand {
     if (!receiver || receiver.isNil)
       return new StepCommand(YuNil.getInstance());
-    // Obtenemos el identificador polimórfico del tipo (ej: "YuArray", "YuNumber", "YuString", "RuntimeFunction")
-    const typeKey = receiver.constructor.name;
-    const lookupKey = `${typeKey}.${methodName}`;
+    // Natives of a primitive are keyed by its kind, e.g. "Array.map" or "RuntimeFunction.apply".
+    const lookupKey = `${receiver.kind}.${methodName}`;
 
     // Buscamos si el ecosistema/lenguaje proveyó una implementación externa para este caso
     const nativeImpl = this.context.config.nativeProviders.get(lookupKey);
@@ -291,7 +290,7 @@ export class ObjectRuntime {
     return raise(
       error(
         "ObjectRuntime.dispatch",
-        `Primitive type '${typeKey}' does not understand method '${methodName}'.`,
+        `Primitive type '${receiver.kind}' does not understand method '${methodName}'.`,
       ),
     );
   }

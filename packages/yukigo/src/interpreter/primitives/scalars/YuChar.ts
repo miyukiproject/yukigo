@@ -12,10 +12,10 @@ import {
 } from "../capabilities.js";
 import { YuString } from "../sequences/YuString.js";
 import { YuValue } from "../YuValue.js";
-import { YuBoolean } from "./YuBoolean.js";
 import { YuNumber } from "./YuNumber.js";
 
 export class YuChar extends YuValue implements Comparable, Summable {
+  public readonly kind = "Char";
   constructor(public readonly value: string) {
     super();
     if (value.length !== 1)

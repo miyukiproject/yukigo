@@ -10,28 +10,28 @@ for (const [key, impl] of Object.entries(CorePrimitiveExtensions)) {
 }
 
 providers.set(
-  "YuNumber.printString",
+  "Number.printString",
   (rec) => new StepCommand(new YuString(String(rec.value))),
 );
 providers.set(
-  "YuString.printString",
+  "String.printString",
   (rec) => new StepCommand(new YuString(rec.value)),
 );
 providers.set(
-  "YuBoolean.printString",
+  "Boolean.printString",
   (rec) => new StepCommand(new YuString(String(rec.value))),
 );
 providers.set(
-  "YuArray.printString",
+  "Array.printString",
   (arr) => new StepCommand(new YuString(arr.toString())),
 );
 providers.set(
-  "YuNumber.equals",
+  "Number.equals",
   (rec, args) =>
     new StepCommand(new YuBoolean(rec.value === (args[0] as any).value)),
 );
 providers.set(
-  "YuString.contains",
+  "String.contains",
   (rec, args) =>
     new StepCommand(new YuBoolean(rec.value.includes((args[0] as any).value))),
 );

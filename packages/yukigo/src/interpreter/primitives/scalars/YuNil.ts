@@ -6,10 +6,10 @@ import { UnsupportedOperation } from "../../errors.js";
 import { boolean, raise } from "../../utils.js";
 import { Comparable, YuComparable } from "../capabilities.js";
 import { YuValue } from "../YuValue.js";
-import { YuBoolean } from "./YuBoolean.js";
 import { YuNumber } from "./YuNumber.js";
 
 export class YuNil extends YuValue implements Comparable {
+  public readonly kind = "Nil";
   private static instance: YuNil;
   private constructor() {
     super();

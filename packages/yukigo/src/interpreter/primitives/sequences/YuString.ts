@@ -23,6 +23,7 @@ export class YuString
   extends YuValue
   implements Sequence, Summable, Comparable
 {
+  public readonly kind = "String";
   constructor(
     public readonly value: string,
     public readonly index: number = 0,
