@@ -101,5 +101,32 @@
       "Number": "Number",
       "String": "Missing"
     }
+  },
+  {
+    "id": 48,
+    "guideId": 16,
+    "lesson": "with the default chain, nil answers nil and objects have no built-in fallbacks",
+    "language": "toy",
+    "prelude": "(class Box (field content))\n",
+    "solution": "(fun probe-toString () (var caught nil) (try (send (new Box) toString) (catch e (set caught e))) (return caught))\n(fun probe-error () (var caught nil) (try (send (new Box) error) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"any message to nil answers nil\" (assert-equals nil (send nil anything)))\n(test \"an object does not understand toString unless it defines it\" (assert-equals \"toy error: MethodDispatch\" (call probe-toString)))\n(test \"an object does not understand error unless it defines it\" (assert-equals \"toy error: MethodDispatch\" (call probe-error)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 49,
+    "guideId": 16,
+    "lesson": "the language's resolvers answer what an object or nil does not understand",
+    "language": "toy",
+    "prelude": "(class Box (field content))\n(class Named (method describe () (return \"named\")))\n",
+    "solution": "(fun probe-negated () (var caught nil) (try (send nil negated) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"a resolver answers a message the object does not understand\" (assert-equals \"RuntimeObject\" (send (new Box) describe)))\n(test \"the object's own method wins over the resolvers\" (assert-equals \"named\" (send (new Named) describe)))\n(test \"nil goes through the resolvers like any value\" (assert-equals \"Nil\" (send nil describe)))\n(test \"without the nil resolver, nil does not understand the rest\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe-negated)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": [
+      "toy"
+    ]
   }
 ]

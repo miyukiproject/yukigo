@@ -33,7 +33,8 @@ export interface LanguageSemantics {
   numericPrecision?: number;
   /**
    * Resolvers asked, in order, for messages sent to values that are not
-   * objects. Default: `[nativeResolver()]`, the natives keyed `"<kind>.<selector>"`.
+   * objects, and for those an object does not understand by itself. Default:
+   * `defaultMethodResolvers()`, the natives keyed `"<kind>.<selector>"` and nil answering nil.
    */
   methodResolvers?: MethodResolver[];
 }

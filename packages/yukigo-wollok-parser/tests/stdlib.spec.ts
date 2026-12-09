@@ -21,6 +21,20 @@ describe("Wollok stdlib running on yukigo", () => {
     interpreter = new Interpreter(wollok, parser.parse(program));
   });
 
+  describe("Object's methods, with no fallbacks in the core", () => {
+    it("an object gets error from Object", () => {
+      const other = new Interpreter(
+        wollok,
+        parser.parse("object o { method f() = self.error('boom') method g() = try { self.f() } catch e { e.message() } }"),
+      );
+      expect(other.evaluate(parser.parseExpression("o.g()")).toString()).to.equal("boom");
+    });
+
+    it("an object that does not understand a message fails", () => {
+      expect(() => evaluate("pepita.volar()")).to.throw(/does not understand/);
+    });
+  });
+
   describe("kindName / toString", () => {
     it("uses the name of a named object", () => {
       expect(evaluate("pepita.kindName()")).to.equal("pepita");

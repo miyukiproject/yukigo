@@ -9,9 +9,10 @@ import {
   type YuValue,
 } from "../../primitives/index.js";
 import type { NativeExtension } from "../../utils.js";
+import { StepCommand } from "../kernel/commands.js";
 import type { RuntimeContext } from "../RuntimeContext.js";
 
-/** A message sent to a value that is not an object. */
+/** A message sent to a value that is not an object, or that an object does not understand by itself. */
 export interface DispatchRequest {
   receiver: YuValue;
   selector: string;
@@ -105,5 +106,16 @@ export const classResolver = (classOf: ClassOf): MethodResolver => ({
   },
 });
 
-/** The chain used when a language configures none: its natives, as before resolvers existed. */
-export const defaultMethodResolvers = (): MethodResolver[] => [nativeResolver()];
+/** Answers any message sent to nil with nil. */
+export const nilResolver = (): MethodResolver => ({
+  resolve: ({ receiver }) =>
+    receiver.isNil
+      ? { kind: "native", impl: (self) => new StepCommand(self) }
+      : undefined,
+});
+
+/**
+ * The chain used when a language configures none, as the core behaved before
+ * resolvers existed: the natives, and nil answering nil.
+ */
+export const defaultMethodResolvers = (): MethodResolver[] => [nativeResolver(), nilResolver()];

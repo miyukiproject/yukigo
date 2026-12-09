@@ -2,6 +2,7 @@ import {
   classResolver,
   isRuntimeClass,
   nativeResolver,
+  nilResolver,
   type LanguageDefinition,
   type RuntimeContext,
   YuString,
@@ -40,7 +41,7 @@ const toWollokException = (error: Error & { context?: string }, ctx: RuntimeCont
 /**
  * Messages to primitives: the methods of the lang.wlk class each kind stands
  * for, upstream natives included, then yukigo's own natives for the kinds that
- * reach no class yet (method-dispatch.md, stage 6).
+ * reach no class yet (method-dispatch.md, stage 6), then nil answering nil.
  */
 const methodResolvers = [
   classResolver({
@@ -50,6 +51,9 @@ const methodResolvers = [
     Array: "List",
   }),
   nativeResolver(primitiveNatives),
+  // Wollok fails on a message to null, but stdlib code relies on nil answering
+  // nil while `new` does not run `initialize()` (e.g. an Exception's stack trace).
+  nilResolver(),
 ];
 
 /** Wollok as a yukigo language: the stdlib as the prelude, with its natives and exceptions. */

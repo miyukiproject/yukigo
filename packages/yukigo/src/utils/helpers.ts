@@ -58,7 +58,8 @@ export interface InterpreterConfig {
   numericPrecision?: number;
   /**
    * Resolvers asked, in order, for messages sent to values that are not
-   * objects. Unset uses `defaultMethodResolvers()`: the natives only.
+   * objects, and for those an object does not understand by itself. Unset uses
+   * `defaultMethodResolvers()`: the natives, and nil answering nil.
    */
   methodResolvers?: MethodResolver[];
 }

@@ -8,7 +8,6 @@ import {
   YuString,
   isRuntimeClass,
   YuBoolean,
-  YuNil,
 } from "../../primitives/index.js";
 import { error, raise } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
@@ -23,7 +22,6 @@ import {
   ExecutionCommand,
   BindCommand,
   StepCommand,
-  RaiseCommand,
 } from "../kernel/commands.js";
 
 type OOPEntity = RuntimeClass | RuntimeObject;
@@ -43,7 +41,11 @@ export class ObjectRuntime {
     this.resolvers = context.config.methodResolvers ?? defaultMethodResolvers();
   }
 
-  /** Asks the language's resolvers, in order, who handles a message to a value that is not an object. */
+  /**
+   * Asks the language's resolvers, in order, who handles a message: any
+   * message to a value that is not an object, and those an object does not
+   * understand by itself.
+   */
   private resolve(request: DispatchRequest): ResolvedMethod | undefined {
     for (const resolver of this.resolvers) {
       const match = resolver.resolve(request, this.context);
@@ -77,12 +79,10 @@ export class ObjectRuntime {
     }
 
     if (!match) {
-      if (methodName === "toString") {
-        return new StepCommand(new YuString(receiver.toString()));
-      }
-      if (methodName === "error") {
-        const errorMsg = args[0] ? args[0].toString() : "An error occurred";
-        return new RaiseCommand(new YuString(errorMsg));
+      // What the object does not understand, the language's resolvers may.
+      const resolved = this.resolve({ receiver, selector: methodName, arity });
+      if (resolved !== undefined) {
+        return this.runResolved(receiver, resolved, methodName, args);
       }
       return raise(
         error(
@@ -142,6 +142,22 @@ export class ObjectRuntime {
       { kind: "method", method: match.method, holder: match.holder as RuntimeClass, receiverClass: holder },
       selector,
       args,
+    );
+  }
+
+  /** Runs what a resolver found for a message. */
+  private runResolved(
+    receiver: YuValue,
+    match: ResolvedMethod,
+    methodName: string,
+    args: YuValue[],
+  ): ExecutionCommand {
+    if (match.kind === "method") {
+      return this.applyPrimitiveMethod(receiver, match, methodName, args);
+    }
+    return new BindCommand(
+      match.impl(receiver, args, this.context),
+      (res) => new StepCommand(res),
     );
   }
 
@@ -357,17 +373,9 @@ export class ObjectRuntime {
     methodName: string,
     args: YuValue[],
   ): ExecutionCommand {
-    if (!receiver || receiver.isNil)
-      return new StepCommand(YuNil.getInstance());
     const match = this.resolve({ receiver, selector: methodName, arity: args.length });
-    if (match?.kind === "method") {
-      return this.applyPrimitiveMethod(receiver, match, methodName, args);
-    }
     if (match !== undefined) {
-      return new BindCommand(
-        match.impl(receiver, args, this.context),
-        (res) => new StepCommand(res),
-      );
+      return this.runResolved(receiver, match, methodName, args);
     }
 
     return raise(
