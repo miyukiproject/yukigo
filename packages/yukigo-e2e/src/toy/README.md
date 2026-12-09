@@ -33,6 +33,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(method name (params...) body...)` | `Method` with one `Equation` |
 | `(native-method name (params...) ["key"])` | `Method` with a `NativeBody`, as `native-fun` |
 | `(send receiver selector args...)` | `Send` |
+| `super`, as the receiver of `send` | `Super` |
 | `(new class args...)` | `New` |
 | `(arg name e)` | `NamedArgument` |
 | `(list e...)` | `ListPrimitive` |

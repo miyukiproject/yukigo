@@ -6,6 +6,7 @@ import {
   type LanguageDefinition,
   type MethodResolver,
   type NativeExtension,
+  classResolver,
   isRuntimeObject,
   nativeResolver,
   StepCommand,
@@ -44,16 +45,22 @@ const toyResolver: MethodResolver = {
   },
 };
 
-const RESOLVERS = { natives: nativeResolver, toy: () => toyResolver } as const;
+const RESOLVERS = {
+  natives: () => nativeResolver(),
+  classes: (classOf: Record<string, string>) => classResolver(classOf),
+  toy: () => toyResolver,
+} as const;
 
 export interface ToyOptions {
   prelude?: string;
   mapErrors?: boolean;
   /** Resolvers to configure, in order. Unset leaves the core's default chain. */
   resolvers?: (keyof typeof RESOLVERS)[];
+  /** For the "classes" resolver, the class each value kind maps to. */
+  classOf?: Record<string, string>;
 }
 
-export function toyLanguage({ prelude = "", mapErrors = false, resolvers }: ToyOptions = {}): LanguageDefinition {
+export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classOf = {} }: ToyOptions = {}): LanguageDefinition {
   const parser = new ToyParser();
   return {
     contract: 1,
@@ -66,7 +73,7 @@ export function toyLanguage({ prelude = "", mapErrors = false, resolvers }: ToyO
     semantics: {
       evaluation: "strict",
       mutability: true,
-      ...(resolvers && { methodResolvers: resolvers.map((name) => RESOLVERS[name]()) }),
+      ...(resolvers && { methodResolvers: resolvers.map((name) => RESOLVERS[name](classOf)) }),
     },
     ...(mapErrors && {
       errors: { toLanguageValue: (error) => new YuString(`toy error: ${error.context}`) },

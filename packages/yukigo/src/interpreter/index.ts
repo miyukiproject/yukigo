@@ -28,7 +28,9 @@ export { EqualityComparer } from "./components/EqualityComparer.js";
 export { raise, error, type NativeExtension } from "./utils.js";
 export {
   nativeResolver,
+  classResolver,
   defaultMethodResolvers,
+  type ClassOf,
   type MethodResolver,
   type DispatchRequest,
   type ResolvedMethod,

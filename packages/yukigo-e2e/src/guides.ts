@@ -22,7 +22,7 @@ export interface GuideConfig extends GuideCode {
 export const guideConfigs: Record<string, GuideConfig> = {
   // Conformance fixtures for the interpreter core; see src/toy/README.md.
   toy: {
-    language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors, resolvers: fixture.resolvers }),
+    language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors, resolvers: fixture.resolvers, classOf: fixture.classOf }),
   },
   haskell: {
     language: () => haskell,

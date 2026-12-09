@@ -20,7 +20,9 @@
     "test": "(test \"the native resolver finds the native\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a selector with no native is not understood\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe 3)))\n",
     "expectations": [],
     "mapErrors": true,
-    "resolvers": ["natives"]
+    "resolvers": [
+      "natives"
+    ]
   },
   {
     "id": 43,
@@ -31,7 +33,10 @@
     "extra": null,
     "test": "(test \"the first resolver that answers wins\" (assert-equals \"toy negated\" (send 3 negated)))\n(test \"a custom resolver answers selectors with no native\" (assert-equals \"Number\" (send 3 describe)))\n(test \"a resolver sees the receiver's kind\" (assert-equals \"String\" (send \"a\" describe)))\n",
     "expectations": [],
-    "resolvers": ["toy", "natives"]
+    "resolvers": [
+      "toy",
+      "natives"
+    ]
   },
   {
     "id": 44,
@@ -42,7 +47,10 @@
     "extra": null,
     "test": "(test \"the natives answer first\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a later resolver answers what the earlier ones do not\" (assert-equals \"Number\" (send 3 describe)))\n",
     "expectations": [],
-    "resolvers": ["natives", "toy"]
+    "resolvers": [
+      "natives",
+      "toy"
+    ]
   },
   {
     "id": 45,
@@ -55,5 +63,43 @@
     "expectations": [],
     "mapErrors": true,
     "resolvers": []
+  },
+  {
+    "id": 46,
+    "guideId": 16,
+    "lesson": "a primitive runs the methods of the class its language maps it to",
+    "language": "toy",
+    "prelude": "(class Base\n  (method level () (return 1))\n  (method origin () (return \"base\")))\n(class Number :extends Base\n  (method double () (return (* self 2)))\n  (method quadruple () (return (send (send self double) double)))\n  (method level () (return (+ 1 (send super level))))\n  (method pick () (return 0))\n  (method pick (x) (return x))\n  (native-method negated ()))\n",
+    "solution": "(fun probe (value) (var caught nil) (try (send value double) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"a method of the class runs with self bound to the number\" (assert-equals 6 (send 3 double)))\n(test \"a message to self goes back through dispatch\" (assert-equals 12 (send 3 quadruple)))\n(test \"an inherited method is found up the hierarchy\" (assert-equals \"base\" (send 3 origin)))\n(test \"super reaches the superclass method\" (assert-equals 2 (send 3 level)))\n(test \"methods are told apart by arity\" (assert-equals 0 (send 3 pick)))\n(test \"the other arity is found too\" (assert-equals 7 (send 3 pick 7)))\n(test \"a native body is looked up as Class.method and gets the number as self\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a kind the language maps to no class understands nothing\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe \"a\")))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": [
+      "classes"
+    ],
+    "classOf": {
+      "Number": "Number"
+    }
+  },
+  {
+    "id": 47,
+    "guideId": 16,
+    "lesson": "the class resolver lets the next resolver answer what the class does not understand",
+    "language": "toy",
+    "prelude": "(class Number (method double () (return (* self 2))))\n",
+    "solution": "(fun probe (value) (var caught nil) (try (send value double) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"the class answers what it defines\" (assert-equals 6 (send 3 double)))\n(test \"the natives answer what the class does not define\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a kind mapped to a name that is not a class falls through\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe \"a\")))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": [
+      "classes",
+      "natives"
+    ],
+    "classOf": {
+      "Number": "Number",
+      "String": "Missing"
+    }
   }
 ]

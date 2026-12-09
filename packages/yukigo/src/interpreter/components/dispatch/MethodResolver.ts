@@ -2,7 +2,12 @@
  * How the core finds who handles a message sent to a value that is not an object.
  * See docs/design/method-dispatch.md.
  */
-import type { YuValue } from "../../primitives/index.js";
+import {
+  isRuntimeClass,
+  type RuntimeClass,
+  type RuntimeFunction,
+  type YuValue,
+} from "../../primitives/index.js";
 import type { NativeExtension } from "../../utils.js";
 import type { RuntimeContext } from "../RuntimeContext.js";
 
@@ -16,7 +21,18 @@ export interface DispatchRequest {
 /** What handles a message. */
 export type ResolvedMethod =
   /** Implemented in TypeScript, with the `NativeExtension` signature. */
-  { kind: "native"; impl: NativeExtension };
+  | { kind: "native"; impl: NativeExtension }
+  /**
+   * Written in the language: `method`, found in `holder`, runs with `self`
+   * bound to the receiver. `receiverClass` is the class the receiver was
+   * mapped to, where `super` continues the lookup.
+   */
+  | {
+      kind: "method";
+      method: RuntimeFunction;
+      holder: RuntimeClass;
+      receiverClass: RuntimeClass;
+    };
 
 /**
  * Finds the method that handles a message, or answers `undefined` to let the
@@ -31,6 +47,54 @@ export const nativeResolver = (): MethodResolver => ({
   resolve: ({ receiver, selector }, ctx) => {
     const impl = ctx.config.nativeProviders.get(`${receiver.kind}.${selector}`);
     return impl && { kind: "native", impl };
+  },
+});
+
+/**
+ * The class a value is mapped to: a record from kind to class name
+ * (`{ Number: "Number", Array: "List" }`), or a function for what a record
+ * cannot express. `undefined` means the value has no class.
+ */
+export type ClassOf =
+  | Readonly<Record<string, string>>
+  | ((value: YuValue) => string | undefined);
+
+const classNameOf = (classOf: ClassOf, value: YuValue): string | undefined => {
+  if (typeof classOf === "function") {
+    return classOf(value);
+  }
+  return Object.hasOwn(classOf, value.kind) ? classOf[value.kind] : undefined;
+};
+
+/**
+ * Looks the message up in the class the language maps the value to, and its
+ * hierarchy, as for objects: `selector/arity` first, then `selector`. A value
+ * with no class, or mapped to a name that is not a global class, is left to
+ * the next resolver.
+ */
+export const classResolver = (classOf: ClassOf): MethodResolver => ({
+  resolve: ({ receiver, selector, arity }, ctx) => {
+    const name = classNameOf(classOf, receiver);
+    if (name === undefined) {
+      return undefined;
+    }
+    const receiverClass = ctx.globalEnv().head.get(name);
+    if (receiverClass === undefined || !isRuntimeClass(receiverClass)) {
+      return undefined;
+    }
+    const chain = ctx.objRuntime.getResolutionChain(receiverClass);
+    const match =
+      ctx.objRuntime.findMethodInChain(chain, `${selector}/${arity}`) ??
+      ctx.objRuntime.findMethodInChain(chain, selector);
+    if (match === undefined) {
+      return undefined;
+    }
+    return {
+      kind: "method",
+      method: match.method,
+      holder: match.holder as RuntimeClass,
+      receiverClass,
+    };
   },
 });
 
