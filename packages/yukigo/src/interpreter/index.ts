@@ -29,6 +29,7 @@ export { raise, error, type NativeExtension } from "./utils.js";
 export {
   nativeResolver,
   classResolver,
+  classSideResolver,
   nilResolver,
   defaultMethodResolvers,
   type ClassOf,

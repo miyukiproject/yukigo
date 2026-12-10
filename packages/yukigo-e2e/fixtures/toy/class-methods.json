@@ -1,0 +1,29 @@
+[
+  {
+    "id": 51,
+    "guideId": 18,
+    "lesson": "a class receives messages through its class-side methods",
+    "language": "toy",
+    "prelude": "(class Shape\n  (static-method twice (n) (return (* n 2)))\n  (static-method label () (return \"shape\"))\n  (static-method kind () (return (send self label)))\n  (static-method level () (return 1))\n  (static-method pick () (return 0))\n  (static-method pick (x) (return x))\n  (method area () (return 0)))\n(class Square :extends Shape\n  (static-method label () (return \"square\"))\n  (static-method level () (return (+ 1 (super)))))\n(class Plain (field n 0))\n",
+    "solution": "(fun probe-instance () (var caught nil) (try (send (new Shape) twice 1) (catch e (set caught e))) (return caught))\n(fun probe-area () (var caught nil) (try (send Shape area) (catch e (set caught e))) (return caught))\n(fun probe-plain () (var caught nil) (try (send Plain foo) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"a class-side method answers a message to its class\" (assert-equals 6 (send Shape twice 3)))\n(test \"self is the class that received the message\" (assert-equals \"shape\" (send Shape kind)))\n(test \"a subclass inherits it, with self bound to the subclass\" (assert-equals \"square\" (send Square kind)))\n(test \"an inherited class-side method takes its arguments\" (assert-equals 4 (send Square twice 2)))\n(test \"super reaches the parent's class-side method\" (assert-equals 2 (send Square level)))\n(test \"class-side methods are told apart by arity\" (assert-equals 0 (send Shape pick)))\n(test \"the other arity is found too\" (assert-equals 7 (send Shape pick 7)))\n(test \"an instance does not understand its class's class-side methods\" (assert-equals \"toy error: MethodDispatch\" (call probe-instance)))\n(test \"a class does not understand its instance methods\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe-area)))\n(test \"a class with no class-side methods fails as before\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe-plain)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 52,
+    "guideId": 18,
+    "lesson": "the class-side resolver lets instances understand class-side methods",
+    "language": "toy",
+    "prelude": "(class Shape\n  (static-method twice (n) (return (* n 2)))\n  (static-method label () (return \"shape\"))\n  (static-method kind () (return (send self label)))\n  (static-method level () (return 1))\n  (static-method pick () (return 0))\n  (static-method pick (x) (return x))\n  (method area () (return 0)))\n(class Square :extends Shape\n  (static-method label () (return \"square\"))\n  (static-method level () (return (+ 1 (super)))))\n(class Plain (field n 0))\n",
+    "solution": "",
+    "extra": null,
+    "test": "(test \"with the class-side resolver, an instance understands them\" (assert-equals 4 (send (new Square) twice 2)))\n(test \"self is then the instance's class\" (assert-equals \"square\" (send (new Square) kind)))\n(test \"the instance's own methods still win\" (assert-equals 0 (send (new Shape) area)))\n(test \"a resolver answers what the class side does not understand\" (assert-equals \"RuntimeClass\" (send Shape describe)))\n",
+    "expectations": [],
+    "resolvers": [
+      "class-side",
+      "toy"
+    ]
+  }
+]

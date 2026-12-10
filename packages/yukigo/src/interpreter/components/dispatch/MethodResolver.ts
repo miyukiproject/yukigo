@@ -4,6 +4,7 @@
  */
 import {
   isRuntimeClass,
+  isRuntimeObject,
   type RuntimeClass,
   type RuntimeFunction,
   type YuValue,
@@ -103,6 +104,27 @@ export const classResolver = (classOf: ClassOf): MethodResolver => ({
       holder: match.holder as RuntimeClass,
       receiverClass,
     };
+  },
+});
+
+/**
+ * Answers a message an object does not understand with its class's class-side
+ * method, as Java and Python do: the message is sent to the class, so `self`
+ * is the class. Only instances have a class; a named object is left alone.
+ */
+export const classSideResolver = (): MethodResolver => ({
+  resolve: ({ receiver, selector, arity }, ctx) => {
+    if (!isRuntimeObject(receiver) || receiver.origin !== "instance") {
+      return undefined;
+    }
+    const cls = ctx.globalEnv().head.get(receiver.className);
+    if (cls === undefined || !isRuntimeClass(cls)) {
+      return undefined;
+    }
+    if (ctx.objRuntime.findClassMethod(cls, selector, arity) === undefined) {
+      return undefined;
+    }
+    return { kind: "native", impl: (_self, args) => ctx.objRuntime.dispatch(cls, selector, args) };
   },
 });
 

@@ -38,9 +38,10 @@ export const ExerciseFixtureSchema = z.object({
   mapErrors: z.boolean().optional(),
   /**
    * Toy only: the method resolvers the toy language configures, in order, by
-   * name ("natives", "classes" or "toy"). Unset leaves the core's default chain.
+   * name ("natives", "classes", "class-side" or "toy"). Unset leaves the core's
+   * default chain.
    */
-  resolvers: z.array(z.enum(["natives", "classes", "toy"])).optional(),
+  resolvers: z.array(z.enum(["natives", "classes", "class-side", "toy"])).optional(),
   /** Toy only: for the "classes" resolver, the class each value kind maps to. */
   classOf: z.record(z.string(), z.string()).optional(),
   /**

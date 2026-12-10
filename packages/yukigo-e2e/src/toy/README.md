@@ -32,6 +32,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(const-field name [e])` | `Attribute` with `constant` |
 | `(method name (params...) body...)` | `Method` with one `Equation` |
 | `(native-method name (params...) ["key"])` | `Method` with a `NativeBody`, as `native-fun` |
+| `(static-method name (params...) body...)` | `Method` with `isStatic`: a class-side method |
 | `(constructor (params...) body...)` | `ObjectConstructor` with one `Equation` |
 | `(super args...)` inside a method or constructor | `Super`: the same method, or constructor, of the parent |
 | `(send receiver selector args...)` | `Send` |

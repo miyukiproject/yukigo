@@ -15,6 +15,14 @@ export class RuntimeClass extends YuValue {
     return this;
   }
 
+  /** Methods the class itself understands, keyed `selector/arity` like `methods`. */
+  public classMethods: ReadonlyMap<string, RuntimeFunction> = new Map();
+
+  public withClassMethods(methods: ReadonlyMap<string, RuntimeFunction>): this {
+    this.classMethods = methods;
+    return this;
+  }
+
   constructor(
     public identifier: string,
     public fields: Map<string, YuValue>,

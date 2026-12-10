@@ -22,16 +22,23 @@ export class Method extends ASTNode {
   public identifier: SymbolPrimitive;
   /** @hidden */
   public isAbstract: boolean;
+  /**
+   * Whether the method belongs to the class, not to its instances (Java and
+   * JS `static`, Python `@classmethod` and `@staticmethod`, Ruby `def self.m`).
+   */
+  public isStatic: boolean;
   constructor(
     identifier: SymbolPrimitive,
     equations: Equation[],
     loc?: SourceLocation,
     isAbstract: boolean = false,
+    isStatic: boolean = false,
   ) {
     super(loc);
     this.identifier = identifier;
     this.equations = equations;
     this.isAbstract = isAbstract;
+    this.isStatic = isStatic;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitMethod);
@@ -41,6 +48,7 @@ export class Method extends ASTNode {
       type: "Method",
       identifier: this.identifier.toJSON(),
       equations: this.equations.map((eq) => eq.toJSON()),
+      ...(this.isStatic && { isStatic: true }),
     };
   }
 }

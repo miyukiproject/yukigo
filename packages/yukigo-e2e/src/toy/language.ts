@@ -7,6 +7,7 @@ import {
   type MethodResolver,
   type NativeExtension,
   classResolver,
+  classSideResolver,
   isRuntimeObject,
   nativeResolver,
   StepCommand,
@@ -48,6 +49,7 @@ const toyResolver: MethodResolver = {
 const RESOLVERS = {
   natives: () => nativeResolver(),
   classes: (classOf: Record<string, string>) => classResolver(classOf),
+  "class-side": () => classSideResolver(),
   toy: () => toyResolver,
 } as const;
 

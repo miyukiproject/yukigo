@@ -8,10 +8,13 @@ import {
   AST,
   UnguardedBody,
   Sequence,
+  Class,
+  Method,
+  Object as YuObject,
 } from "yukigo-ast";
 import { EnvBuilderVisitor } from "../../src/interpreter/components/EnvBuilder.js";
 import { RuntimeContext } from "../../src/interpreter/components/RuntimeContext.js";
-import { RuntimeFunction, RuntimePredicate } from "../../src/interpreter/primitives/index.js";
+import { RuntimeClass, RuntimeFunction, RuntimePredicate } from "../../src/interpreter/primitives/index.js";
 
 const id = (val: string) => new SymbolPrimitive(val);
 
@@ -46,6 +49,28 @@ describe("EnvBuilderVisitor", () => {
   beforeEach(() => {
     ctx = new RuntimeContext();
     visitor = new EnvBuilderVisitor(ctx);
+  });
+
+  describe("Class-side methods", () => {
+    const method = (name: string, isStatic: boolean) =>
+      new Method(id(name), [makeEq(0)], undefined, false, isStatic);
+
+    it("keeps a class's static methods apart from its instance methods", () => {
+      visitor.visitClass(
+        new Class({
+          identifier: id("Shape"),
+          expression: new Sequence([method("make", true), method("area", false)]),
+        }),
+      );
+      const shape = ctx.lookup("Shape") as RuntimeClass;
+      expect([...shape.classMethods.keys()]).to.deep.equal(["make/0"]);
+      expect([...shape.methods.keys()]).to.deep.equal(["area/0"]);
+    });
+
+    it("rejects static methods in an object", () => {
+      const object = new YuObject(id("single"), new Sequence([method("make", true)]));
+      expect(() => visitor.visitObject(object)).to.throw(/cannot declare class-side methods/);
+    });
   });
 
   describe("Function Declarations", () => {

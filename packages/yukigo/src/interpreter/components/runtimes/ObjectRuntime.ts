@@ -28,6 +28,9 @@ import {
 
 type OOPEntity = RuntimeClass | RuntimeObject;
 
+/** Bound in a class-side method's scope, so that `super` continues on the class side. */
+const CLASS_SIDE = "__CLASS_SIDE__";
+
 /** Bound in a primitive's method scope: the class its receiver was mapped to, where `super` looks up. */
 const RECEIVER_CLASS = "__RECEIVER_CLASS__";
 
@@ -66,6 +69,14 @@ export class ObjectRuntime {
     methodName: string,
     args: YuValue[],
   ): ExecutionCommand {
+    if (isRuntimeClass(receiver)) {
+      const match = this.findClassMethod(receiver, methodName, args.length);
+      if (match !== undefined) {
+        return this.applyClassMethod(receiver, match, methodName, args);
+      }
+      // What the class side does not understand, the language's resolvers may.
+      return this.dispatchPrimitive(receiver, methodName, args);
+    }
     if (!isRuntimeObject(receiver)) {
       return this.dispatchPrimitive(receiver, methodName, args);
     }
@@ -267,6 +278,15 @@ export class ObjectRuntime {
         error("dispatchSuper", "'super' used outside of a method context"),
       );
 
+    if (this.context.isDefined(CLASS_SIDE) && isRuntimeClass(self)) {
+      return this.superClassMethod(
+        self,
+        currentHolder as RuntimeClass,
+        methodName || (currentMethodName as YuString).toJSON(),
+        args,
+      );
+    }
+
     // An object looks up from itself; a primitive, from the class it was mapped to.
     const receiverClass = isRuntimeObject(self)
       ? undefined
@@ -331,6 +351,77 @@ export class ObjectRuntime {
       return raise(error("Super", `No parent constructor with ${args.length} parameters.`));
     }
     return this.applyMethod(self, match, CONSTRUCTOR, args);
+  }
+
+  /**
+   * The class-side method `selector` of `receiver` or its superclasses
+   * (`selector/arity` first, then `selector`). Mixins are not searched: no
+   * language inherits class-side methods from them.
+   */
+  public findClassMethod(
+    receiver: RuntimeClass,
+    selector: string,
+    arity: number,
+  ): OOPMatch | undefined {
+    const chain = this.superclassChain(receiver);
+    return (
+      this.findClassMethodIn(chain, `${selector}/${arity}`) ??
+      this.findClassMethodIn(chain, selector)
+    );
+  }
+
+  private findClassMethodIn(chain: RuntimeClass[], key: string): OOPMatch | undefined {
+    const holder = chain.find((cls) => cls.classMethods.has(key));
+    return holder && { method: holder.classMethods.get(key)!, holder };
+  }
+
+  /** `cls`, then its superclass, and so on. */
+  private superclassChain(cls: RuntimeClass): RuntimeClass[] {
+    const chain: RuntimeClass[] = [];
+    let current: RuntimeClass | undefined = cls;
+    while (current !== undefined && !chain.includes(current)) {
+      chain.push(current);
+      current = current.superclass === undefined ? undefined : this.getClassDef(current.superclass);
+    }
+    return chain;
+  }
+
+  /**
+   * Runs a class-side method on its definition environment, with `self` bound
+   * to the class that received the message. Its scope has no fields.
+   */
+  private applyClassMethod(
+    receiver: RuntimeClass,
+    match: OOPMatch,
+    methodName: string,
+    args: YuValue[],
+  ): ExecutionCommand {
+    const definitionEnv = match.method.closure ?? this.context.globalEnv();
+    const context = new Map<string, YuValue>([
+      ["self", receiver],
+      ["__CONTEXT_CLASS__", match.holder],
+      ["__METHOD_NAME__", new YuString(methodName)],
+      [CLASS_SIDE, new YuBoolean(true)],
+    ]);
+    return this.context.funcRuntime.apply(
+      match.method.withClosure({ head: context, tail: definitionEnv }),
+      args,
+    );
+  }
+
+  /** `super` inside a class-side method: the same lookup, from the declaring class's superclass. */
+  private superClassMethod(
+    self: RuntimeClass,
+    holder: RuntimeClass,
+    selector: string,
+    args: YuValue[],
+  ): ExecutionCommand {
+    const parent = holder.superclass === undefined ? undefined : this.getClassDef(holder.superclass);
+    const match = parent && this.findClassMethod(parent, selector, args.length);
+    if (match === undefined) {
+      return raise(error("Super", `Super class-side method '${selector}' not found`));
+    }
+    return this.applyClassMethod(self, match, selector, args);
   }
 
   /** The constant fields of `receiver`, its classes and its mixins. */

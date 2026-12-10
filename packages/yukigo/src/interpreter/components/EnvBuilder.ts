@@ -155,7 +155,9 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       mixins,
       superclass,
       collector.fieldInitializers,
-    ).withConstantFields(collector.constantFields);
+    )
+      .withConstantFields(collector.constantFields)
+      .withClassMethods(collector.collectedClassMethods);
 
     this.ctx.defineGlobal(identifier, runtimeClass);
   }
@@ -167,6 +169,7 @@ export class EnvBuilderVisitor extends TraverseVisitor {
 
     const collector = new OOPCollector(this.ctx);
     node.expression.accept(collector);
+    collector.rejectClassMethods(identifier);
 
     const inherited = inheritedFrom(objectParents(node), this.ctx);
     const fields = new Map([...inherited.fields, ...collector.collectedFields])
@@ -300,6 +303,8 @@ class DeferredInitialization {
 
 export class OOPCollector extends TraverseVisitor {
   public collectedMethods: Map<string, RuntimeFunction> = new Map();
+  /** Methods marked `isStatic`, which belong to the class itself. */
+  public collectedClassMethods: Map<string, RuntimeFunction> = new Map();
   public collectedFields: Map<string, YuValue> = new Map();
   public fieldInitializers: Map<string, ASTNode> = new Map();
   public constantFields = new Set<string>();
@@ -321,7 +326,17 @@ export class OOPCollector extends TraverseVisitor {
       undefined,
       this.ctx.env,
     );
-    this.collectedMethods.set(key, runtimeMethod);
+    (node.isStatic ? this.collectedClassMethods : this.collectedMethods).set(key, runtimeMethod);
+  }
+
+  /** Only a class has a class side: an object that declares class-side methods is an error. */
+  public rejectClassMethods(objectName: string): void {
+    if (this.collectedClassMethods.size > 0) {
+      throw new InterpreterError(
+        "EnvBuilder",
+        `Object '${objectName}' cannot declare class-side methods: ${[...this.collectedClassMethods.keys()].join(", ")}`,
+      );
+    }
   }
 
   visitObjectConstructor(node: ObjectConstructor) {

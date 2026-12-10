@@ -206,6 +206,7 @@ export function StatementEvaluator<
       const identifier = node.identifier.value;
       const collector = new OOPCollector(this.context);
       node.expression.accept(collector);
+      collector.rejectClassMethods(identifier);
 
       const inherited = inheritedFrom(objectParents(node), this.context);
       const fields = new Map([...inherited.fields, ...collector.collectedFields])

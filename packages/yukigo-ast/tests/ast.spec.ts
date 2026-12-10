@@ -5,6 +5,7 @@ import {
   ObjectConstructor,
   Equation,
   ForLoop,
+  Method,
   NumberPrimitive,
   Sequence,
   SourceLocation,
@@ -90,6 +91,21 @@ describe("AST", () => {
       }
       new ObjectConstructor([equation], new SymbolPrimitive("initialize")).accept(new Collector());
       expect(seen).to.include.members(["initialize", "x", "1"]);
+    });
+  });
+  describe("Method", () => {
+    const equation = new Equation([], new UnguardedBody(new Sequence([])));
+
+    it("is an instance method unless marked static", () => {
+      const method = new Method(new SymbolPrimitive("m"), [equation]);
+      expect(method.isStatic).to.equal(false);
+      expect(method.toJSON()).to.not.have.property("isStatic");
+    });
+
+    it("serializes isStatic when it belongs to the class", () => {
+      const method = new Method(new SymbolPrimitive("m"), [equation], undefined, false, true);
+      expect(method.isStatic).to.equal(true);
+      expect(method.toJSON()).to.include({ isStatic: true });
     });
   });
 });

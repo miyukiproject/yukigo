@@ -92,6 +92,8 @@ export const OBJECT_FORMS: Record<string, Form> = {
   },
   method: (args, form, ctx) =>
     new Method(symbol(args[0], "a method name"), [equation(args, form, ctx)]),
+  "static-method": (args, form, ctx) =>
+    new Method(symbol(args[0], "a method name"), [equation(args, form, ctx)], undefined, false, true),
   "native-method": (args, form) =>
     new Method(symbol(args[0], "a method name"), [nativeEquation(args, form)]),
   constructor: constructorForm,
