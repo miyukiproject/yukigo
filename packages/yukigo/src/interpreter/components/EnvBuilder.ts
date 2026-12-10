@@ -13,6 +13,7 @@ import {
   Object,
   Variable,
   Sequence,
+  type Visibility,
 } from "yukigo-ast";
 import { RuntimeContext } from "./RuntimeContext.js";
 import { constructorKey } from "./runtimes/constructorKey.js";
@@ -73,6 +74,7 @@ export const buildClass = (node: Class, ctx: RuntimeContext): RuntimeClass => {
     collector.fieldInitializers,
   )
     .withConstantFields(collector.constantFields)
+    .withFieldVisibility(collector.fieldVisibility)
     .withClassMethods(collector.collectedClassMethods);
 };
 
@@ -182,6 +184,7 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       "declared",
     )
       .withConstantFields(collector.constantFields)
+      .withFieldVisibility(collector.fieldVisibility)
       .withMixins(node.includes.map((mixin) => mixin.value));
 
     // Inherited initializers first, then the object's own ones.
@@ -309,6 +312,7 @@ export class OOPCollector extends TraverseVisitor {
   public collectedFields: Map<string, YuValue> = new Map();
   public fieldInitializers: Map<string, ASTNode> = new Map();
   public constantFields = new Set<string>();
+  public fieldVisibility = new Map<string, Visibility>();
 
   constructor(private ctx: RuntimeContext) {
     super();
@@ -327,6 +331,7 @@ export class OOPCollector extends TraverseVisitor {
       undefined,
       this.ctx.env,
     );
+    runtimeMethod.visibility = node.visibility;
     (node.isStatic ? this.collectedClassMethods : this.collectedMethods).set(key, runtimeMethod);
   }
 
@@ -362,6 +367,9 @@ export class OOPCollector extends TraverseVisitor {
     this.fieldInitializers.set(fieldName, node.expression);
     if (node.constant) {
       this.constantFields.add(fieldName);
+    }
+    if (node.visibility !== undefined) {
+      this.fieldVisibility.set(fieldName, node.visibility);
     }
 
     // Inicializamos transitoriamente el campo con YuNil para reservar su espacio en la firma

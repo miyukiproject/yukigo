@@ -1,6 +1,8 @@
 /** Small constructors for the yukigo nodes lowering emits most. */
 import {
+  AssignOperation,
   BooleanPrimitive,
+  FieldAccess as YuFieldAccess,
   Call,
   CharPrimitive,
   type Expression,
@@ -34,6 +36,14 @@ export const block = (statements: Statement[], line?: number): Sequence =>
 
 /** A call to one of the package's intrinsics: native functions of the prelude named `#name`. */
 export const intrinsic = (name: string, ...args: Expression[]): Call => new Call(sym(`#${name}`), args);
+
+/** `target.name`, a field of any object (core D10). */
+export const fieldOf = (target: Expression, name: string, line?: number): YuFieldAccess =>
+  new YuFieldAccess(target, sym(name, line), loc(line));
+
+/** `target.name = value`, answering the value. */
+export const assignField = (target: Expression, name: string, value: Expression, line?: number): AssignOperation =>
+  new AssignOperation("Assign", fieldOf(target, name, line), value, loc(line));
 
 export const send = (receiver: Expression, selector: string, args: Expression[], line?: number): Send =>
   new Send(receiver, sym(selector, line), args, loc(line));

@@ -28,6 +28,7 @@ import {
   VariablePattern,
   TypeCast,
   NamedArgument,
+  FieldAccess,
 } from "yukigo-ast";
 import {
   BindCommand,
@@ -306,6 +307,11 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
 
     visitGoal(node: Goal): ExecutionCommand {
       return getLogicEngine(this, this.context).solveGoalLike(node);
+    }
+    visitFieldAccess(node: FieldAccess): ExecutionCommand {
+      return new BindCommand(this.evaluate(node.receiver), (receiver) =>
+        this.context.objRuntime.readField(receiver, node.name.value),
+      );
     }
     visitSend(node: Send): ExecutionCommand {
       if (node.receiver instanceof Super) {

@@ -284,6 +284,7 @@ export function StatementEvaluator<
         "literal",
       )
         .withConstantFields(collector.constantFields)
+        .withFieldVisibility(collector.fieldVisibility)
         .withMixins(node.includes.map((mixin) => mixin.value));
       runtimeObject.scope = this.context.env;
 

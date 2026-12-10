@@ -1,3 +1,4 @@
+import type { Visibility } from "yukigo-ast";
 import { ExecutionCommand } from "../../components/kernel/commands.js";
 import { InterpreterError } from "../../errors.js";
 import { boolean, error, raise, type EnvStack } from "../../utils.js";
@@ -12,6 +13,14 @@ export class RuntimeClass extends YuValue {
 
   public withConstantFields(names: ReadonlySet<string>): this {
     this.constantFields = names;
+    return this;
+  }
+
+  /** The fields it declares private or protected. */
+  public fieldVisibility: ReadonlyMap<string, Visibility> = new Map();
+
+  public withFieldVisibility(visibility: ReadonlyMap<string, Visibility>): this {
+    this.fieldVisibility = visibility;
     return this;
   }
 

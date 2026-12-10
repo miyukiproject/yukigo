@@ -21,11 +21,6 @@ import { javaThrow, type Natives, nil, number, step, text, textOf, truth } from 
 const nullPointer = (ctx: RuntimeContext, what: string): ExecutionCommand =>
   javaThrow(ctx, "NullPointerException", `Cannot ${what} because the value is null`);
 
-/** A native whose first argument must be an object: null throws `NullPointerException`. */
-const onObject = (what: string, body: (o: RuntimeObject, args: YuValue[], ctx: RuntimeContext) => ExecutionCommand): NativeExtension =>
-  (_self, [target, ...args], ctx) =>
-    isRuntimeObject(target) ? body(target, args, ctx) : nullPointer(ctx, what);
-
 /** The names a value answers to in `instanceof`: its classes and interfaces. */
 const typeNames = (value: YuValue, ctx: RuntimeContext): string[] => {
   if (isRuntimeObject(value)) {
@@ -44,11 +39,6 @@ const isInstance = (value: YuValue, type: string, ctx: RuntimeContext): boolean 
   !value.isNil && (type === "Object" || typeNames(value, ctx).includes(type) || (type.endsWith("[]") && value instanceof YuArray));
 
 export const objectIntrinsics: Natives = {
-  "#getField": onObject("read a field", (o, [name]) => step(o.getField(textOf(name)))),
-  "#setField": onObject("assign a field", (o, [name, value]) => {
-    o.setField(textOf(name), value);
-    return step(value);
-  }),
   "#instanceOf": (_self, [value, type], ctx) => truth(isInstance(value, textOf(type), ctx)),
   "#checkcast": (_self, [value, type], ctx) =>
     value.isNil || isInstance(value, textOf(type), ctx) || !ctx.isDefined(textOf(type).replace("[]", ""))

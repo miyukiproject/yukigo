@@ -41,9 +41,15 @@ const methodResolvers: MethodResolver[] = [
   nullPointerResolver(),
 ];
 
-/** An error of the core is a `RuntimeException` with its message, so `catch` handles it. */
+/**
+ * An error of the core is a `RuntimeException` with its message, so `catch`
+ * handles it. A field of something that is not an object (`null.x`) is a
+ * `NullPointerException`.
+ */
 const toJavaException = (error: InterpreterError, ctx: RuntimeContext): YuValue =>
-  javaException(ctx, "RuntimeException", error.message === "" ? String(error) : error.message);
+  error.context === "FieldAccess" && error.description === "Target is not an object"
+    ? javaException(ctx, "NullPointerException", "Cannot read a field because the value is null")
+    : javaException(ctx, "RuntimeException", error.message === "" ? String(error) : error.message);
 
 /** Java (a subset) as a yukigo language. */
 export const java: LanguageDefinition = {

@@ -44,6 +44,32 @@ export class Send extends ASTNode {
 }
 
 /**
+ * Reads a field of any object, or a method of it as a value bound to it.
+ * Assigning one is an `AssignOperation` whose left side is a `FieldAccess`.
+ *
+ * @example
+ * other.x
+ * @category OOP
+ */
+export class FieldAccess extends ASTNode {
+  /** @hidden */
+  public receiver: Expression;
+  /** @hidden */
+  public name: SymbolPrimitive;
+  constructor(receiver: Expression, name: SymbolPrimitive, loc?: SourceLocation) {
+    super(loc);
+    this.receiver = receiver;
+    this.name = name;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitFieldAccess);
+  }
+  public toJSON(): SerializeNode {
+    return { type: "FieldAccess", receiver: this.receiver.toJSON(), name: this.name.toJSON() };
+  }
+}
+
+/**
  * Represents the instantiation of a class.
  *
  * @example

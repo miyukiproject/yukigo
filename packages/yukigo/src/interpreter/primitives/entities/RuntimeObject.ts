@@ -1,3 +1,4 @@
+import type { Visibility } from "yukigo-ast";
 import {
   ExecutionCommand,
 } from "../../components/kernel/commands.js";
@@ -28,6 +29,14 @@ export class RuntimeObject extends YuValue {
 
   public withConstantFields(names: ReadonlySet<string>): this {
     this.constantFields = names;
+    return this;
+  }
+
+  /** The fields it declares private or protected. */
+  public fieldVisibility: ReadonlyMap<string, Visibility> = new Map();
+
+  public withFieldVisibility(visibility: ReadonlyMap<string, Visibility>): this {
+    this.fieldVisibility = visibility;
     return this;
   }
 
@@ -113,19 +122,23 @@ export class RuntimeObject extends YuValue {
    * Scope a method runs in, innermost first: the object's own fields (the
    * live map, so reads see current values and assignments write to the
    * object), then `self` and the method's context, then `outer`, the
-   * environment where the method was defined.
+   * environment where the method was defined. With `fieldsInScope` false
+   * (a language without implicit `self`), the fields are left out: they are
+   * reached only through `self`.
    */
   public createDispatchScope(
     match: OOPMatch,
     targetName: YuValue,
     outer: EnvStack,
     constants: ReadonlySet<string>,
+    fieldsInScope = true,
   ): EnvStack {
     const context = new Map<string, YuValue>([
       ["self", this],
       ["__CONTEXT_CLASS__", match.holder],
       ["__METHOD_NAME__", targetName],
     ]);
+    if (!fieldsInScope) return { head: context, tail: outer };
     return {
       head: this.fields,
       constants,

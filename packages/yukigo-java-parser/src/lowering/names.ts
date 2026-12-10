@@ -6,7 +6,7 @@
  */
 import { Self } from "yukigo-ast";
 import type { FieldAccess, Name, TypeRef } from "../parser/syntax.js";
-import { intrinsic, loc, str, sym } from "./builders.js";
+import { fieldOf, intrinsic, loc, sym } from "./builders.js";
 import { substitute, type FieldInfo } from "./classTable.js";
 import { JavaUnsupported, staticFieldName, type LoweringContext } from "./context.js";
 import { typed, type Typed } from "./conversions.js";
@@ -56,7 +56,7 @@ const ownField = (name: string, ctx: LoweringContext, line?: number): Typed => {
 };
 
 const instanceField = (name: string, type: TypeRef, ctx: LoweringContext, line?: number): Typed =>
-  ctx.local(name) === undefined ? typed(sym(name, line), type) : typed(intrinsic("getField", new Self(loc(line)), str(name)), type);
+  ctx.local(name) === undefined ? typed(sym(name, line), type) : typed(fieldOf(new Self(loc(line)), name, line), type);
 
 /** The field `name` of the object `target` evaluates to. */
 const objectField = (target: Typed, name: string, ctx: LoweringContext, line?: number): Typed => {
@@ -65,12 +65,12 @@ const objectField = (target: Typed, name: string, ctx: LoweringContext, line?: n
   }
   const field = ctx.table.field(target.type.name, name);
   if (field === undefined) {
-    return typed(intrinsic("getField", target.node, str(name)), T.object);
+    return typed(fieldOf(target.node, name, line), T.object);
   }
   if (field.isStatic) {
     return fieldValue(field, name, line);
   }
-  return typed(intrinsic("getField", target.node, str(name)), substitute(ctx.table, field.type, target.type, field.owner));
+  return typed(fieldOf(target.node, name, line), substitute(ctx.table, field.type, target.type, field.owner));
 };
 
 export const lowerFieldAccess = (node: FieldAccess, ctx: LoweringContext): Typed => {

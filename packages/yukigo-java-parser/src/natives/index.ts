@@ -11,7 +11,7 @@ const intrinsics = { ...numberIntrinsics, ...objectIntrinsics, ...arrayIntrinsic
 
 const intrinsicArity: Readonly<Record<string, number>> = {
   "#i32": 1, "#d2i": 1, "#d2l": 1, "#i2s": 1, "#i2b": 1, "#i2c": 1, "#c2i": 1, "#not": 1, "#str": 1,
-  "#dstr": 1, "#println": 1, "#print": 1, "#alen": 1, "#setField": 3, "#aset": 3,
+  "#dstr": 1, "#println": 1, "#print": 1, "#alen": 1, "#aset": 3,
 };
 
 /** The intrinsics, native functions named `#name` that lowering calls, with their arities. */

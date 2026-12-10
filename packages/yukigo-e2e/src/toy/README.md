@@ -39,9 +39,10 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(catch (name Type) handler...)` inside `try` | `Catch` with a `TypePattern` on a `SimpleType` |
 | `(object name [:extends super] [:includes (mixin...)] members...)` | `Object` |
 | `(class name [:extends super] [:includes (mixin...)] members...)` | `Class` (`includes` in lookup order) |
-| `(field name [e])` | `Attribute` |
+| `(field [:private\|:protected] name [e])` | `Attribute`, with its visibility |
+| `(get e name)` | `FieldAccess`: a field of any object, or a method of it bound to it; `(assign (get e name) v)` assigns it |
 | `(const-field name [e])` | `Attribute` with `constant` |
-| `(method name (params...) body...)` | `Method` with one `Equation`, answering its last expression |
+| `(method [:private\|:protected] name (params...) body...)` | `Method` with one `Equation`, answering its last expression, with its visibility |
 | `(proc-method name (params...) body...)` | `Method` whose body answers the unit value unless it returns |
 | `(native-method name (params...) ["key"])` | `Method` with a `NativeBody`, as `native-fun` |
 | `(static-method name (params...) body...)` | `Method` with `isStatic`: a class-side method |

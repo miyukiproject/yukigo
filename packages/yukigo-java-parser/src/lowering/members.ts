@@ -17,8 +17,9 @@ import {
   type Pattern,
   RestPattern,
   VariablePattern,
+  type Visibility,
 } from "yukigo-ast";
-import type { FieldDecl, MethodDecl, Param } from "../parser/syntax.js";
+import type { FieldDecl, MethodDecl, Modifier, Param } from "../parser/syntax.js";
 import { defaultValue, loc, seq, str, sym } from "./builders.js";
 import { hasModifier } from "./classTable.js";
 import { staticFieldName, type LoweringContext } from "./context.js";
@@ -42,6 +43,10 @@ export const equation = (patterns: Pattern[], body: Sequence | NativeBody, line?
 const initialValue = (init: FieldDecl["declarators"][number]["init"], type: FieldDecl["type"], ctx: LoweringContext): Expression =>
   init === undefined ? defaultValue(type) : lowerValue(init, ctx, type).node;
 
+/** `private` and `protected` (core D10). Package access is not modelled: it is public. */
+const visibilityOf = (modifiers: Modifier[]): Visibility | undefined =>
+  hasModifier(modifiers, "private") ? "private" : hasModifier(modifiers, "protected") ? "protected" : undefined;
+
 /** Instance fields become attributes; static ones, globals declared after every class. */
 export const lowerField = (field: FieldDecl, ctx: LoweringContext, isInterface: boolean): { attributes: Statement[]; statics: Statement[] } => {
   const isStatic = isInterface || hasModifier(field.modifiers, "static");
@@ -52,7 +57,10 @@ export const lowerField = (field: FieldDecl, ctx: LoweringContext, isInterface: 
     const value = initialValue(d.init, type, member);
     return isStatic
       ? new Variable(sym(staticFieldName(ctx.className, d.name), field.line), value, undefined, loc(field.line), isFinal)
-      : new Attribute(sym(d.name, field.line), value, loc(field.line), isFinal);
+      : // A blank final is assigned once, by a constructor; Java rejects any
+        // other assignment before the program runs, so only an initialized
+        // final is a constant here.
+        new Attribute(sym(d.name, field.line), value, loc(field.line), isFinal && d.init !== undefined, visibilityOf(field.modifiers));
   });
   return isStatic ? { attributes: [], statics: nodes } : { attributes: nodes, statics: [] };
 };
@@ -74,6 +82,6 @@ export const lowerMethod = (method: MethodDecl, ctx: LoweringContext): Method =>
   return member.scoped(() => {
     const patterns = patternsOf(method.params, member);
     const isAbstract = method.body === undefined && !hasModifier(method.modifiers, "native");
-    return new Method(sym(method.name, method.line), [equation(patterns, methodBody(method, member), method.line)], loc(method.line), isAbstract, isStatic);
+    return new Method(sym(method.name, method.line), [equation(patterns, methodBody(method, member), method.line)], loc(method.line), isAbstract, isStatic, visibilityOf(method.modifiers));
   });
 };

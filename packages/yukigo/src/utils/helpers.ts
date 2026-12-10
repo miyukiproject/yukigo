@@ -69,6 +69,17 @@ export interface InterpreterConfig {
    * implementation. Unset answers nil.
    */
   unit?: (ctx: RuntimeContext) => YuValue;
+  /**
+   * Whether assigning a field an object does not declare creates it (Python,
+   * JS). Default: false, it is an error.
+   */
+  openObjects?: boolean;
+  /**
+   * Whether a method sees its receiver's fields as bare names (Java, Wollok).
+   * Default: true. With false (Python, JS, Ruby) fields are reached only
+   * with a `FieldAccess` on `self`.
+   */
+  implicitSelf?: boolean;
 }
 
 const NEGATION_PREFIXES = new Set(["Not", "Except"]);

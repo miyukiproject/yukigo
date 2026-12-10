@@ -15,6 +15,12 @@ import type { Visitor } from "../../visitor/index.js";
  * }
  * @category OOP
  */
+/**
+ * Who can reach a member: only code of the class that declares it
+ * (`private`), or also of its subclasses (`protected`). Unset is public.
+ */
+export type Visibility = "private" | "protected";
+
 export class Method extends ASTNode {
   /** @hidden */
   public equations: Equation[];
@@ -27,18 +33,22 @@ export class Method extends ASTNode {
    * JS `static`, Python `@classmethod` and `@staticmethod`, Ruby `def self.m`).
    */
   public isStatic: boolean;
+  /** Who can send it. Unset is public. */
+  public visibility?: Visibility;
   constructor(
     identifier: SymbolPrimitive,
     equations: Equation[],
     loc?: SourceLocation,
     isAbstract: boolean = false,
     isStatic: boolean = false,
+    visibility?: Visibility,
   ) {
     super(loc);
     this.identifier = identifier;
     this.equations = equations;
     this.isAbstract = isAbstract;
     this.isStatic = isStatic;
+    this.visibility = visibility;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitMethod);
@@ -49,6 +59,7 @@ export class Method extends ASTNode {
       identifier: this.identifier.toJSON(),
       equations: this.equations.map((eq) => eq.toJSON()),
       ...(this.isStatic && { isStatic: true }),
+      ...(this.visibility && { visibility: this.visibility }),
     };
   }
 }
@@ -100,17 +111,21 @@ export class Attribute extends ASTNode {
   public identifier: SymbolPrimitive;
   /** Whether the attribute can be reassigned after its initialization. */
   public constant: boolean;
+  /** Who can read and assign it from outside `self`. Unset is public. */
+  public visibility?: Visibility;
 
   constructor(
     identifier: SymbolPrimitive,
     expression: Expression,
     loc?: SourceLocation,
     constant = false,
+    visibility?: Visibility,
   ) {
     super(loc);
     this.identifier = identifier;
     this.expression = expression;
     this.constant = constant;
+    this.visibility = visibility;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitAttribute);
@@ -121,6 +136,7 @@ export class Attribute extends ASTNode {
       identifier: this.identifier.toJSON(),
       expression: this.expression.toJSON(),
       ...(this.constant && { constant: true }),
+      ...(this.visibility && { visibility: this.visibility }),
     };
   }
 }

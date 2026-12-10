@@ -1,6 +1,9 @@
 import { expect } from "chai";
 import {
   ASTNode,
+  Attribute,
+  FieldAccess,
+  Self,
   DefaultPattern,
   RestPattern,
   Break,
@@ -178,6 +181,17 @@ describe("AST", () => {
       const json = new DefaultPattern(new VariablePattern(new SymbolPrimitive("b")), new NumberPrimitive(2)).toJSON();
       expect(json).to.include({ type: "DefaultPattern" });
       expect(json).to.have.property("value");
+    });
+  });
+  describe("Objects", () => {
+    it("serializes a field access", () => {
+      expect(new FieldAccess(new Self(), new SymbolPrimitive("x")).toJSON()).to.include({ type: "FieldAccess" });
+    });
+
+    it("serializes visibility only when set", () => {
+      expect(new Method(new SymbolPrimitive("m"), []).toJSON()).to.not.have.property("visibility");
+      expect(new Method(new SymbolPrimitive("m"), [], undefined, false, false, "private").toJSON()).to.include({ visibility: "private" });
+      expect(new Attribute(new SymbolPrimitive("x"), new NumberPrimitive(1), undefined, false, "protected").toJSON()).to.include({ visibility: "protected" });
     });
   });
 });

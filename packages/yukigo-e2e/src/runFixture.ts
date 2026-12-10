@@ -54,6 +54,8 @@ function withFixtureSemantics(
       evaluation: evaluationOf(config, semantics),
       mutability: config.mutability ?? semantics.mutability,
       numericPrecision: config.numericPrecision ?? semantics.numericPrecision,
+      openObjects: config.openObjects ?? semantics.openObjects,
+      implicitSelf: config.implicitSelf ?? semantics.implicitSelf,
     },
   };
 }

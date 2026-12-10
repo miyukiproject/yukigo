@@ -5,7 +5,7 @@
  */
 import { Assignment, type Expression, Self, type Statement, SymbolPrimitive, Variable } from "yukigo-ast";
 import type { Expr, FieldAccess, Index, Name } from "../parser/syntax.js";
-import { intrinsic, loc, str, sym } from "./builders.js";
+import { assignField, fieldOf, intrinsic, loc, sym } from "./builders.js";
 import { JavaUnsupported, staticFieldName, type LoweringContext } from "./context.js";
 import { typed, type Typed } from "./conversions.js";
 import { lowerExpr } from "./expression.js";
@@ -52,8 +52,8 @@ const fieldPlace = (node: FieldAccess, ctx: LoweringContext): Place => {
   }
   return {
     setup,
-    read: typed(intrinsic("getField", target.node, str(node.name)), read.type),
-    write: (value) => intrinsic("setField", target.node, str(node.name), value),
+    read: typed(fieldOf(target.node, node.name, node.line), read.type),
+    write: (value) => assignField(target.node, node.name, value, node.line),
   };
 };
 

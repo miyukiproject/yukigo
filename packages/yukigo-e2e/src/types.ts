@@ -56,6 +56,8 @@ export const ExerciseFixtureSchema = z.object({
       mutability: z.boolean(),
       outputMode: z.enum(["first", "all", "stream"]),
       numericPrecision: z.number().int().nonnegative(),
+      openObjects: z.boolean(),
+      implicitSelf: z.boolean(),
     })
     .partial()
     .optional(),

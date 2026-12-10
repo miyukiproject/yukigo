@@ -1,4 +1,4 @@
-import { Body, Pattern } from "yukigo-ast";
+import { Body, Pattern, type Visibility } from "yukigo-ast";
 import { YuValue } from "../YuValue.js";
 import {
   boolean,
@@ -25,6 +25,8 @@ export interface FunctionHolder {
  */
 export class RuntimeFunction extends YuValue {
   public readonly kind = "RuntimeFunction";
+  /** For a method, who can send it. Unset is public. */
+  public visibility?: Visibility;
   constructor(
     public arity: number,
     public equations: EquationRuntime[],

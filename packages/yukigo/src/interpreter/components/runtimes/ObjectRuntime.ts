@@ -1,5 +1,5 @@
 import { methodForKey } from "./arity.js";
-import { InterpreterError } from "../../errors.js";
+import { Return, Send, Sequence, SymbolPrimitive, UnguardedBody, VariablePattern, type Visibility } from "yukigo-ast";
 import {
   YuValue,
   RuntimeClass,
@@ -73,7 +73,10 @@ export class ObjectRuntime {
     if (isRuntimeClass(receiver)) {
       const match = this.findClassMethod(receiver, methodName, args.length);
       if (match !== undefined) {
-        return this.applyClassMethod(receiver, match, methodName, args);
+        return (
+          this.checkAccess("Send", methodName, match.method.visibility, match.holder) ??
+          this.applyClassMethod(receiver, match, methodName, args)
+        );
       }
       // What the class side does not understand, the language's resolvers may.
       return this.dispatchPrimitive(receiver, methodName, args);
@@ -106,7 +109,39 @@ export class ObjectRuntime {
       );
     }
 
-    return this.applyMethod(receiver, match, methodName, args);
+    return (
+      this.checkAccess("Send", methodName, match.method.visibility, match.holder) ??
+      this.applyMethod(receiver, match, methodName, args)
+    );
+  }
+
+  /**
+   * Fails when the running code cannot reach a member that `holder` declares
+   * with `visibility`: a private one only from methods `holder` holds, a
+   * protected one also from its subclasses'. The running method's holder is
+   * the one its dispatch bound, so a closure inside a method has its access.
+   */
+  private checkAccess(
+    context: string,
+    member: string,
+    visibility: Visibility | undefined,
+    holder: OOPEntity,
+  ): ExecutionCommand | undefined {
+    if (visibility === undefined) return undefined;
+    const caller = this.context.isDefined("__CONTEXT_CLASS__")
+      ? (this.context.lookup("__CONTEXT_CLASS__") as OOPEntity)
+      : undefined;
+    const allowed =
+      caller !== undefined &&
+      (caller === holder || (visibility === "protected" && this.getResolutionChain(caller).includes(holder)));
+    if (allowed) return undefined;
+    return raise(error(context, `'${member}' is ${visibility} in ${holder.identifier}`));
+  }
+
+  /** The entity of `receiver`'s chain that declares the field `name` private or protected, if any. */
+  private fieldAccessCheck(receiver: RuntimeObject, name: string): ExecutionCommand | undefined {
+    const holder = this.getResolutionChain(receiver).find((entity) => entity.fieldVisibility.has(name));
+    return holder && this.checkAccess("FieldAccess", name, holder.fieldVisibility.get(name), holder);
   }
 
   /**
@@ -125,6 +160,7 @@ export class ObjectRuntime {
       new YuString(methodName),
       definitionEnv,
       this.constantFieldsOf(receiver),
+      this.context.config.implicitSelf ?? true,
     );
     return this.context.funcRuntime.apply(match.method.withClosure(scope, match.holder), args);
   }
@@ -481,49 +517,54 @@ export class ObjectRuntime {
   }
 
   /**
-   * Field Access (Get)
-   * e.g. self.myField
+   * `receiver.name` (a `FieldAccess`): the receiver's field, else a method it
+   * understands of that name, bound to it (found through its whole chain, or
+   * the class side for a class).
    */
-  public getField(receiver: YuValue, fieldName: string): YuValue {
-    if (!isRuntimeObject(receiver))
-      throw new InterpreterError("FieldAccess", "Target is not an object");
-
-    if (receiver.hasMethod(fieldName)) return receiver.getMethod(fieldName);
-    return receiver.getField(fieldName);
+  public readField(receiver: YuValue, name: string): ExecutionCommand {
+    if (isRuntimeObject(receiver)) {
+      const denied = this.fieldAccessCheck(receiver, name);
+      if (denied !== undefined) return denied;
+      if (receiver.hasField(name)) return new StepCommand(receiver.fields.get(name)!);
+      const arity = this.arityOf(this.getResolutionChain(receiver).map((e) => e.methods), name);
+      if (arity !== undefined) return new StepCommand(boundMethod(receiver, name, arity, this.context.globalEnv()));
+      return raise(error("FieldAccess", `${receiver.className || receiver.identifier} has no field '${name}'`));
+    }
+    if (isRuntimeClass(receiver)) {
+      const arity = this.arityOf(this.superclassChain(receiver).map((c) => c.classMethods), name);
+      if (arity !== undefined) return new StepCommand(boundMethod(receiver, name, arity, this.context.globalEnv()));
+      return raise(error("FieldAccess", `${receiver.identifier} has no field '${name}'`));
+    }
+    return raise(error("FieldAccess", "Target is not an object"));
   }
 
   /**
-   * Field Mutation (Set)
-   * e.g. self.myField = 10
+   * `receiver.name = value`: assigns the receiver's field and answers the
+   * value. A field it does not declare is created when the language's objects
+   * are open (`openObjects`), and is an error otherwise.
    */
-  public setField(obj: YuValue, fieldName: string, value: YuValue): YuValue {
+  public writeField(receiver: YuValue, name: string, value: YuValue): ExecutionCommand {
     if (!this.context.config.mutability)
-      throw new InterpreterError(
-        "FieldAssignment",
-        `Cannot mutate field '${fieldName}': mutability is disabled`,
-      );
-
-    const receiver = this.getReceiver(obj);
-
-    if (!isRuntimeObject(receiver))
-      throw new InterpreterError("FieldAssignment", "Target is not an object");
-    if (this.constantFieldsOf(receiver).has(fieldName)) {
-      throw new InterpreterError(
-        "FieldAssignment",
-        `Cannot reassign constant '${fieldName}'`,
-      );
-    }
-
-    receiver.setField(fieldName, value);
-    return new YuBoolean(true);
+      return raise(error("FieldAccess", `Cannot mutate field '${name}': mutability is disabled`));
+    if (!isRuntimeObject(receiver)) return raise(error("FieldAccess", "Target is not an object"));
+    const denied = this.fieldAccessCheck(receiver, name);
+    if (denied !== undefined) return denied;
+    if (this.constantFieldsOf(receiver).has(name))
+      return raise(error("FieldAccess", `Cannot reassign constant '${name}'`));
+    if (!receiver.hasField(name) && !this.context.config.openObjects)
+      return raise(error("FieldAccess", `${receiver.className || receiver.identifier} has no field '${name}'`));
+    receiver.fields.set(name, value);
+    return new StepCommand(value);
   }
 
-  private getReceiver(obj: YuValue): OOPEntity {
-    if (isRuntimeObject(obj) || isRuntimeClass(obj)) return obj;
-    throw new InterpreterError(
-      "ObjectRuntime",
-      "Receiver is not an OOP entity",
-    );
+  /** The arity of the first method named `selector` in `tables`, in lookup order. */
+  private arityOf(tables: ReadonlyMap<string, RuntimeFunction>[], selector: string): number | undefined {
+    for (const methods of tables) {
+      for (const [key, method] of methods) {
+        if (key.slice(0, key.lastIndexOf("/")) === selector) return method.arity;
+      }
+    }
+    return undefined;
   }
 
   public dispatchPrimitive(
@@ -553,3 +594,17 @@ const lookupIn = (env: EnvStack, name: string): YuValue | undefined => {
   return undefined;
 };
 
+
+const BOUND_RECEIVER = "__bound_receiver";
+
+/** A function that sends `selector` to `receiver` with its arguments: a method read as a value. */
+const boundMethod = (receiver: YuValue, selector: string, arity: number, globals: EnvStack): RuntimeFunction => {
+  const params = Array.from({ length: arity }, (_, i) => new SymbolPrimitive(`__arg${i}`));
+  const send = new Send(new SymbolPrimitive(BOUND_RECEIVER), new SymbolPrimitive(selector), params);
+  const equation = {
+    patterns: params.map((p) => new VariablePattern(p)),
+    body: new UnguardedBody(new Sequence([new Return(send)])),
+  };
+  const closure = { head: new Map<string, YuValue>([[BOUND_RECEIVER, receiver]]), tail: globals };
+  return new RuntimeFunction(arity, [equation], selector, undefined, closure);
+};

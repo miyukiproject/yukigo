@@ -46,6 +46,13 @@ describe("exceptions", () => {
     assert.equal(caught('throw new NumberFormatException("bad");'), "NumberFormatException: bad");
   });
 
+  it("throws NullPointerException on a field of null", () => {
+    assert.equal(
+      evaluate(`class P { int x; static String f() { P p = null; try { return "" + p.x; } catch (NullPointerException e) { return e.toString(); } } }`, "P.f()"),
+      "NullPointerException: Cannot read a field because the value is null",
+    );
+  });
+
   it("throws NullPointerException on a message to null", () => {
     assert.equal(caught("String s = null; s.length();"), 'NullPointerException: Cannot invoke "length()" because the value is null');
   });

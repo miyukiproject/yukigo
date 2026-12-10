@@ -15,6 +15,7 @@ import {
   SymbolPrimitive,
   UnaryOperation,
   UnifyOperation,
+  FieldAccess,
 } from "yukigo-ast";
 import {
   BindCommand,
@@ -425,6 +426,14 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
     }
     /** An assignment used as an expression: the same as `Assignment`, answering the value. */
     visitAssignOperation(node: AssignOperation): ExecutionCommand {
+      if (node.left instanceof FieldAccess) {
+        const { receiver, name } = node.left;
+        return new BindCommand(this.evaluate(receiver), (target) =>
+          new BindCommand(this.evaluate(node.right), (value) =>
+            this.context.objRuntime.writeField(target, name.value, value),
+          ),
+        );
+      }
       if (!(node.left instanceof SymbolPrimitive)) {
         return raise(error("Assignment", "Left side must be a SymbolPrimitive"));
       }
