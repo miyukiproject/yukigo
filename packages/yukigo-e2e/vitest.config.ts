@@ -8,9 +8,9 @@ export default defineConfig({
       deps: {
         external: [
           /[\\/]packages[\\/]yukigo-ast[\\/]/,
-          /[\\/]packages[\\/]yukigo(-haskell-parser|-prolog-parser|-wollok-parser|-mini-parser)[\\/]/,
+          /[\\/]packages[\\/]yukigo(-haskell-parser|-prolog-parser|-wollok-parser|-mini-parser|-java-parser)[\\/]/,
           /[\\/]packages[\\/]yukigo[\\/]dist[\\/]/,
-          /[\\/]node_modules[\\/](yukigo|yukigo-ast|yukigo-haskell-parser|yukigo-prolog-parser|yukigo-wollok-parser)[\\/]/,
+          /[\\/]node_modules[\\/](yukigo|yukigo-ast|yukigo-haskell-parser|yukigo-prolog-parser|yukigo-wollok-parser|yukigo-java-parser)[\\/]/,
         ],
       },
     },

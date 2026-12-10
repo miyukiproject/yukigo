@@ -1,0 +1,46 @@
+/** Small constructors for the yukigo nodes lowering emits most. */
+import {
+  BooleanPrimitive,
+  Call,
+  CharPrimitive,
+  type Expression,
+  NilPrimitive,
+  NumberPrimitive,
+  Send,
+  Sequence,
+  SourceLocation,
+  type Statement,
+  StringPrimitive,
+  SymbolPrimitive,
+} from "yukigo-ast";
+import type { TypeRef } from "../parser/syntax.js";
+import { defaultValueKind } from "./types.js";
+
+export const sym = (name: string, line?: number): SymbolPrimitive => new SymbolPrimitive(name, loc(line));
+
+export const loc = (line?: number): SourceLocation | undefined =>
+  line === undefined ? undefined : new SourceLocation(line, 0);
+
+export const num = (value: number): NumberPrimitive => new NumberPrimitive(value);
+export const str = (value: string): StringPrimitive => new StringPrimitive(value);
+export const bool = (value: boolean): BooleanPrimitive => new BooleanPrimitive(value);
+export const nil = (): NilPrimitive => new NilPrimitive(null);
+
+export const seq = (statements: Statement[], line?: number): Sequence => new Sequence(statements, loc(line));
+
+/** A call to one of the package's intrinsics: native functions of the prelude named `#name`. */
+export const intrinsic = (name: string, ...args: Expression[]): Call => new Call(sym(`#${name}`), args);
+
+export const send = (receiver: Expression, selector: string, args: Expression[], line?: number): Send =>
+  new Send(receiver, sym(selector, line), args, loc(line));
+
+/** The value a field or array element of `type` starts with. */
+export const defaultValue = (type: TypeRef): Expression => {
+  const values = {
+    zero: () => num(0),
+    false: () => bool(false),
+    char: () => new CharPrimitive("\u0000"),
+    null: () => nil(),
+  };
+  return values[defaultValueKind(type)]();
+};

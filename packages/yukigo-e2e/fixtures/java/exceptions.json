@@ -1,0 +1,44 @@
+[
+  {
+    "id": 9721,
+    "guideId": 9703,
+    "lesson": "Excepciones",
+    "language": "java",
+    "solution": "public class SaldoInsuficienteException extends RuntimeException {\n  public SaldoInsuficienteException(String mensaje) {\n    super(mensaje);\n  }\n}\n\npublic class Cuenta {\n  private int saldo;\n\n  public void depositar(int monto) {\n    if (monto <= 0) {\n      throw new IllegalArgumentException(\"El monto debe ser positivo\");\n    }\n    saldo += monto;\n  }\n\n  public void extraer(int monto) {\n    if (monto > saldo) {\n      throw new SaldoInsuficienteException(\"Saldo insuficiente: \" + saldo);\n    }\n    saldo -= monto;\n  }\n\n  public int getSaldo() {\n    return saldo;\n  }\n\n  public String extraerSiSePuede(int monto) {\n    try {\n      extraer(monto);\n      return \"ok\";\n    } catch (SaldoInsuficienteException e) {\n      return e.getMessage();\n    } finally {\n      saldo = saldo + 0;\n    }\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class CuentaTest {\n  private Cuenta cuenta;\n\n  @BeforeEach\n  void setUp() {\n    cuenta = new Cuenta();\n    cuenta.depositar(100);\n  }\n\n  @Test\n  void extraeSiAlcanza() {\n    cuenta.extraer(30);\n    assertEquals(70, cuenta.getSaldo());\n  }\n\n  @Test\n  void noPermiteExtraerDeMas() {\n    assertThrows(SaldoInsuficienteException.class, () -> cuenta.extraer(500));\n  }\n\n  @Test\n  void noPermiteDepositosNegativos() {\n    assertThrows(IllegalArgumentException.class, () -> cuenta.depositar(-1));\n  }\n\n  @Test\n  void atrapaLaExcepcion() {\n    assertEquals(\"Saldo insuficiente: 100\", cuenta.extraerSiSePuede(500));\n    assertEquals(\"ok\", cuenta.extraerSiSePuede(50));\n  }\n\n  @Test\n  void unaExcepcionNoAtrapadaHaceFallarElTest() {\n    cuenta.extraer(1000);\n  }\n}",
+    "expectations": [
+      {
+        "inspection": "Raises",
+        "expected": true,
+        "args": [
+          "extraer"
+        ]
+      },
+      {
+        "inspection": "Raises",
+        "expected": false,
+        "args": [
+          "getSaldo"
+        ]
+      }
+    ],
+    "failingTests": [
+      "unaExcepcionNoAtrapadaHaceFallarElTest"
+    ]
+  },
+  {
+    "id": 9722,
+    "guideId": 9703,
+    "lesson": "Una solución incorrecta",
+    "language": "java",
+    "solution": "public class Termometro {\n  private double grados;\n\n  public Termometro(double grados) {\n    this.grados = grados;\n  }\n\n  public double enFahrenheit() {\n    return grados * 9 / 5 + 23;\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class TermometroTest {\n  @Test\n  void ceroGradosSon32Fahrenheit() {\n    assertEquals(32.0, new Termometro(0).enFahrenheit(), 0.01);\n  }\n\n  @Test\n  void cienGradosSon212Fahrenheit() {\n    assertEquals(212.0, new Termometro(100).enFahrenheit(), 0.01);\n  }\n}",
+    "expectations": [],
+    "failingTests": [
+      "ceroGradosSon32Fahrenheit",
+      "cienGradosSon212Fahrenheit"
+    ]
+  }
+]

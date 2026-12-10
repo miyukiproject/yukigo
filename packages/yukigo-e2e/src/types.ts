@@ -13,7 +13,7 @@ export const ExerciseFixtureSchema = z.object({
   id: z.number(),
   guideId: z.number(),
   lesson: z.string(),
-  language: z.enum(["haskell", "prolog", "wollok", "toy"]),
+  language: z.enum(["haskell", "prolog", "wollok", "java", "toy"]),
   solution: z.string().nullable(),
   extra: z.string().nullable(),
   test: z.string().nullable(),

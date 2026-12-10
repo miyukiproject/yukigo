@@ -1,0 +1,119 @@
+import { assert } from "chai";
+import { evaluate, method, runTests } from "./helpers.js";
+
+/**
+ * Java programs the core cannot run yet. Each test states what Java does and
+ * is pending until the core gets the mechanism its comment names (the ids are
+ * findings of docs/design/language-agnostic-roadmap.md, or the J ids of
+ * docs/design/java.md). Unskip one when its mechanism lands.
+ */
+describe("engine limits (pending)", () => {
+  // A2: While has no evaluator.
+  it.skip("runs while loops", () => {
+    assert.equal(evaluate(method("int", "int i = 0; while (i < 3) i++; return i;"), "M.f()"), 3);
+  });
+
+  // A2: the do-while lowers to a While, which has no evaluator.
+  it.skip("runs do-while loops", () => {
+    assert.equal(evaluate(method("int", "int i = 0; do { i += 2; } while (i < 5); return i;"), "M.f()"), 6);
+  });
+
+  // A2: ForLoop has no evaluator.
+  it.skip("runs for loops", () => {
+    assert.equal(evaluate(method("int", "int s = 0; for (int i = 0; i < 4; i++) s += i; return s;"), "M.f()"), 6);
+  });
+
+  // A2: For (with a Generator) has no evaluator.
+  it.skip("runs enhanced for loops over arrays and lists", () => {
+    assert.equal(evaluate(method("int", "int s = 0; int[] xs = {1, 2, 3}; for (int x : xs) s += x; return s;"), "M.f()"), 6);
+  });
+
+  // A2: Break and Continue have no evaluator.
+  it.skip("leaves and skips loop iterations with break and continue", () => {
+    const body = "int s = 0; for (int i = 0; i < 10; i++) { if (i % 2 == 0) continue; if (i > 6) break; s += i; } return s;";
+    assert.equal(evaluate(method("int", body), "M.f()"), 9);
+  });
+
+  // A2: a switch that falls through stays a Switch, which has no evaluator.
+  it.skip("falls through switch cases", () => {
+    const body = "int r = 0; switch (1) { case 1: r += 1; case 2: r += 2; break; default: r = 9; } return r;";
+    assert.equal(evaluate(method("int", body), "M.f()"), 3);
+  });
+
+  // J1 (A): Break and Continue carry no label.
+  it.skip("breaks out of a labeled loop", () => {
+    const body = "int n = 0; outer: for (int i = 0; i < 3; i++) { for (int j = 0; j < 3; j++) { if (j == 1) continue outer; if (i == 2) break outer; n++; } } return n;";
+    assert.equal(evaluate(method("int", body), "M.f()"), 2);
+  });
+
+  // C2: a single double; no 64-bit integers.
+  it.skip("computes longs beyond 2^53 exactly", () => {
+    assert.equal(evaluate(method("String", 'long x = 3037000500L; return "" + (x * x);'), "M.f()"), "-9223372036709301616");
+  });
+
+  // C2: a single double; no 32-bit floats.
+  it.skip("rounds floats to 32 bits", () => {
+    assert.equal(evaluate(method("String", 'float x = 0.1f; return "" + (x + 0.2f);'), "M.f()"), "0.3");
+  });
+
+  // J2 (M): methods and constructors are keyed by name and arity, never by parameter types.
+  it.skip("overloads methods and constructors by parameter types", () => {
+    const program = 'class O { String k; O(int x) { k = "int"; } O(String s) { k = "str"; } static String f(int x) { return "int"; } static String f(String s) { return "str"; } }';
+    assert.equal(evaluate(program, 'O.f(1) + O.f("a") + new O(1).k + new O("a").k'), "intstrintstr");
+  });
+
+  // E1: no varargs.
+  it.skip("passes variable arguments", () => {
+    assert.equal(evaluate("class V { static int count(int... xs) { return xs.length; } }", "V.count(1, 2, 3)"), 3);
+  });
+
+  // B5: nested classes become globals; an inner class sees no enclosing instance.
+  it.skip("lets an inner class read its enclosing instance's fields", () => {
+    assert.equal(evaluate("class A { int x = 5; class B { int get() { return x; } } int f() { return new B().get(); } }", "new A().f()"), 5);
+  });
+
+  // B6: blocks open no scope.
+  it.skip("ends a local variable's scope with its block", () => {
+    assert.equal(evaluate("class A { int x = 1; int f() { if (true) { int x = 5; } return x; } }", "new A().f()"), 1);
+  });
+
+  // D5: mixins come before the superclass in the lookup; in Java the class wins over a default method.
+  it.skip("prefers an inherited class method over an interface default method", () => {
+    const program = 'interface I { default String m() { return "I"; } } class B { public String m() { return "B"; } } class C extends B implements I {}';
+    assert.equal(evaluate(program, "new C().m()"), "B");
+  });
+
+  // J3 (M): the core sets every field before any constructor runs.
+  it.skip("initializes a subclass's fields after the superclass constructor", () => {
+    const program = "class P { P() { init(); } void init() {} } class C extends P { int x = 5; int seen = -1; void init() { seen = x; } int seen() { return seen; } }";
+    assert.equal(evaluate(program, "new C().seen()"), 0);
+  });
+
+  // G1: no entry point; main is an ordinary static method nobody calls.
+  it.skip("runs public static void main", () => {
+    assert.equal(evaluate("public class Main { static int ran = 0; public static void main(String[] args) { ran = 1; } }", "Main.ran"), 1);
+  });
+
+  // J6 (M): unbounded recursion has no depth limit, so it never ends in a StackOverflowError (it did not stop within 60 s).
+  it.skip("throws StackOverflowError on unbounded recursion", () => {
+    const program = 'class S { static int f(int n) { return f(n + 1); } static String g() { try { f(0); return "no"; } catch (StackOverflowError e) { return "soe"; } } }';
+    assert.equal(evaluate(program, "S.g()"), "soe");
+  });
+
+  // G2: Failure matches by message, not by exception type.
+  it.skip("fails assertThrows when the code throws another type", () => {
+    const tests = "class T { @Test void wrongType() { assertThrows(IllegalStateException.class, () -> { throw new IllegalArgumentException(); }); } }";
+    assert.deepEqual(runTests("", tests), { wrongType: "failed" });
+  });
+
+  // J5 (M): Same compares strings by value; Java's == compares references.
+  it.skip("compares strings built at run time by reference with ==", () => {
+    assert.equal(evaluate(method("boolean", 'String a = "ab"; String b = new StringBuilder("a").append("b").toString(); return a == b;'), "M.f()"), false);
+  });
+
+  // Not an engine limit: the package's ArrayList and HashMap natives compare by value or identity, not with equals.
+  it.skip("finds elements and keys with equals", () => {
+    const program = "class P { int x; P(int x) { this.x = x; } public boolean equals(Object o) { return o instanceof P && ((P) o).x == x; } }";
+    assert.equal(evaluate(program + method("boolean", "ArrayList<P> xs = new ArrayList<>(); xs.add(new P(1)); return xs.contains(new P(1));"), "M.f()"), true);
+  });
+});

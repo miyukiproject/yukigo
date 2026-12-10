@@ -1,0 +1,62 @@
+[
+  {
+    "id": 9711,
+    "guideId": 9702,
+    "lesson": "Clases y constructores",
+    "language": "java",
+    "solution": "public class Contador {\n  private int valor;\n  private static int creados = 0;\n\n  public Contador() {\n    this(0);\n  }\n\n  public Contador(int inicial) {\n    this.valor = inicial;\n    creados++;\n  }\n\n  public void incrementar() {\n    valor++;\n  }\n\n  public int getValor() {\n    return valor;\n  }\n\n  public static int getCreados() {\n    return creados;\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class ContadorTest {\n  private Contador contador;\n\n  @BeforeEach\n  void setUp() {\n    contador = new Contador(10);\n  }\n\n  @Test\n  void empiezaEnElValorInicial() {\n    assertEquals(10, contador.getValor());\n  }\n\n  @Test\n  void incrementa() {\n    contador.incrementar();\n    contador.incrementar();\n    assertEquals(12, contador.getValor());\n  }\n\n  @Test\n  void sinValorInicialEmpiezaEnCero() {\n    assertEquals(0, new Contador().getValor());\n  }\n\n  @Test\n  void cuentaLasInstancias() {\n    int antes = Contador.getCreados();\n    new Contador();\n    assertEquals(antes + 1, Contador.getCreados());\n  }\n}",
+    "expectations": [
+      {
+        "inspection": "DeclaresClass",
+        "expected": true,
+        "args": [
+          "Contador"
+        ]
+      },
+      {
+        "inspection": "DeclaresAttribute",
+        "expected": true,
+        "args": [
+          "valor"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 9712,
+    "guideId": 9702,
+    "lesson": "Herencia y polimorfismo",
+    "language": "java",
+    "solution": "public interface Figura {\n  double area();\n\n  default String describir() {\n    return \"Figura de área \" + area();\n  }\n}\n\npublic abstract class FiguraConNombre implements Figura {\n  private final String nombre;\n\n  public FiguraConNombre(String nombre) {\n    this.nombre = nombre;\n  }\n\n  public String toString() {\n    return nombre + \" (\" + area() + \")\";\n  }\n}\n\npublic class Rectangulo extends FiguraConNombre {\n  private final int base;\n  private final int altura;\n\n  public Rectangulo(int base, int altura) {\n    super(\"rectángulo\");\n    this.base = base;\n    this.altura = altura;\n  }\n\n  public double area() {\n    return base * altura;\n  }\n}\n\npublic class Cuadrado extends Rectangulo {\n  public Cuadrado(int lado) {\n    super(lado, lado);\n  }\n\n  public String describir() {\n    return \"Cuadrado. \" + super.describir();\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class FigurasTest {\n  @Test\n  void areaDeUnRectangulo() {\n    assertEquals(6.0, new Rectangulo(2, 3).area(), 0.0001);\n  }\n\n  @Test\n  void toStringUsaElArea() {\n    assertEquals(\"rectángulo (6.0)\", new Rectangulo(2, 3).toString());\n  }\n\n  @Test\n  void metodoPorDefectoDeLaInterfaz() {\n    assertEquals(\"Figura de área 6.0\", new Rectangulo(2, 3).describir());\n  }\n\n  @Test\n  void elCuadradoRedefineYLlamaASuper() {\n    assertEquals(\"Cuadrado. Figura de área 16.0\", new Cuadrado(4).describir());\n  }\n\n  @Test\n  void unCuadradoEsUnaFigura() {\n    Object figura = new Cuadrado(1);\n    assertTrue(figura instanceof Figura);\n    assertTrue(figura instanceof Rectangulo);\n  }\n}",
+    "expectations": [
+      {
+        "inspection": "Inherits",
+        "expected": true,
+        "args": [
+          "Rectangulo"
+        ]
+      },
+      {
+        "inspection": "DeclaresMethod",
+        "expected": true,
+        "args": [
+          "area"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 9713,
+    "guideId": 9702,
+    "lesson": "Igualdad",
+    "language": "java",
+    "solution": "public class Punto {\n  private final int x;\n  private final int y;\n\n  public Punto(int x, int y) {\n    this.x = x;\n    this.y = y;\n  }\n\n  public Punto sumar(Punto otro) {\n    return new Punto(x + otro.x, y + otro.y);\n  }\n\n  public boolean equals(Object otro) {\n    if (!(otro instanceof Punto)) {\n      return false;\n    }\n    Punto punto = (Punto) otro;\n    return x == punto.x && y == punto.y;\n  }\n\n  public String toString() {\n    return \"(\" + x + \", \" + y + \")\";\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class PuntoTest {\n  @Test\n  void sumaPuntos() {\n    assertEquals(new Punto(4, 6), new Punto(1, 2).sumar(new Punto(3, 4)));\n  }\n\n  @Test\n  void equalsNoEsIdentidad() {\n    Punto a = new Punto(1, 1);\n    Punto b = new Punto(1, 1);\n    assertTrue(a.equals(b));\n    assertFalse(a == b);\n    assertNotSame(a, b);\n  }\n\n  @Test\n  void noEsIgualANull() {\n    assertFalse(new Punto(0, 0).equals(null));\n  }\n\n  @Test\n  void seMuestraComoPar() {\n    assertEquals(\"Punto (1, 2)\", \"Punto \" + new Punto(1, 2));\n  }\n}",
+    "expectations": []
+  }
+]

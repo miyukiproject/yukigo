@@ -1,0 +1,65 @@
+[
+  {
+    "id": 9701,
+    "guideId": 9701,
+    "lesson": "Métodos estáticos",
+    "language": "java",
+    "solution": "public class Calculadora {\n  public static int sumar(int a, int b) {\n    return a + b;\n  }\n\n  public static int promedio(int a, int b) {\n    return (a + b) / 2;\n  }\n\n  public static double promedioExacto(int a, int b) {\n    return (a + b) / 2.0;\n  }\n\n  public static boolean esPar(int n) {\n    return n % 2 == 0;\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class CalculadoraTest {\n  @Test\n  void sumaDosNumeros() {\n    assertEquals(7, Calculadora.sumar(3, 4));\n  }\n\n  @Test\n  void elPromedioDeEnterosEsEntero() {\n    assertEquals(3, Calculadora.promedio(3, 4));\n  }\n\n  @Test\n  void elPromedioExactoTieneDecimales() {\n    assertEquals(3.5, Calculadora.promedioExacto(3, 4), 0.001);\n  }\n\n  @Test\n  void reconoceLosPares() {\n    assertTrue(Calculadora.esPar(10));\n    assertFalse(Calculadora.esPar(-7));\n  }\n}",
+    "expectations": [
+      {
+        "inspection": "DeclaresClass",
+        "expected": true,
+        "args": [
+          "Calculadora"
+        ]
+      },
+      {
+        "inspection": "DeclaresMethod",
+        "expected": true,
+        "args": [
+          "promedio"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 9702,
+    "guideId": 9701,
+    "lesson": "Recursividad",
+    "language": "java",
+    "solution": "public class Recursion {\n  public static int factorial(int n) {\n    if (n <= 1) {\n      return 1;\n    }\n    return n * factorial(n - 1);\n  }\n\n  public static int fibonacci(int n) {\n    return n < 2 ? n : fibonacci(n - 1) + fibonacci(n - 2);\n  }\n\n  public static int sumaDigitos(int n) {\n    if (n < 10) {\n      return n;\n    }\n    return n % 10 + sumaDigitos(n / 10);\n  }\n\n  public static boolean esPalindromo(String s) {\n    if (s.length() <= 1) {\n      return true;\n    }\n    return s.charAt(0) == s.charAt(s.length() - 1) && esPalindromo(s.substring(1, s.length() - 1));\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class RecursionTest {\n  @Test\n  void factorial() {\n    assertEquals(120, Recursion.factorial(5));\n    assertEquals(1, Recursion.factorial(0));\n  }\n\n  @Test\n  void fibonacci() {\n    assertEquals(55, Recursion.fibonacci(10));\n  }\n\n  @Test\n  void sumaDigitos() {\n    assertEquals(10, Recursion.sumaDigitos(1234));\n  }\n\n  @Test\n  void palindromos() {\n    assertTrue(Recursion.esPalindromo(\"neuquen\"));\n    assertFalse(Recursion.esPalindromo(\"java\"));\n  }\n}",
+    "expectations": [
+      {
+        "inspection": "DeclaresRecursively",
+        "expected": true,
+        "args": [
+          "factorial"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 9703,
+    "guideId": 9701,
+    "lesson": "Aritmética de Java",
+    "language": "java",
+    "solution": "public class Numeros {\n  public static int dividir(int a, int b) {\n    return a / b;\n  }\n\n  public static int resto(int a, int b) {\n    return a % b;\n  }\n\n  public static int siguiente(int n) {\n    return n + 1;\n  }\n\n  public static char siguienteLetra(char c) {\n    return (char) (c + 1);\n  }\n\n  public static int truncar(double d) {\n    return (int) d;\n  }\n\n  public static String describir(double d) {\n    return \"valor: \" + d;\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class NumerosTest {\n  @Test\n  void laDivisionEnteraTrunca() {\n    assertEquals(-3, Numeros.dividir(-7, 2));\n    assertEquals(-1, Numeros.resto(-7, 3));\n  }\n\n  @Test\n  void dividirPorCeroLanzaUnaExcepcion() {\n    assertThrows(ArithmeticException.class, () -> Numeros.dividir(1, 0));\n  }\n\n  @Test\n  void losEnterosDesbordan() {\n    assertEquals(Integer.MIN_VALUE, Numeros.siguiente(Integer.MAX_VALUE));\n  }\n\n  @Test\n  void losCaracteresSonNumeros() {\n    assertEquals('b', Numeros.siguienteLetra('a'));\n    assertEquals(98, 'a' + 1);\n  }\n\n  @Test\n  void conversiones() {\n    assertEquals(3, Numeros.truncar(3.99));\n    assertEquals(\"valor: 2.0\", Numeros.describir(2));\n  }\n}",
+    "expectations": []
+  },
+  {
+    "id": 9704,
+    "guideId": 9701,
+    "lesson": "Switch",
+    "language": "java",
+    "solution": "public class Semana {\n  public static String nombre(int dia) {\n    switch (dia) {\n      case 1: return \"lunes\";\n      case 2: return \"martes\";\n      case 3: return \"miércoles\";\n      case 6:\n      case 7:\n        return \"fin de semana\";\n      default:\n        return \"otro\";\n    }\n  }\n\n  public static int puntos(char nota) {\n    int puntos;\n    switch (nota) {\n      case 'A': puntos = 10; break;\n      case 'B': puntos = 7; break;\n      default: puntos = 0;\n    }\n    return puntos;\n  }\n}",
+    "extra": null,
+    "test": "import org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\n\npublic class SemanaTest {\n  @Test\n  void diasConNombre() {\n    assertEquals(\"martes\", Semana.nombre(2));\n    assertEquals(\"fin de semana\", Semana.nombre(7));\n    assertEquals(\"otro\", Semana.nombre(4));\n  }\n\n  @Test\n  void puntosPorNota() {\n    assertEquals(7, Semana.puntos('B'));\n    assertEquals(0, Semana.puntos('F'));\n  }\n}",
+    "expectations": []
+  }
+]

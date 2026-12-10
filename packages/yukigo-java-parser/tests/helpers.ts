@@ -1,0 +1,27 @@
+import { Interpreter, type TestReport, Tester } from "yukigo";
+import { java } from "../src/index.js";
+
+/** Evaluates a Java expression against a program, as JSON. */
+export const evaluate = (program: string, expression: string): unknown =>
+  new Interpreter(java, java.syntax.parse(program)).evaluate(java.syntax.parseExpression(expression)).toJSON();
+
+/** Evaluates several expressions against one run of a program, so static state carries over. */
+export const evaluateAll = (program: string, expressions: string[]): unknown[] => {
+  const interpreter = new Interpreter(java, java.syntax.parse(program));
+  return expressions.map((e) => interpreter.evaluate(java.syntax.parseExpression(e)).toJSON());
+};
+
+const leaves = (report: TestReport): TestReport[] =>
+  report.children === undefined || report.children.length === 0 ? [report] : report.children.flatMap(leaves);
+
+/** Runs the JUnit test classes of `tests` against `program`: each test's name and status. */
+export const runTests = (program: string, tests: string): Record<string, string> => {
+  const subject = java.syntax.parse(program);
+  const testAst = java.syntax.parse(tests);
+  const reports = new Tester(java, [...subject, ...testAst]).test(testAst).flatMap(leaves);
+  return Object.fromEntries(reports.map((r) => [r.name, r.status]));
+};
+
+/** A class with one static method `f` whose body is `body`, returning `type`. */
+export const method = (type: string, body: string, members = ""): string =>
+  `class M { ${members} static ${type} f() { ${body} } }`;

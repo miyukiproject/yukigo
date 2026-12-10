@@ -1,4 +1,5 @@
 import { haskell } from "yukigo-haskell-parser";
+import { java } from "yukigo-java-parser";
 import { prolog } from "yukigo-prolog-parser";
 import { wollok } from "yukigo-wollok-parser";
 import type { LanguageDefinition, RunOptions } from "yukigo";
@@ -26,6 +27,9 @@ export const guideConfigs: Record<string, GuideConfig> = {
   },
   haskell: {
     language: () => haskell,
+  },
+  java: {
+    language: () => java,
   },
   prolog: {
     language: () => prolog,
