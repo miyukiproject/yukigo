@@ -8,39 +8,39 @@ import { evaluate, method, runTests } from "./helpers.js";
  * docs/design/java.md). Unskip one when its mechanism lands.
  */
 describe("engine limits (pending)", () => {
-  // A2: While has no evaluator.
-  it.skip("runs while loops", () => {
+  // A2, fixed in the core.
+  it("runs while loops", () => {
     assert.equal(evaluate(method("int", "int i = 0; while (i < 3) i++; return i;"), "M.f()"), 3);
   });
 
-  // A2: the do-while lowers to a While, which has no evaluator.
-  it.skip("runs do-while loops", () => {
+  // A2, fixed in the core.
+  it("runs do-while loops", () => {
     assert.equal(evaluate(method("int", "int i = 0; do { i += 2; } while (i < 5); return i;"), "M.f()"), 6);
   });
 
-  // A2: ForLoop has no evaluator.
-  it.skip("runs for loops", () => {
+  // A2, fixed in the core.
+  it("runs for loops", () => {
     assert.equal(evaluate(method("int", "int s = 0; for (int i = 0; i < 4; i++) s += i; return s;"), "M.f()"), 6);
   });
 
-  // A2: For (with a Generator) has no evaluator.
-  it.skip("runs enhanced for loops over arrays and lists", () => {
+  // A2, fixed in the core.
+  it("runs enhanced for loops over arrays and lists", () => {
     assert.equal(evaluate(method("int", "int s = 0; int[] xs = {1, 2, 3}; for (int x : xs) s += x; return s;"), "M.f()"), 6);
   });
 
-  // A2: Break and Continue have no evaluator.
-  it.skip("leaves and skips loop iterations with break and continue", () => {
+  // A2, fixed in the core.
+  it("leaves and skips loop iterations with break and continue", () => {
     const body = "int s = 0; for (int i = 0; i < 10; i++) { if (i % 2 == 0) continue; if (i > 6) break; s += i; } return s;";
     assert.equal(evaluate(method("int", body), "M.f()"), 9);
   });
 
-  // A2: a switch that falls through stays a Switch, which has no evaluator.
+  // A2 is fixed in the core (Switch.fallthrough), but the transformer does not set the flag yet.
   it.skip("falls through switch cases", () => {
     const body = "int r = 0; switch (1) { case 1: r += 1; case 2: r += 2; break; default: r = 9; } return r;";
     assert.equal(evaluate(method("int", body), "M.f()"), 3);
   });
 
-  // J1 (A): Break and Continue carry no label.
+  // J1 is fixed in the core (labels on loops, break and continue), but the parser still rejects labels.
   it.skip("breaks out of a labeled loop", () => {
     const body = "int n = 0; outer: for (int i = 0; i < 3; i++) { for (int j = 0; j < 3; j++) { if (j == 1) continue outer; if (i == 2) break outer; n++; } } return n;";
     assert.equal(evaluate(method("int", body), "M.f()"), 2);

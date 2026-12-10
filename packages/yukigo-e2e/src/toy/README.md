@@ -21,7 +21,12 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(const name e)` | `Variable` with `constant` |
 | `(set name e)` | `Assignment` |
 | `(if cond then [else])` | `If` (else defaults to an empty `Sequence`) |
-| `(while cond body)` | `While` |
+| `(while [:label l] cond body...)` | `While` |
+| `(repeat [:label l] n body...)` | `Repeat` |
+| `(for-loop [:label l] init cond update body...)` | `ForLoop` |
+| `(for [:label l] ((in x xs) guard...) body...)` | `For`, with a `Generator` per `in` |
+| `(switch [:fallthrough] [:label l] value (case v body...)... [(default body...)])` | `Switch` |
+| `(break [:label l] [value])`, `(continue [:label l])` | `Break`, `Continue` |
 | `(return [e])` | `Return` |
 | `(raise e)` | `Raise` |
 | `(try body (catch name handler...)... [(finally body...)])` | `Try`, `Catch` with a `VariablePattern` |
@@ -41,6 +46,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(arg name e)` | `NamedArgument` |
 | `(list e...)` | `ListPrimitive` |
 | `(cons head tail)` | `ConsExpression` |
+| `(range start [end])` | `RangeExpression` (no end: infinite) |
 | `(fact name args...)` | `Fact` (a symbol is a `VariablePattern`, anything else a `LiteralPattern`) |
 | `(rule name (params...) goals...)` | `Rule` with one `Equation` |
 | `(exist name args...)` | `Exist` (a goal; arguments as in `fact`, plus `(list p...)` for a `ListPattern`) |

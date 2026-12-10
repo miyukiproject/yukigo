@@ -37,3 +37,41 @@ export class ReturnSignal implements Signal {
     return kernel.finish(this.value);
   }
 }
+
+/** What a `break` or `continue` that reaches no loop raises. */
+const outsideLoop = (context: string, statement: string): InterpreterError =>
+  new InterpreterError(context, `'${statement}' used outside of a loop`);
+
+/**
+ * Leaves the innermost loop or switch, or the one with `label`, which then
+ * evaluates to `value`.
+ */
+export class BreakSignal implements Signal {
+  constructor(
+    public readonly value: YuValue,
+    public readonly label?: string,
+  ) {}
+
+  /** The error this signal becomes where it cannot go on: a function boundary or the bottom. */
+  outsideLoop(): InterpreterError {
+    return outsideLoop("Break", "break");
+  }
+
+  unintercepted(kernel: YukigoKernel): never {
+    throw kernel.buildSemanticError(this.outsideLoop());
+  }
+}
+
+/** Goes on with the next iteration of the innermost loop, or the one with `label`. */
+export class ContinueSignal implements Signal {
+  constructor(public readonly label?: string) {}
+
+  outsideLoop(): InterpreterError {
+    return outsideLoop("Continue", "continue");
+  }
+
+  unintercepted(kernel: YukigoKernel): never {
+    throw kernel.buildSemanticError(this.outsideLoop());
+  }
+}
+

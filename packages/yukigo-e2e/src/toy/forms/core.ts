@@ -18,6 +18,7 @@ import {
   type LogicalBinaryOperator,
   LogicalUnaryOperation,
   Raise,
+  RangeExpression,
   Return,
   SimpleType,
   Try,
@@ -25,7 +26,6 @@ import {
   UnguardedBody,
   Variable,
   VariablePattern,
-  While,
 } from "yukigo-ast";
 import type { SExpr } from "../reader.js";
 import {
@@ -172,9 +172,10 @@ export const CORE_FORMS: Record<string, Form> = {
     const otherwise = optional(args, 2, ctx, emptySequence);
     return new If(ctx.expression(args[0]), ctx.expression(args[1]), otherwise);
   },
-  while: (args, form, ctx) => {
-    checkArity(args, form, 2);
-    return new While(ctx.expression(args[0]), ctx.expression(args[1]));
+  range: (args, form, ctx) => {
+    checkArity(args, form, 1, 2);
+    const end = args.length > 1 ? ctx.expression(args[1]) : undefined;
+    return new RangeExpression(ctx.expression(args[0]), end);
   },
   return: (args, form, ctx) => {
     checkArity(args, form, 0, 1);

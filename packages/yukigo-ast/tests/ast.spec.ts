@@ -1,6 +1,13 @@
 import { expect } from "chai";
 import {
   ASTNode,
+  Break,
+  Case,
+  Continue,
+  For,
+  Repeat,
+  Switch,
+  While,
   Class,
   ObjectConstructor,
   Equation,
@@ -106,6 +113,46 @@ describe("AST", () => {
       const method = new Method(new SymbolPrimitive("m"), [equation], undefined, false, true);
       expect(method.isStatic).to.equal(true);
       expect(method.toJSON()).to.include({ isStatic: true });
+    });
+  });
+  describe("Loop labels and switch fallthrough", () => {
+    const body = new Sequence([]);
+    const one = new NumberPrimitive(1);
+    const outer = new SymbolPrimitive("outer");
+
+    it("leaves out unset labels and fallthrough", () => {
+      for (const node of [
+        new While(one, body),
+        new Repeat(one, body),
+        new For(body, []),
+        new ForLoop({ initialization: body, condition: one, update: body, body }),
+        new Break(),
+        new Continue(),
+        new Switch(one, [new Case(one, body)]),
+      ]) {
+        expect(node.toJSON()).to.not.have.property("label");
+        expect(node.toJSON()).to.not.have.property("fallthrough");
+      }
+    });
+
+    it("serializes a label on loops, switch, break and continue", () => {
+      for (const node of [
+        new While(one, body, undefined, outer),
+        new Repeat(one, body, undefined, outer),
+        new For(body, [], undefined, outer),
+        new ForLoop({ initialization: body, condition: one, update: body, body, label: outer }),
+        new Break(undefined, undefined, outer),
+        new Continue(undefined, undefined, outer),
+        new Switch(one, [], undefined, undefined, false, outer),
+      ]) {
+        expect(node.toJSON()).to.deep.include({ label: outer.toJSON() });
+      }
+    });
+
+    it("serializes a switch that falls through", () => {
+      const node = new Switch(one, [new Case(one, body)], undefined, undefined, true);
+      expect(node.fallthrough).to.equal(true);
+      expect(node.toJSON()).to.include({ fallthrough: true });
     });
   });
 });

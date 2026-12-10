@@ -21,6 +21,8 @@ import {
   RaiseCommand,
   BarrierCommand,
   ReturnSignal,
+  BreakSignal,
+  ContinueSignal,
   type Signal,
 } from "../kernel/commands.js";
 import { YuValue } from "../../primitives/YuValue.js";
@@ -154,7 +156,12 @@ export class FunctionRuntime {
     };
 
     // A `return` anywhere in the body leaves this application with its value.
+    // A `break` or `continue` does not cross it: it becomes an error here.
     const returnHere = (signal: Signal): ExecutionCommand | undefined => {
+      if (signal instanceof BreakSignal || signal instanceof ContinueSignal) {
+        this.context.setEnv(oldEnv);
+        return new RaiseCommand(signal.outsideLoop());
+      }
       if (!(signal instanceof ReturnSignal)) {
         return undefined;
       }

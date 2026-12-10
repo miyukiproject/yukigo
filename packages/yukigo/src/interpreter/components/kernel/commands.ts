@@ -16,7 +16,7 @@ import {
 import { InterpreterVisitor } from "../evaluators/index.js";
 import { RaiseSignal, type Signal } from "./signals.js";
 
-export { RaiseSignal, ReturnSignal, Signal } from "./signals.js";
+export { BreakSignal, ContinueSignal, RaiseSignal, ReturnSignal, Signal } from "./signals.js";
 
 /**
  * A Continuation is a function that receives a value and decides what is the next Command to execute

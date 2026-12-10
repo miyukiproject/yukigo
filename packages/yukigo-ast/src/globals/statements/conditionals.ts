@@ -2,6 +2,7 @@ import type { Visitor } from "../../visitor/index.js";
 import type { Expression } from "../expressions/expression.js";
 import type { SerializeNode, SourceLocation } from "../generics.js";
 import { ASTNode } from "../generics.js";
+import type { SymbolPrimitive } from "../primitives.js";
 import { NilPrimitive } from "../primitives.js";
 
 /**
@@ -116,17 +117,28 @@ export class Switch extends ASTNode {
   public cases: Case[];
   /** @hidden */
   public value: Expression;
+  /**
+   * Whether a matching case falls through to the cases after it until a
+   * `break`, as in C, C++, Java and JS. The language's syntax decides.
+   */
+  public fallthrough: boolean;
+  /** The name `break` and `continue` use to target this statement, when the language has labels. */
+  public label?: SymbolPrimitive;
 
   constructor(
     value: Expression,
     cases: Case[],
     defaultExpr?: Expression,
     loc?: SourceLocation,
+    fallthrough: boolean = false,
+    label?: SymbolPrimitive,
   ) {
     super(loc);
     this.value = value;
     this.cases = cases;
     this.defaultExpr = defaultExpr;
+    this.fallthrough = fallthrough;
+    this.label = label;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitSwitch);
@@ -140,6 +152,8 @@ export class Switch extends ASTNode {
         body: caseVal.body.toJSON(),
       })),
       default: this.defaultExpr?.toJSON(),
+      ...(this.fallthrough && { fallthrough: true }),
+      ...(this.label && { label: this.label.toJSON() }),
     };
   }
 }

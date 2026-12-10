@@ -16,12 +16,28 @@ import {
   Super,
   Try,
   Variable,
+  Break,
+  Continue,
+  For,
+  ForLoop,
+  Repeat,
+  Switch,
+  While,
 } from "yukigo-ast";
 import {
   Constructor as EvaluatorConstructor,
   EvaluatorBase,
 } from "./BaseEvaluator.js";
 import { evaluateTry } from "./tryStatement.js";
+import {
+  evaluateBreak,
+  evaluateContinue,
+  evaluateFor,
+  evaluateForLoop,
+  evaluateRepeat,
+  evaluateSwitch,
+  evaluateWhile,
+} from "./loops.js";
 import {
   BacktrackCommand,
   BindCommand,
@@ -142,6 +158,27 @@ export function StatementEvaluator<
     }
     visitFunction(node: Function): ExecutionCommand {
       return new StepCommand(YuNil.getInstance());
+    }
+    visitWhile(node: While): ExecutionCommand {
+      return evaluateWhile(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitRepeat(node: Repeat): ExecutionCommand {
+      return evaluateRepeat(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitForLoop(node: ForLoop): ExecutionCommand {
+      return evaluateForLoop(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitFor(node: For): ExecutionCommand {
+      return evaluateFor(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitSwitch(node: Switch): ExecutionCommand {
+      return evaluateSwitch(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitBreak(node: Break): ExecutionCommand {
+      return evaluateBreak(node, (expr) => this.evaluate(expr));
+    }
+    visitContinue(node: Continue): ExecutionCommand {
+      return evaluateContinue(node);
     }
     visitTry(node: Try): ExecutionCommand {
       return evaluateTry(node, this.context, (expr) => this.evaluate(expr));
