@@ -24,12 +24,15 @@ import {
   Switch,
   While,
   Class,
+  AssignOperation,
 } from "yukigo-ast";
 import {
   Constructor as EvaluatorConstructor,
   EvaluatorBase,
 } from "./BaseEvaluator.js";
 import { evaluateTry } from "./tryStatement.js";
+import { assign } from "./assignment.js";
+import { EqualityComparer } from "../EqualityComparer.js";
 import {
   evaluateBreak,
   evaluateContinue,
@@ -115,6 +118,18 @@ export function StatementEvaluator<
         this.context.setEnv(outer);
         return new StepCommand(result);
       });
+    }
+    /**
+     * Logic's `is` outside the logic engine (a plunit `assertion`, where every
+     * variable is already bound): it holds when the left side equals the
+     * value of the right one. It never assigns.
+     */
+    isHolds(node: AssignOperation): ExecutionCommand {
+      return new BindCommand(this.evaluate(node.left), (left) =>
+        new BindCommand(this.evaluate(node.right), (right) =>
+          EqualityComparer.compare(left, right, this.context),
+        ),
+      );
     }
     visitSelf(node: Self): ExecutionCommand {
       try {
@@ -231,29 +246,7 @@ export function StatementEvaluator<
       });
     }
     visitAssignment(node: Assignment): ExecutionCommand {
-      if (!this.context.config.mutability) {
-        return new FailCommand(
-          new InterpreterError(
-            "Assignment",
-            `Cannot reassign variable '${node.identifier.value}': mutability is disabled`,
-          ),
-        );
-      }
-
-      const name = node.identifier.value;
-      return new BindCommand(this.evaluate(node.expression), (value) => {
-        // A field is assigned like any variable: a method's scope holds the
-        // receiver's own fields map (see RuntimeObject.createDispatchScope).
-        if (!this.context.replace(name, value))
-          return new FailCommand(
-            new InterpreterError(
-              "Assignment",
-              `Cannot assign to undefined variable: ${name}`,
-            ),
-          );
-
-        return new StepCommand(value);
-      });
+      return assign(this.context, node.identifier.value, this.evaluate(node.expression));
     }
 
     visitQuery(node: Query): ExecutionCommand {
@@ -312,7 +305,12 @@ export function StatementEvaluator<
       );
     }
     visitLogicConstraint(node: LogicConstraint): ExecutionCommand {
-      return new BindCommand(this.evaluate(node.expression), (val) => {
+      const expression = node.expression;
+      const holds =
+        expression instanceof AssignOperation
+          ? this.isHolds(expression)
+          : this.evaluate(expression);
+      return new BindCommand(holds, (val) => {
         if (isTrue(val))
           return new StepCommand(
             new LogicResult([new LogicAnswer(true, new Map())]),

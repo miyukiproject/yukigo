@@ -1,6 +1,7 @@
 /** Forms for functions, bindings, control flow and operators. */
 import {
   ArithmeticBinaryOperation,
+  AssignOperation,
   type ArithmeticBinaryOperator,
   Assignment,
   Call,
@@ -144,6 +145,10 @@ const binaryForms = (
 
 export const CORE_FORMS: Record<string, Form> = {
   seq: (args, _form, ctx) => ctx.sequence(args),
+  assign: (args, form, ctx) => {
+    checkArity(args, form, 2);
+    return new AssignOperation("Assign", symbol(args[0], "a variable name"), ctx.expression(args[1]));
+  },
   block: (args, _form, ctx) => new Sequence(ctx.sequence(args).statements, undefined, true),
   fun: (args, form, ctx) =>
     new Function(symbol(args[0], "a function name"), [equation(args, form, ctx)]),

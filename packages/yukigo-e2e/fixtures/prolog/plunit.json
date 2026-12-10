@@ -65,5 +65,18 @@
       "'set fails when there is an extra value'"
     ],
     "expectations": []
+  },
+  {
+    "id": 9006,
+    "guideId": 900,
+    "lesson": "assertion with is compares, it never assigns",
+    "language": "prolog",
+    "solution": "precio(4).\n",
+    "extra": null,
+    "test": "test('assertion holds when is gives the bound value', nondet) :- precio(X), assertion(X is 2 + 2).\ntest('assertion fails when is gives another value', nondet) :- precio(X), assertion(X is 5).\n",
+    "failingTests": [
+      "'assertion fails when is gives another value'"
+    ],
+    "expectations": []
   }
 ]

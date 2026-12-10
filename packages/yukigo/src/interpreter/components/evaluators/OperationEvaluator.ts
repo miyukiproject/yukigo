@@ -49,6 +49,7 @@ import {
 } from "../../primitives/index.js";
 import { YukigoKernel } from "../kernel/index.js";
 import { EqualityComparer } from "../EqualityComparer.js";
+import { assign } from "./assignment.js";
 import {
   boolean,
   Environment,
@@ -422,41 +423,12 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
         node.right,
       );
     }
+    /** An assignment used as an expression: the same as `Assignment`, answering the value. */
     visitAssignOperation(node: AssignOperation): ExecutionCommand {
-      if (!this.context.config.mutability) {
-        return raise(
-          error(
-            "AssignOperation",
-            `Cannot perform assignment operation: mutability is disabled`,
-          ),
-        );
+      if (!(node.left instanceof SymbolPrimitive)) {
+        return raise(error("Assignment", "Left side must be a SymbolPrimitive"));
       }
-
-      if (!(node.left instanceof SymbolPrimitive))
-        return new FailCommand(
-          new InterpreterError(
-            "AssignOperation",
-            "Left side must be a SymbolPrimitive",
-          ),
-        );
-      const name = node.left.value;
-
-      return new BindCommand(this.evaluate(node.right), (value) => {
-        const onReplace = (scope: Environment) => {
-          if (scope.has("self")) {
-            const self = scope.get("self");
-            if (self instanceof RuntimeObject && self.fields.has(name)) {
-              self.fields.set(name, value);
-            }
-          }
-        };
-
-        if (!this.context.replace(name, value, onReplace)) {
-          this.context.define(name, value);
-        }
-
-        return boolean(true);
-      });
+      return assign(this.context, node.left.value, this.evaluate(node.right));
     }
     visitArithmeticBinaryOperation(node: ArithmeticBinaryOperation) {
       const isPlus = node.operator === "Plus";

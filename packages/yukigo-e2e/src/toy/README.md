@@ -22,6 +22,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(var name e)` | `Variable` |
 | `(const name e)` | `Variable` with `constant` |
 | `(set name e)` | `Assignment` |
+| `(assign name e)` | `AssignOperation`: an assignment used as an expression, which answers the value |
 | `(if cond then [else])` | `If` (else defaults to an empty `Sequence`) |
 | `(while [:label l] cond body...)` | `While` |
 | `(repeat [:label l] n body...)` | `Repeat` |

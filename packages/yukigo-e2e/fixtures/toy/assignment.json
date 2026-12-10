@@ -1,0 +1,14 @@
+[
+  {
+    "id": 56,
+    "guideId": 22,
+    "lesson": "assignment never declares, as a statement or an expression",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(fun probe-set () (var caught nil) (try (set nowhere 1) (catch e (set caught e))) (return caught))\n(fun probe-assign () (var caught nil) (try (assign nowhere 1) (catch e (set caught e))) (return caught))\n(fun chained () (var a 0) (var b 0) (set a (assign b 3)) (return (+ (* 10 a) b)))\n(class Box (field n 0) (method put (k) (assign n k) (return n)))\n(fun closure () (var total 0) (var add (lambda (k) (assign total (+ total k)))) (call add 2) (call add 3) (return total))\n(fun probe-const () (const c 1) (var caught nil) (try (assign c 2) (catch e (set caught e))) (return caught))\n(fun probe-declared () (var caught nil) (try (assign fresh 1) (catch e (set caught 0))) (return (+ caught 1)))\n",
+    "extra": null,
+    "test": "(test \"set fails on an undeclared name, and can be caught\" (assert-equals \"toy error: Assignment\" (call probe-set)))\n(test \"an expression assignment fails the same way\" (assert-equals \"toy error: Assignment\" (call probe-assign)))\n(test \"an expression assignment does not declare\" (assert-equals 1 (call probe-declared)))\n(test \"an expression assignment answers the value\" (assert-equals 33 (call chained)))\n(test \"an expression assignment writes a field\" (assert-equals 4 (send (new Box) put 4)))\n(test \"an expression assignment writes a captured variable\" (assert-equals 5 (call closure)))\n(test \"an expression assignment to a constant fails\" (assert-equals \"toy error: Assignment\" (call probe-const)))\n",
+    "expectations": [],
+    "mapErrors": true
+  }
+]

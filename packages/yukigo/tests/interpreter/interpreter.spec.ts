@@ -1131,13 +1131,9 @@ describe("Interpreter Spec", () => {
       // Attempting assignment operation should throw
       assert.throws(() => {
         interpreter.evaluate(
-          new AssignOperation(
-            "Assign",
-            new Variable(new SymbolPrimitive("x"), new NumberPrimitive(5)),
-            new NumberPrimitive(3),
-          ),
+          new AssignOperation("Assign", new SymbolPrimitive("x"), new NumberPrimitive(3)),
         );
-      }, /Cannot perform assignment operation: mutability is disabled/);
+      }, /Cannot reassign variable 'x': mutability is disabled/);
     });
   });
 });
