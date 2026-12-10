@@ -21,6 +21,7 @@ import {
   Raise,
   RangeExpression,
   Return,
+  Sequence,
   SimpleType,
   SymbolPrimitive,
   Try,
@@ -143,6 +144,7 @@ const binaryForms = (
 
 export const CORE_FORMS: Record<string, Form> = {
   seq: (args, _form, ctx) => ctx.sequence(args),
+  block: (args, _form, ctx) => new Sequence(ctx.sequence(args).statements, undefined, true),
   fun: (args, form, ctx) =>
     new Function(symbol(args[0], "a function name"), [equation(args, form, ctx)]),
   "native-fun": (args, form) =>

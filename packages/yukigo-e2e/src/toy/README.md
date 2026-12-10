@@ -13,6 +13,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | Form | AST |
 | --- | --- |
 | `(seq e...)` | `Sequence` |
+| `(block e...)` | `Sequence` with `opensScope`: what it declares ends with it |
 | `(main body...)` | `EntryPoint` named `main`, which `Interpreter.run` runs |
 | `(fun name (params...) body...)` | `Function` with one `Equation` |
 | `(native-fun name (params...) ["key"])` | `Function` with one `Equation` whose body is a `NativeBody` (with `key` as its `name`) |

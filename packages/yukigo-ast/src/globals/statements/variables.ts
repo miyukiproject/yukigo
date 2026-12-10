@@ -88,10 +88,16 @@ export class Assignment extends ASTNode {
 export class Sequence extends ASTNode {
   /** @hidden */
   public statements: Statement[];
+  /**
+   * Whether the sequence is a block with its own scope: what it declares ends
+   * with it, as `{ }` in Java, C or Wollok. The language's syntax decides.
+   */
+  public opensScope: boolean;
 
-  constructor(statements: Statement[], loc?: SourceLocation) {
+  constructor(statements: Statement[], loc?: SourceLocation, opensScope: boolean = false) {
     super(loc);
     this.statements = statements;
+    this.opensScope = opensScope;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitSequence);
@@ -100,6 +106,7 @@ export class Sequence extends ASTNode {
     return {
       type: "Sequence",
       statements: this.statements.map((stmt) => stmt.toJSON()),
+      ...(this.opensScope && { opensScope: true }),
     };
   }
 }

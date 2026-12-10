@@ -462,9 +462,10 @@ export class WollokToYukigoTransformer {
     return new Yu.Return(expression, mapLocation(node));
   }
 
+  /** Every Wollok body is a block: what it declares ends with it. */
   private visitBody(node: Body): Yu.Sequence {
     const statements = node.sentences.map((s: any) => this.visit(s));
-    return new Yu.Sequence(statements, mapLocation(node));
+    return new Yu.Sequence(statements, mapLocation(node), true);
   }
 
   private visitSend(node: Send): Yu.Expression {

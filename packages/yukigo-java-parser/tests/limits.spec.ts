@@ -72,8 +72,8 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate("class A { int x = 5; class B { int get() { return x; } } int f() { return new B().get(); } }", "new A().f()"), 5);
   });
 
-  // B6: blocks open no scope.
-  it.skip("ends a local variable's scope with its block", () => {
+  // B6, fixed: Java blocks open a scope.
+  it("ends a local variable's scope with its block", () => {
     assert.equal(evaluate("class A { int x = 1; int f() { if (true) { int x = 5; } return x; } }", "new A().f()"), 1);
   });
 

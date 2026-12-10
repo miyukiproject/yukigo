@@ -155,4 +155,16 @@ describe("AST", () => {
       expect(node.toJSON()).to.include({ fallthrough: true });
     });
   });
+  describe("Sequence", () => {
+    it("opens no scope unless marked", () => {
+      const block = new Sequence([]);
+      expect(block.opensScope).to.equal(false);
+      expect(block.toJSON()).to.not.have.property("opensScope");
+    });
+
+    it("serializes a block that opens a scope", () => {
+      const block = new Sequence([], undefined, true);
+      expect(block.toJSON()).to.include({ opensScope: true });
+    });
+  });
 });

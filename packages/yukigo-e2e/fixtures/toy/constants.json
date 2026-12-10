@@ -4,9 +4,9 @@
     "guideId": 8,
     "lesson": "constants",
     "language": "toy",
-    "solution": "(fun reassign () (const x 1) (set x 2) x)\n(fun increment () (const x 1) (set x (+ x 1)))\n(fun caught () (try (seq (const x 1) (set x 2)) (catch e \"caught\")))\n(fun variable () (var x 1) (set x 2) x)\n(fun redeclare () (const x 1) (const x 2) x)\n(fun backToVariable () (const x 1) (var x 2) (set x 3) x)\n(fun closure () (const x 1) (var f (lambda () (set x 2))) (call f))\n",
+    "solution": "(fun reassign () (const x 1) (set x 2) x)\n(fun increment () (const x 1) (set x (+ x 1)))\n(fun caught () (try (seq (const x 1) (set x 2)) (catch e \"caught\")))\n(fun variable () (var x 1) (set x 2) x)\n(fun redeclare () (const x 1) (block (const x 2) x))\n(fun backToVariable () (const x 1) (block (var x 2) (set x 3) x))\n(fun closure () (const x 1) (var f (lambda () (set x 2))) (call f))\n",
     "extra": null,
-    "test": "(test \"a constant cannot be reassigned\" (assert-throws (call reassign) \"x\"))\n(test \"a constant cannot be reassigned from its own value\" (assert-throws (call increment) \"x\"))\n(test \"reassigning a constant can be caught\" (assert-equals \"caught\" (call caught)))\n(test \"a variable can still be reassigned\" (assert-equals 2 (call variable)))\n(test \"a constant can be declared again\" (assert-equals 2 (call redeclare)))\n(test \"declaring a constant again as a variable makes it reassignable\" (assert-equals 3 (call backToVariable)))\n(test \"a closure cannot reassign a captured constant\" (assert-throws (call closure) \"x\"))\n",
+    "test": "(test \"a constant cannot be reassigned\" (assert-throws (call reassign) \"x\"))\n(test \"a constant cannot be reassigned from its own value\" (assert-throws (call increment) \"x\"))\n(test \"reassigning a constant can be caught\" (assert-equals \"caught\" (call caught)))\n(test \"a variable can still be reassigned\" (assert-equals 2 (call variable)))\n(test \"a block can declare a constant again\" (assert-equals 2 (call redeclare)))\n(test \"a block can declare a constant again as a reassignable variable\" (assert-equals 3 (call backToVariable)))\n(test \"a closure cannot reassign a captured constant\" (assert-throws (call closure) \"x\"))\n",
     "expectations": []
   },
   {

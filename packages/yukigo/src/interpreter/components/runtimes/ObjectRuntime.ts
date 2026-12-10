@@ -10,7 +10,7 @@ import {
   YuBoolean,
   YuNil,
 } from "../../primitives/index.js";
-import { error, raise } from "../../utils.js";
+import { error, raise, type EnvStack } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
 import { CONSTRUCTOR, constructorKey } from "./constructorKey.js";
 import {
@@ -450,12 +450,13 @@ export class ObjectRuntime {
     visiting.add(entity);
     const parents = entity
       .getHierarchy()
-      .flatMap((name) => this.linearize(this.getClassDef(name), visiting));
+      .flatMap((name) => this.linearize(this.getClassDef(name, entity.scope), visiting));
     visiting.delete(entity);
     return [entity, ...parents];
   }
-  private getClassDef(name: string): RuntimeClass {
-    const classDef = this.context.lookup(name);
+  /** The class `name`, looked up in `scope` when given (a local class), or else here. */
+  private getClassDef(name: string, scope?: EnvStack): RuntimeClass {
+    const classDef = (scope && lookupIn(scope, name)) ?? this.context.lookup(name);
     if (!isRuntimeClass(classDef))
       throw error(
         "expandClassHierarchy",
@@ -540,3 +541,12 @@ export class ObjectRuntime {
     );
   }
 }
+
+/** The value bound to `name` in `env` or an enclosing frame, if any. */
+const lookupIn = (env: EnvStack, name: string): YuValue | undefined => {
+  for (let frame: EnvStack | null = env; frame !== null; frame = frame.tail) {
+    if (frame.head.has(name)) return frame.head.get(name);
+  }
+  return undefined;
+};
+

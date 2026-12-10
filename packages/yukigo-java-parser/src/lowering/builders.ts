@@ -28,6 +28,10 @@ export const nil = (): NilPrimitive => new NilPrimitive(null);
 
 export const seq = (statements: Statement[], line?: number): Sequence => new Sequence(statements, loc(line));
 
+/** A block `{ }`, or a branch or loop body: it opens a scope, so its locals end with it. */
+export const block = (statements: Statement[], line?: number): Sequence =>
+  new Sequence(statements, loc(line), true);
+
 /** A call to one of the package's intrinsics: native functions of the prelude named `#name`. */
 export const intrinsic = (name: string, ...args: Expression[]): Call => new Call(sym(`#${name}`), args);
 

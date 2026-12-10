@@ -37,6 +37,9 @@ export class RuntimeObject extends YuValue {
   }
 
   /** Names of the parents, in lookup order: mixins, then the class. */
+  /** Where its class and mixins are found by name. Unset when they are global. */
+  public scope?: EnvStack;
+
   public getHierarchy(): string[] {
     return this.className === ""
       ? [...this.mixins]

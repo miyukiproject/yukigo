@@ -23,6 +23,7 @@ import {
   Repeat,
   Switch,
   While,
+  Class,
 } from "yukigo-ast";
 import {
   Constructor as EvaluatorConstructor,
@@ -60,7 +61,7 @@ import {
 } from "../../primitives/index.js";
 import { InterpreterError } from "../../errors.js";
 import { boolean, isTrue } from "../../utils.js";
-import { OOPCollector } from "../EnvBuilder.js";
+import { buildClass, EnvBuilderVisitor, OOPCollector } from "../EnvBuilder.js";
 import {
   inheritedFrom,
   objectParents,
@@ -80,6 +81,9 @@ export function StatementEvaluator<
     implements Partial<StatementVisitor<ExecutionCommand>>
   {
     visitSequence(node: Sequence): ExecutionCommand {
+      if (node.opensScope) {
+        return this.evaluateBlock(node);
+      }
       if (node.statements.length === 0)
         return new StepCommand(YuNil.getInstance());
 
@@ -96,6 +100,21 @@ export function StatementEvaluator<
       };
 
       return evaluateNext(0, YuNil.getInstance());
+    }
+    /**
+     * A block with its own scope: it runs in a new frame, with the functions
+     * it declares hoisted there, and the environment is restored when it
+     * ends. A signal leaving it is restored by the barrier that catches it.
+     */
+    evaluateBlock(node: Sequence): ExecutionCommand {
+      const outer = this.context.env;
+      this.context.pushEnv();
+      new EnvBuilderVisitor(this.context).hoistFunctions(node.statements);
+      const unscoped = new Sequence(node.statements, node.loc);
+      return new BindCommand(this.visitSequence(unscoped), (result) => {
+        this.context.setEnv(outer);
+        return new StepCommand(result);
+      });
     }
     visitSelf(node: Self): ExecutionCommand {
       try {
@@ -199,6 +218,14 @@ export function StatementEvaluator<
     visitVariable(node: Variable): ExecutionCommand {
       const name = node.identifier.value;
       return new BindCommand(this.evaluate(node.expression), (value) => {
+        // A name is declared once per local scope; the global one can be
+        // redefined, as a REPL does.
+        const frame = this.context.env;
+        if (frame.tail !== null && frame.head.has(name)) {
+          return new RaiseCommand(
+            new InterpreterError("Variable", `'${name}' is already declared in this scope`),
+          );
+        }
         this.context.define(name, value, node.constant);
         return boolean(true);
       });
@@ -239,6 +266,15 @@ export function StatementEvaluator<
         return boolean(true);
       });
     }
+    /**
+     * A class declared in a body is local to it: defined in the current frame,
+     * with methods that close over it, and parents found by name there.
+     */
+    visitClass(node: Class): ExecutionCommand {
+      const runtimeClass = buildClass(node, this.context).withScope(this.context.env);
+      this.context.define(node.identifier.value, runtimeClass);
+      return new StepCommand(runtimeClass);
+    }
     visitObject(node: Object): ExecutionCommand {
       const identifier = node.identifier.value;
       const collector = new OOPCollector(this.context);
@@ -256,6 +292,7 @@ export function StatementEvaluator<
       )
         .withConstantFields(collector.constantFields)
         .withMixins(node.includes.map((mixin) => mixin.value));
+      runtimeObject.scope = this.context.env;
 
       // Inherited initializers first, then the object's own ones, which
       // override inherited fields with the same name.

@@ -1,6 +1,6 @@
 import { ExecutionCommand } from "../../components/kernel/commands.js";
 import { InterpreterError } from "../../errors.js";
-import { boolean, error, raise } from "../../utils.js";
+import { boolean, error, raise, type EnvStack } from "../../utils.js";
 import { YuValue } from "../YuValue.js";
 import { RuntimeFunction } from "./RuntimeFunction.js";
 import { RuntimeObject } from "./RuntimeObject.js";
@@ -17,6 +17,17 @@ export class RuntimeClass extends YuValue {
 
   /** Methods the class itself understands, keyed `selector/arity` like `methods`. */
   public classMethods: ReadonlyMap<string, RuntimeFunction> = new Map();
+
+  /**
+   * Where the class was declared, so its superclass and mixins are found by
+   * name there, not wherever a message reaches it. Unset for a global class.
+   */
+  public scope?: EnvStack;
+
+  public withScope(scope: EnvStack): this {
+    this.scope = scope;
+    return this;
+  }
 
   public withClassMethods(methods: ReadonlyMap<string, RuntimeFunction>): this {
     this.classMethods = methods;
@@ -57,12 +68,14 @@ export class RuntimeClass extends YuValue {
         "[ObjectRuntime]",
         `Cannot instantiate abstract class ${this.identifier}`,
       );
-    return new RuntimeObject(
+    const instance = new RuntimeObject(
       identifier,
       this.identifier,
       new Map(this.fields),
       new Map(),
     );
+    instance.scope = this.scope;
+    return instance;
   }
 
   public toJSON(): unknown {

@@ -67,6 +67,25 @@ class FunctionArityMismatch extends InterpreterError {
 }
 
 /**
+ * The runtime class of a `Class` node. Its methods close over the current
+ * environment, where it is being declared.
+ */
+export const buildClass = (node: Class, ctx: RuntimeContext): RuntimeClass => {
+  const collector = new OOPCollector(ctx);
+  node.expression.accept(collector);
+  return new RuntimeClass(
+    node.identifier.value,
+    collector.collectedFields,
+    collector.collectedMethods,
+    node.includes.map((symbol) => symbol.value),
+    node.extendsSymbol?.value,
+    collector.fieldInitializers,
+  )
+    .withConstantFields(collector.constantFields)
+    .withClassMethods(collector.collectedClassMethods);
+};
+
+/**
  * Builds the initial environment by collecting all top-level function declarations.
  * Each function captures a closure of the environment at its definition time,
  * allowing recursion by including itself in the closure.
@@ -152,27 +171,7 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     if (this.ctx.config.debug)
       console.log(`[EnvBuilder] Defining class: ${identifier}`);
 
-    const superclass = node.extendsSymbol?.value;
-    const mixins = node.includes.map((symbol) => symbol.value);
-
-    const collector = new OOPCollector(this.ctx);
-    node.expression.accept(collector);
-
-    const fields = collector.collectedFields;
-    const methods = collector.collectedMethods;
-
-    const runtimeClass = new RuntimeClass(
-      identifier,
-      fields,
-      methods,
-      mixins,
-      superclass,
-      collector.fieldInitializers,
-    )
-      .withConstantFields(collector.constantFields)
-      .withClassMethods(collector.collectedClassMethods);
-
-    this.ctx.defineGlobal(identifier, runtimeClass);
+    this.ctx.defineGlobal(identifier, buildClass(node, this.ctx));
   }
   visitObject(node: Object): void {
     const identifier = node.identifier.value;

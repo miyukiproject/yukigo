@@ -11,7 +11,7 @@ import {
   Variable,
 } from "yukigo-ast";
 import type { Block, Expr, LocalVar, ReturnStmt, Stmt, TypeRef } from "../parser/syntax.js";
-import { loc, nil, seq, sym } from "./builders.js";
+import { block as blockOf, loc, nil, seq, sym } from "./builders.js";
 import { JavaUnsupported, type LoweringContext } from "./context.js";
 import { coerce, type Typed } from "./conversions.js";
 import { lowerDoWhile, lowerFor, lowerForEach, lowerSwitch, lowerTry, lowerWhile } from "./controlFlow.js";
@@ -20,11 +20,11 @@ import { describeType } from "./types.js";
 import { lowerIncrement } from "./unary.js";
 
 export const lowerBlock = (block: Block, ctx: LoweringContext): Sequence =>
-  ctx.scoped(() => seq(lowerStatements(block.statements, ctx), block.line));
+  ctx.scoped(() => blockOf(lowerStatements(block.statements, ctx), block.line));
 
 /** A statement as a single node: a branch or a loop body. */
 export const lowerBody = (stmt: Stmt, ctx: LoweringContext): Sequence =>
-  stmt.kind === "Block" ? lowerBlock(stmt, ctx) : ctx.scoped(() => seq(lowerStatement(stmt, ctx), stmt.line));
+  stmt.kind === "Block" ? lowerBlock(stmt, ctx) : ctx.scoped(() => blockOf(lowerStatement(stmt, ctx), stmt.line));
 
 /** An expression used as a statement: `x++` needs no old value there. */
 export const lowerStatementExpression = (expr: Expr, ctx: LoweringContext): Statement =>
