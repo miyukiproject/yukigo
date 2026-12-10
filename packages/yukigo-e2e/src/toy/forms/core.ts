@@ -8,6 +8,7 @@ import {
   ConsExpression,
   ComparisonOperation,
   type ComparisonOperatorType,
+  EntryPoint,
   Equation,
   type Expression,
   Function,
@@ -21,6 +22,7 @@ import {
   RangeExpression,
   Return,
   SimpleType,
+  SymbolPrimitive,
   Try,
   TypePattern,
   UnguardedBody,
@@ -172,6 +174,7 @@ export const CORE_FORMS: Record<string, Form> = {
     const otherwise = optional(args, 2, ctx, emptySequence);
     return new If(ctx.expression(args[0]), ctx.expression(args[1]), otherwise);
   },
+  main: (args, _form, ctx) => new EntryPoint(new SymbolPrimitive("main"), ctx.sequence(args)),
   range: (args, form, ctx) => {
     checkArity(args, form, 1, 2);
     const end = args.length > 1 ? ctx.expression(args[1]) : undefined;

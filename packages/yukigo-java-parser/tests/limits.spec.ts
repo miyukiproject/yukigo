@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { evaluate, method, runTests } from "./helpers.js";
+import { evaluate, method, runTests, runThenEvaluate } from "./helpers.js";
 
 /**
  * Java programs the core cannot run yet. Each test states what Java does and
@@ -89,9 +89,11 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate(program, "new C().seen()"), 0);
   });
 
-  // G1: no entry point; main is an ordinary static method nobody calls.
-  it.skip("runs public static void main", () => {
-    assert.equal(evaluate("public class Main { static int ran = 0; public static void main(String[] args) { ran = 1; } }", "Main.ran"), 1);
+  // G1, fixed: main is the program's entry point.
+  it("runs public static void main", () => {
+    const program = "public class Main { static int ran = 0; public static void main(String[] args) { ran = 1; } }";
+    assert.equal(evaluate(program, "Main.ran"), 0);
+    assert.equal(runThenEvaluate(program, "Main.ran"), 1);
   });
 
   // J6 (M): unbounded recursion has no depth limit, so it never ends in a StackOverflowError (it did not stop within 60 s).

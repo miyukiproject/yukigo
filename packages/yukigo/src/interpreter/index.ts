@@ -6,6 +6,7 @@ import {
 import { YukigoKernel } from "./components/kernel/index.js";
 import { EvalCommand } from "./components/kernel/commands.js";
 import { YuValue } from "./primitives/index.js";
+import { InterpreterError } from "./errors.js";
 import { InterpreterConfig } from "../utils/helpers.js";
 import { InterpreterVisitor } from "./components/evaluators/index.js";
 import {
@@ -89,6 +90,19 @@ export class Interpreter {
     const outputMode = this.context.config.outputMode;
     const kernel = new YukigoKernel(visitor, outputMode);
     return kernel.run(new EvalCommand(expr));
+  }
+
+  /**
+   * Runs the program's entry point in the global environment, after every
+   * declaration is defined, and answers its value: what a `return` in it
+   * gives, or nil.
+   */
+  public run(): YuValue {
+    const entryPoint = this.context.entryPoint;
+    if (entryPoint === undefined) {
+      throw new InterpreterError("Run", "The program has no entry point");
+    }
+    return this.evaluate(entryPoint.expression);
   }
 
   public getContext(): RuntimeContext {

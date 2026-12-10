@@ -1,4 +1,5 @@
 import { FunctionRuntime } from "./runtimes/FunctionRuntime.js";
+import type { EntryPoint } from "yukigo-ast";
 import { LazyRuntime } from "./runtimes/LazyRuntime.js";
 import { ObjectRuntime } from "./runtimes/ObjectRuntime.js";
 import {
@@ -77,6 +78,8 @@ export interface LogicState {
 export class RuntimeContext {
   public readonly config: InterpreterConfig = DefaultConfiguration;
   public env: EnvStack;
+  /** Where `Interpreter.run` starts, if the program declares one. */
+  public entryPoint?: EntryPoint;
   public lazyRuntime: LazyRuntime;
   public funcRuntime: FunctionRuntime;
   public objRuntime: ObjectRuntime;

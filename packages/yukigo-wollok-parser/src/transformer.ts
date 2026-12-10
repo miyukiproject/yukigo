@@ -521,8 +521,10 @@ export class WollokToYukigoTransformer {
     return new Yu.StringPrimitive(String(val), loc);
   }
 
-  private visitProgram(node: Program): Yu.Sequence {
-    return this.visit(node.body);
+  /** A `program` is where `Interpreter.run` starts. */
+  private visitProgram(node: Program): Yu.EntryPoint {
+    const loc = mapLocation(node);
+    return new Yu.EntryPoint(new Yu.SymbolPrimitive(node.name, loc), this.visit(node.body), loc);
   }
 
   private visitDescribe(node: Describe): Yu.TestGroup {

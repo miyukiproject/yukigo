@@ -5,6 +5,13 @@ import { java } from "../src/index.js";
 export const evaluate = (program: string, expression: string): unknown =>
   new Interpreter(java, java.syntax.parse(program)).evaluate(java.syntax.parseExpression(expression)).toJSON();
 
+/** Runs a program's `main`, then evaluates a Java expression against it, as JSON. */
+export const runThenEvaluate = (program: string, expression: string): unknown => {
+  const interpreter = new Interpreter(java, java.syntax.parse(program));
+  interpreter.run();
+  return interpreter.evaluate(java.syntax.parseExpression(expression)).toJSON();
+};
+
 /** Evaluates several expressions against one run of a program, so static state carries over. */
 export const evaluateAll = (program: string, expressions: string[]): unknown[] => {
   const interpreter = new Interpreter(java, java.syntax.parse(program));

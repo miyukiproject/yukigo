@@ -3,6 +3,7 @@ import {
   ASTNode,
   Attribute,
   Class,
+  EntryPoint,
   Fact,
   Function,
   Method,
@@ -102,6 +103,18 @@ export class EnvBuilderVisitor extends TraverseVisitor {
 
   visitSequence(node: Sequence): void {
     for (const stmt of node.statements) stmt.accept(this);
+  }
+
+  /** Recorded for `Interpreter.run`, not run: a program has at most one. */
+  visitEntryPoint(node: EntryPoint): void {
+    const previous = this.ctx.entryPoint;
+    if (previous !== undefined) {
+      throw new InterpreterError(
+        "EnvBuilder",
+        `A program has one entry point, but it declares '${previous.identifier.value}' and '${node.identifier.value}'`,
+      );
+    }
+    this.ctx.entryPoint = node;
   }
   visitFunction(node: Function): void {
     const name = node.identifier.value;
