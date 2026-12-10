@@ -46,15 +46,23 @@ import {
   symbolName,
 } from "../syntax.js";
 
-/** `(name (params...) body...)`, shared by functions and methods. */
+/**
+ * `(name (params...) body...)`, shared by functions and methods. The toy is a
+ * Lisp: a body answers its last expression, which the equation names as its
+ * return expression. A procedure (`answersLast` false) answers the unit value
+ * unless it returns.
+ */
 export const equation = (
   args: SExpr[],
   form: ListExpr,
   ctx: FormContext,
+  answersLast = true,
 ): Equation => {
   checkArity(args, form, 2, Infinity);
-  const body = new UnguardedBody(ctx.sequence(args.slice(2)));
-  return new Equation(parameters(args[1]), body);
+  const sequence = ctx.sequence(args.slice(2));
+  const last = sequence.statements.at(-1);
+  const returnExpr = answersLast && last !== undefined ? new Return(last as Expression) : undefined;
+  return new Equation(parameters(args[1], ctx), new UnguardedBody(sequence), returnExpr);
 };
 
 interface TryClauses {
@@ -152,11 +160,21 @@ export const CORE_FORMS: Record<string, Form> = {
   block: (args, _form, ctx) => new Sequence(ctx.sequence(args).statements, undefined, true),
   fun: (args, form, ctx) =>
     new Function(symbol(args[0], "a function name"), [equation(args, form, ctx)]),
+  "fun-cases": (args, form, ctx) => {
+    checkArity(args, form, 2, Infinity);
+    const name = symbol(args[0], "a function name");
+    const cases = args.slice(1).map((item) =>
+      item.kind === "list" ? equation([args[0], ...item.items], item, ctx) : fail("Expected a case ((params...) body...)", item),
+    );
+    return new Function(name, cases);
+  },
+  proc: (args, form, ctx) =>
+    new Function(symbol(args[0], "a procedure name"), [equation(args, form, ctx, false)]),
   "native-fun": (args, form) =>
     new Function(symbol(args[0], "a function name"), [nativeEquation(args, form)]),
   lambda: (args, form, ctx) => {
     checkArity(args, form, 1, Infinity);
-    return new Lambda(parameters(args[0]), ctx.sequence(args.slice(1)));
+    return new Lambda(parameters(args[0], ctx), ctx.sequence(args.slice(1)));
   },
   call: (args, form, ctx) => {
     checkArity(args, form, 1, Infinity);

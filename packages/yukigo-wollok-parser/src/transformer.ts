@@ -450,9 +450,12 @@ export class WollokToYukigoTransformer {
     return new Yu.UnguardedBody(bodySequence, mapLocation(body));
   }
 
-  private visitParameter(node: Parameter): Yu.VariablePattern {
+  /** A parameter; a variable-argument one (`xs...`) is a rest parameter. */
+  private visitParameter(node: Parameter): Yu.VariablePattern | Yu.RestPattern {
     const nameSymbol = new Yu.SymbolPrimitive(node.name, mapLocation(node));
-    return new Yu.VariablePattern(nameSymbol, mapLocation(node));
+    return node.isVarArg
+      ? new Yu.RestPattern(nameSymbol, mapLocation(node))
+      : new Yu.VariablePattern(nameSymbol, mapLocation(node));
   }
   private visitReturn(node: Return): Yu.Return {
     const value = node.value;

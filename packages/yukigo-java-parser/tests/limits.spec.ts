@@ -62,9 +62,10 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate(program, 'O.f(1) + O.f("a") + new O(1).k + new O("a").k'), "intstrintstr");
   });
 
-  // E1: no varargs.
-  it.skip("passes variable arguments", () => {
+  // E1, fixed: varargs is a rest parameter.
+  it("passes variable arguments", () => {
     assert.equal(evaluate("class V { static int count(int... xs) { return xs.length; } }", "V.count(1, 2, 3)"), 3);
+    assert.equal(evaluate("class V { static int count(String s, int... xs) { return xs.length; } }", "V.count(\"a\")"), 0);
   });
 
   // B5: nested classes become globals; an inner class sees no enclosing instance.

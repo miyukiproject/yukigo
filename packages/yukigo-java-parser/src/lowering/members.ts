@@ -14,6 +14,8 @@ import {
   type Statement,
   UnguardedBody,
   Variable,
+  type Pattern,
+  RestPattern,
   VariablePattern,
 } from "yukigo-ast";
 import type { FieldDecl, MethodDecl, Param } from "../parser/syntax.js";
@@ -23,13 +25,18 @@ import { staticFieldName, type LoweringContext } from "./context.js";
 import { lowerValue } from "./expression.js";
 import { lowerBlock } from "./statements.js";
 
-export const patternsOf = (params: Param[], ctx: LoweringContext): VariablePattern[] =>
+/** A method's parameters; varargs (`int... xs`) is a rest parameter, an array in the body. */
+export const patternsOf = (params: Param[], ctx: LoweringContext): Pattern[] =>
   params.map((p) => {
+    if (p.varargs) {
+      ctx.declare(p.name, { ...p.type, dims: p.type.dims + 1 });
+      return new RestPattern(sym(p.name));
+    }
     ctx.declare(p.name, p.type);
     return new VariablePattern(sym(p.name));
   });
 
-export const equation = (patterns: VariablePattern[], body: Sequence | NativeBody, line?: number): Equation =>
+export const equation = (patterns: Pattern[], body: Sequence | NativeBody, line?: number): Equation =>
   new Equation(patterns, body instanceof Sequence ? new UnguardedBody(body) : body, undefined, loc(line));
 
 const initialValue = (init: FieldDecl["declarators"][number]["init"], type: FieldDecl["type"], ctx: LoweringContext): Expression =>

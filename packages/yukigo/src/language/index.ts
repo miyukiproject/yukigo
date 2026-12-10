@@ -37,6 +37,11 @@ export interface LanguageSemantics {
    * `defaultMethodResolvers()`, the natives keyed `"<kind>.<selector>"` and nil answering nil.
    */
   methodResolvers?: MethodResolver[];
+  /**
+   * The language's unit value: what a function or method body that ends
+   * without `return` answers (Python `None`, Wollok `void`). Default: nil.
+   */
+  unit?: (ctx: RuntimeContext) => YuValue;
 }
 
 /** Everything the core needs to run programs of one language. */
@@ -111,6 +116,7 @@ const semanticsConfig = (
   operatorSelectors: semantics.operatorSelectors,
   numericPrecision: semantics.numericPrecision,
   methodResolvers: semantics.methodResolvers,
+  unit: semantics.unit,
 });
 
 const runConfig = (

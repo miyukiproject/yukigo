@@ -6,6 +6,7 @@ import {
   type RuntimeContext,
   YuString,
   type YuValue,
+  YuNil,
 } from "yukigo";
 import { YukigoWollokParser } from "./index.js";
 import { primitiveNatives, providers } from "./natives/providers.js";
@@ -73,6 +74,8 @@ export const wollok: LanguageDefinition = {
     operatorSelectors,
     numericPrecision,
     methodResolvers,
+    /** A method that ends without `return` answers the prelude's `void`. */
+    unit: (ctx) => (ctx.isDefined("void") ? ctx.lookup("void") : YuNil.getInstance()),
   },
   errors: { toLanguageValue: toWollokException },
 };

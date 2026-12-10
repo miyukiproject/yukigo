@@ -1,6 +1,8 @@
 import { expect } from "chai";
 import {
   ASTNode,
+  DefaultPattern,
+  RestPattern,
   Break,
   Case,
   Continue,
@@ -165,6 +167,17 @@ describe("AST", () => {
     it("serializes a block that opens a scope", () => {
       const block = new Sequence([], undefined, true);
       expect(block.toJSON()).to.include({ opensScope: true });
+    });
+  });
+  describe("Parameters", () => {
+    it("serializes a rest parameter", () => {
+      expect(new RestPattern(new SymbolPrimitive("xs")).toJSON()).to.deep.include({ type: "RestPattern" });
+    });
+
+    it("serializes a parameter with a default", () => {
+      const json = new DefaultPattern(new VariablePattern(new SymbolPrimitive("b")), new NumberPrimitive(2)).toJSON();
+      expect(json).to.include({ type: "DefaultPattern" });
+      expect(json).to.have.property("value");
     });
   });
 });

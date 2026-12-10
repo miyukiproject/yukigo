@@ -44,6 +44,8 @@ export const ExerciseFixtureSchema = z.object({
   resolvers: z.array(z.enum(["natives", "classes", "class-side", "toy"])).optional(),
   /** Toy only: for the "classes" resolver, the class each value kind maps to. */
   classOf: z.record(z.string(), z.string()).optional(),
+  /** Toy only: a string the language uses as its unit value, instead of nil. */
+  unit: z.string().optional(),
   /**
    * Interpreter options this fixture runs with, over its language's defaults.
    * Lets one program be checked under different semantic policies.

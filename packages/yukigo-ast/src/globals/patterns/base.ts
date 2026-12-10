@@ -17,7 +17,9 @@ type YukigoPattern =
   | ListBasedPatternKind
   | BinaryPatternKind
   | "WildcardPattern"
-  | "TypePattern";
+  | "TypePattern"
+  | "RestPattern"
+  | "DefaultPattern";
 
 export abstract class BasePattern extends ASTNode {
   protected abstract get jsonType(): YukigoPattern;

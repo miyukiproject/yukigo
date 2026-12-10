@@ -105,13 +105,11 @@ describe("EnvBuilderVisitor", () => {
       );
     });
 
-    it("should throw error if equations have different arity", () => {
-      const funcNode = makeFunc("badFunc", 1);
+    it("accepts equations of different arities", () => {
+      const funcNode = makeFunc("mixed", 1);
       funcNode.equations.push(makeEq(2));
 
-      expect(() => visitor.visitFunction(funcNode)).to.throw(
-        /must have the same arity/,
-      );
+      expect(() => visitor.visitFunction(funcNode)).not.to.throw();
     });
   });
 

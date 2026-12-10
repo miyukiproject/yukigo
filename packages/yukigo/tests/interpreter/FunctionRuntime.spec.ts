@@ -34,6 +34,8 @@ const varPat = (name: string) => new VariablePattern(symbol(name));
 
 const seq = (stmts: any[]) => new Sequence(stmts);
 const unguarded = (stmts: any[]) => new UnguardedBody(seq(stmts));
+/** A body that answers `value`. */
+const answers = (value: any) => unguarded([new Return(value)]);
 
 const makeRunFunc = (
   identifier: string,
@@ -59,11 +61,11 @@ describe("FunctionRuntime", () => {
     it("should match arguments to literal patterns", () => {
       const eq1: EquationRuntime = {
         patterns: [litPat(10)],
-        body: unguarded([str("ten")]),
+        body: answers(str("ten")),
       };
       const eq2: EquationRuntime = {
         patterns: [litPat(20)],
-        body: unguarded([str("twenty")]),
+        body: answers(str("twenty")),
       };
 
       const result = kernel.run(
@@ -76,7 +78,7 @@ describe("FunctionRuntime", () => {
     it("should throw error if no pattern matches (Non-exhaustive)", () => {
       const eq1: EquationRuntime = {
         patterns: [litPat(10)],
-        body: unguarded([str("ten")]),
+        body: answers(str("ten")),
       };
 
       expect(() => {
@@ -86,10 +88,10 @@ describe("FunctionRuntime", () => {
       }).to.throw(/Non-exhaustive patterns/);
     });
 
-    it("should skip equations with wrong arity (argument count)", () => {
+    it("raises an arity error when no equation takes the argument count", () => {
       const eq1: EquationRuntime = {
         patterns: [varPat("X")],
-        body: unguarded([str("one arg")]),
+        body: answers(str("one arg")),
       };
 
       expect(() => {
@@ -99,7 +101,7 @@ describe("FunctionRuntime", () => {
             new YuNumber(2),
           ]),
         );
-      }).to.throw(/Non-exhaustive patterns/);
+      }).to.throw(/\[Call\] 'f' takes 1 argument, got 2/);
     });
   });
 
@@ -107,7 +109,7 @@ describe("FunctionRuntime", () => {
     it("should bind variables to a new local scope", () => {
       const eq1: EquationRuntime = {
         patterns: [varPat("X")],
-        body: unguarded([num(500)]),
+        body: answers(num(500)),
       };
 
       const result = kernel.run(
@@ -171,7 +173,7 @@ describe("FunctionRuntime", () => {
 
       const eq2: EquationRuntime = {
         patterns: [varPat("_")],
-        body: unguarded([num(2)]),
+        body: answers(num(2)),
       };
 
       const result = kernel.run(
@@ -184,10 +186,23 @@ describe("FunctionRuntime", () => {
   });
 
   describe("Imperative Sequences & Returns", () => {
-    it("should return the value of the last statement implicitly", () => {
+    it("answers nil when the body ends without return", () => {
       const eq: EquationRuntime = {
         patterns: [],
         body: unguarded([num(10), num(20), num(30)]),
+      };
+
+      const result = kernel.run(
+        funcRuntime.apply(makeRunFunc("seq", 1, [eq]), []),
+      ) as YuValue;
+      expect(result.toJSON()).to.equal(null);
+    });
+
+    it("answers the last statement when the equation names its return expression", () => {
+      const eq: EquationRuntime = {
+        patterns: [],
+        body: unguarded([num(10), num(20), num(30)]),
+        returnExpr: num(30),
       };
 
       const result = kernel.run(

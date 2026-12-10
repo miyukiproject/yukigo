@@ -1,0 +1,51 @@
+[
+  {
+    "id": 57,
+    "guideId": 23,
+    "lesson": "a body without return answers the unit value (E3)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "; fun answers its last expression (the toy is a Lisp); proc answers the unit value unless it returns\n(proc noret () (var x 1) (+ x 41))\n(proc early (x) (if (> x 0) (return 1)) 2)\n(class Box (proc-method touch () (+ 1 1)))\n(fun lam () (var f (lambda (x) (+ x 1))) (return (call f 1)))\n(fun lamseq () (var f (lambda (x) (var y (* x 2)) (+ y 1))) (return (call f 2)))\n(fun lisp () (var x 1) (+ x 41))\n(fun branch (c) (return (if c 1 2)))\n",
+    "extra": null,
+    "test": "(test \"a function without return answers nil\" (assert-equals nil (call noret)))\n(test \"falling off after a branch answers nil\" (assert-equals nil (call early -1)))\n(test \"a return still answers its value\" (assert-equals 1 (call early 1)))\n(test \"a method without return answers nil\" (assert-equals nil (send (new Box) touch)))\n(test \"a lambda answers its body\" (assert-equals 2 (call lam)))\n(test \"a lambda body with statements answers its last one\" (assert-equals 5 (call lamseq)))\n(test \"a fun answers its last expression\" (assert-equals 42 (call lisp)))\n(test \"an if used as a value answers its branch\" (assert-equals 2 (call branch false)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 58,
+    "guideId": 23,
+    "lesson": "natives by holder and arity, and the language's unit value (E2)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(class Box (native-method size ()) (native-method size (k)) (native-method label ()) (native-method label (a b)))\n(native-fun triple (x))\n(native-fun missing (x))\n(proc nothing () (var x 1))\n(class Base (method greet () \"base\"))\n(class Sub :extends Base (method greet () (var f (lambda () (send super greet))) (call f)))\n",
+    "extra": null,
+    "test": "(test \"a top-level native is found by its name and arity\" (assert-equals 6 (call triple 2)))\n(test \"natives overloaded by arity\" (assert-equals (list \"size/0\" \"size/1 3\") (list (send (new Box) size) (send (new Box) size 3))))\n(test \"a native registered without arity takes any\" (assert-equals (list \"any arity\" \"any arity\") (list (send (new Box) label) (send (new Box) label 1 2))))\n(test \"a native with no implementation answers the unit value\" (assert-equals \"nothing\" (call missing 1)))\n(test \"a body without return answers the language's unit value\" (assert-equals \"nothing\" (call nothing)))\n(test \"super from a closure inside a method finds the method's class\" (assert-equals \"base\" (send (new Sub) greet)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "unit": "nothing"
+  },
+  {
+    "id": 59,
+    "guideId": 23,
+    "lesson": "arity: a wrong count says so, and equations may differ in arity (E1)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(fun add (a b) (+ a b))\n(fun-cases area ((r) (* 3 (* r r))) ((w h) (* w h)))\n(fun fewer () (var caught nil) (try (call add 1) (catch e (set caught e))) caught)\n(fun more () (var caught nil) (try (call add 1 2 3) (catch e (set caught e))) caught)\n(fun lambda-count () (var caught nil) (try (seq (var f (lambda (x) x)) (call f)) (catch e (set caught e))) caught)\n",
+    "extra": null,
+    "test": "(test \"too few arguments raise an arity error\" (assert-equals \"toy error: Call\" (call fewer)))\n(test \"too many arguments raise an arity error\" (assert-equals \"toy error: Call\" (call more)))\n(test \"a lambda checks its arity too\" (assert-equals \"toy error: Call\" (call lambda-count)))\n(test \"equations of different arities in one function\" (assert-equals (list 3 6) (list (call area 1) (call area 2 3))))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 60,
+    "guideId": 23,
+    "lesson": "rest parameters, defaults and named arguments (E1)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(fun count ((rest xs)) xs)\n(fun tail (a (rest xs)) (list a xs))\n(fun greet (name (default greeting \"hi\")) (list greeting name))\n(fun box (w (default h w)) (* w h))\n(fun point ((default x 0) (default y 0)) (list x y))\n(class Bag (method total ((rest xs)) xs) (method total () -1))\n(class Pair (field a nil) (field b nil) (constructor (x (default y 9)) (set a x) (set b y)) (method both () (list a b)))\n(fun unknown () (var caught nil) (try (call point (arg z 1)) (catch e (set caught e))) caught)\n(fun twice () (var caught nil) (try (call point 1 (arg x 2)) (catch e (set caught e))) caught)\n(fun missing () (var caught nil) (try (call tail) (catch e (set caught e))) caught)\n",
+    "extra": null,
+    "test": "(test \"a rest parameter with no extra arguments\" (assert-equals (list) (call count)))\n(test \"a rest parameter with several\" (assert-equals (list 1 2 3) (call count 1 2 3)))\n(test \"a rest parameter after a fixed one\" (assert-equals (list 1 (list 2 3)) (call tail 1 2 3)))\n(test \"a default left out\" (assert-equals (list \"hi\" \"ana\") (call greet \"ana\")))\n(test \"a default given\" (assert-equals (list \"hello\" \"ana\") (call greet \"ana\" \"hello\")))\n(test \"a default reads an earlier parameter\" (assert-equals 9 (call box 3)))\n(test \"named arguments, out of order\" (assert-equals (list 1 2) (call point (arg y 2) (arg x 1))))\n(test \"a named argument skips a default\" (assert-equals (list 0 5) (call point (arg y 5))))\n(test \"an unknown named argument raises\" (assert-equals \"toy error: Call\" (call unknown)))\n(test \"an argument given twice raises\" (assert-equals \"toy error: Call\" (call twice)))\n(test \"a missing required argument raises\" (assert-equals \"toy error: Call\" (call missing)))\n(test \"a method with a rest parameter, beside an exact overload\" (assert-equals (list -1 (list 1 2)) (list (send (new Bag) total) (send (new Bag) total 1 2))))\n(test \"a constructor with a default\" (assert-equals (list 1 9) (send (new Pair 1) both)))\n",
+    "expectations": [],
+    "mapErrors": true
+  }
+]

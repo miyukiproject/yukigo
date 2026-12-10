@@ -15,7 +15,10 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(seq e...)` | `Sequence` |
 | `(block e...)` | `Sequence` with `opensScope`: what it declares ends with it |
 | `(main body...)` | `EntryPoint` named `main`, which `Interpreter.run` runs |
-| `(fun name (params...) body...)` | `Function` with one `Equation` |
+| `(fun name (params...) body...)` | `Function` with one `Equation`, answering its last expression (its `returnExpr`) |
+| `(fun-cases name ((params...) body...)...)` | `Function` with one `Equation` per case, each answering its last expression |
+| `(default name e)`, `(rest name)` in a parameter list | `DefaultPattern` (a `VariablePattern` with a default) and, last, `RestPattern` |
+| `(proc name (params...) body...)` | `Function` whose body answers the unit value unless it returns |
 | `(native-fun name (params...) ["key"])` | `Function` with one `Equation` whose body is a `NativeBody` (with `key` as its `name`) |
 | `(lambda (params...) body...)` | `Lambda` |
 | `(call name args...)` | `Call` |
@@ -38,7 +41,8 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(class name [:extends super] [:includes (mixin...)] members...)` | `Class` (`includes` in lookup order) |
 | `(field name [e])` | `Attribute` |
 | `(const-field name [e])` | `Attribute` with `constant` |
-| `(method name (params...) body...)` | `Method` with one `Equation` |
+| `(method name (params...) body...)` | `Method` with one `Equation`, answering its last expression |
+| `(proc-method name (params...) body...)` | `Method` whose body answers the unit value unless it returns |
 | `(native-method name (params...) ["key"])` | `Method` with a `NativeBody`, as `native-fun` |
 | `(static-method name (params...) body...)` | `Method` with `isStatic`: a class-side method |
 | `(constructor (params...) body...)` | `ObjectConstructor` with one `Equation` |

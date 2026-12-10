@@ -130,6 +130,12 @@ class PatternToTermVisitor implements PatternVisitor<LogicTerm> {
       "TypePattern not supported in logic engine yet",
     );
   }
+  visitRestPattern(): LogicTerm {
+    throw new InterpreterError("Logic", "RestPattern is not a logic term");
+  }
+  visitDefaultPattern(): LogicTerm {
+    throw new InterpreterError("Logic", "DefaultPattern is not a logic term");
+  }
   visitApplicationPattern(node: any): LogicTerm {
     return new CompoundTerm(
       node.identifier.value,

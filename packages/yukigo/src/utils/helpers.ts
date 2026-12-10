@@ -1,3 +1,5 @@
+import type { RuntimeContext } from "../interpreter/components/RuntimeContext.js";
+import type { YuValue } from "../interpreter/primitives/index.js";
 import { parseDocument } from "yaml";
 import {
   InspectionRule,
@@ -62,6 +64,11 @@ export interface InterpreterConfig {
    * `defaultMethodResolvers()`: the natives, and nil answering nil.
    */
   methodResolvers?: MethodResolver[];
+  /**
+   * The value a body that ends without `return` answers, and a native with no
+   * implementation. Unset answers nil.
+   */
+  unit?: (ctx: RuntimeContext) => YuValue;
 }
 
 const NEGATION_PREFIXES = new Set(["Not", "Except"]);

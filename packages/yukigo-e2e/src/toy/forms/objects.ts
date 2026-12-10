@@ -22,7 +22,7 @@ import { equation } from "./core.js";
 const constructorForm: Form = (args, form, ctx) => {
   checkArity(args, form, 1, Infinity);
   const body = new UnguardedBody(ctx.sequence(args.slice(1)));
-  return new ObjectConstructor([new Equation(parameters(args[0]), body)]);
+  return new ObjectConstructor([new Equation(parameters(args[0], ctx), body)]);
 };
 
 /** What a class or an object declares before its members. */
@@ -92,6 +92,8 @@ export const OBJECT_FORMS: Record<string, Form> = {
   },
   method: (args, form, ctx) =>
     new Method(symbol(args[0], "a method name"), [equation(args, form, ctx)]),
+  "proc-method": (args, form, ctx) =>
+    new Method(symbol(args[0], "a method name"), [equation(args, form, ctx, false)]),
   "static-method": (args, form, ctx) =>
     new Method(symbol(args[0], "a method name"), [equation(args, form, ctx)], undefined, false, true),
   "native-method": (args, form) =>

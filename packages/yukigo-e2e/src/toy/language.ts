@@ -27,6 +27,10 @@ const NATIVES: ReadonlyMap<string, NativeExtension> = new Map<string, NativeExte
         isRuntimeObject(self) ? (self.fields.get("content") ?? YuNil.getInstance()) : YuNil.getInstance(),
       ),
   ],
+  ["Box.size/0", () => new StepCommand(new YuString("size/0"))],
+  ["Box.size/1", (_self, args) => new StepCommand(new YuString(`size/1 ${String(args[0].toJSON())}`))],
+  ["Box.label", () => new StepCommand(new YuString("any arity"))],
+  ["triple/1", (_self, args) => new StepCommand(new YuNumber(Number(args[0].toJSON()) * 3))],
   ["Number.negated", (self) => new StepCommand(new YuNumber(-Number(self.toJSON())))],
 ]);
 
@@ -60,9 +64,11 @@ export interface ToyOptions {
   resolvers?: (keyof typeof RESOLVERS)[];
   /** For the "classes" resolver, the class each value kind maps to. */
   classOf?: Record<string, string>;
+  /** A string the language answers as its unit value. Unset leaves nil. */
+  unit?: string;
 }
 
-export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classOf = {} }: ToyOptions = {}): LanguageDefinition {
+export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classOf = {}, unit }: ToyOptions = {}): LanguageDefinition {
   const parser = new ToyParser();
   return {
     contract: 1,
@@ -76,6 +82,7 @@ export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classO
       evaluation: "strict",
       mutability: true,
       ...(resolvers && { methodResolvers: resolvers.map((name) => RESOLVERS[name](classOf)) }),
+      ...(unit !== undefined && { unit: () => new YuString(unit) }),
     },
     ...(mapErrors && {
       errors: { toLanguageValue: (error) => new YuString(`toy error: ${error.context}`) },

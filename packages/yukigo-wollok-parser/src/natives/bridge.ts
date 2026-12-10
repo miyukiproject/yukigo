@@ -37,13 +37,6 @@ import {
 type NativeFunction = (this: NativeContext, ...args: any[]) => Generator;
 export type NativeSpecs = Record<string, Record<string, NativeFunction>>;
 
-function voidValue(ctx: RuntimeContext): YuValue {
-  try {
-    return ctx.lookup("void");
-  } catch {
-    return YuNil.getInstance();
-  }
-}
 
 const FROM_JAVASCRIPT: Partial<Record<string, (value: unknown) => YuValue>> = {
   number: (value) => new YuNumber(value as number),
@@ -160,7 +153,7 @@ class NativeContext {
       return raw;
     }
     if (raw === null || raw === undefined) {
-      return voidValue(this.ctx);
+      return this.ctx.funcRuntime.unit();
     }
     const create = FROM_JAVASCRIPT[typeof raw];
     if (create === undefined) {

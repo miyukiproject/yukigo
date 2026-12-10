@@ -27,6 +27,7 @@ import {
   UnguardedBody,
   VariablePattern,
   TypeCast,
+  NamedArgument,
 } from "yukigo-ast";
 import {
   BindCommand,
@@ -44,7 +45,7 @@ import {
   RuntimeClass,
   RuntimeFunction,
 } from "../../primitives/index.js";
-import { boolean, EnvStack, isTrue } from "../../utils.js";
+import { boolean, EnvStack, error, isTrue, raise } from "../../utils.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
 import {
   getClassFields,
@@ -127,22 +128,36 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       };
       return evaluateNext(0);
     }
+    /** A call: positional arguments in order, then `NamedArgument`s by parameter name. */
     visitCall(node: Call): ExecutionCommand {
       return new BindCommand(this.evaluate(node.callee), (callee) => {
         const args: YuValue[] = [];
+        const named = new Map<string, YuValue>();
         const evaluateArgs = (index: number): ExecutionCommand => {
-          if (index < node.args.length)
-            return new BindCommand(this.evaluate(node.args[index]), (val) => {
+          if (index < node.args.length) {
+            const arg = node.args[index];
+            if (arg instanceof NamedArgument || arg.constructor.name === "NamedArgument") {
+              const namedArg = arg as NamedArgument;
+              const name = namedArg.identifier.value;
+              if (named.has(name))
+                return raise(error("Call", `'${callee instanceof RuntimeFunction ? callee.name : "call"}' got '${name}' twice`));
+              return new BindCommand(this.evaluate(namedArg.expression), (val) => {
+                named.set(name, val);
+                return evaluateArgs(index + 1);
+              });
+            }
+            return new BindCommand(this.evaluate(arg), (val) => {
               args.push(val);
               return evaluateArgs(index + 1);
             });
+          }
 
           if (!(callee instanceof RuntimeFunction))
             return new FailCommand(
               new InterpreterError("Call", "Target is not a function"),
             );
 
-          return this.context.funcRuntime.apply(callee, args);
+          return this.context.funcRuntime.apply(callee, args, named.size > 0 ? named : undefined);
         };
         return evaluateArgs(0);
       });

@@ -1,3 +1,4 @@
+import { methodForKey } from "./arity.js";
 import { InterpreterError } from "../../errors.js";
 import {
   YuValue,
@@ -125,7 +126,7 @@ export class ObjectRuntime {
       definitionEnv,
       this.constantFieldsOf(receiver),
     );
-    return this.context.funcRuntime.apply(match.method.withClosure(scope), args);
+    return this.context.funcRuntime.apply(match.method.withClosure(scope, match.holder), args);
   }
 
   /**
@@ -193,7 +194,7 @@ export class ObjectRuntime {
       [RECEIVER_CLASS, match.receiverClass],
     ]);
     const scope = { head: context, tail: definitionEnv };
-    return this.context.funcRuntime.apply(match.method.withClosure(scope), args);
+    return this.context.funcRuntime.apply(match.method.withClosure(scope, match.holder), args);
   }
 
   /**
@@ -230,7 +231,7 @@ export class ObjectRuntime {
     if (holder === undefined) {
       return "none";
     }
-    const method = holder.methods.get(constructorKey(arity));
+    const method = methodForKey(holder.methods, constructorKey(arity));
     return method === undefined ? undefined : { method, holder };
   }
 
@@ -371,8 +372,11 @@ export class ObjectRuntime {
   }
 
   private findClassMethodIn(chain: RuntimeClass[], key: string): OOPMatch | undefined {
-    const holder = chain.find((cls) => cls.classMethods.has(key));
-    return holder && { method: holder.classMethods.get(key)!, holder };
+    for (const holder of chain) {
+      const method = methodForKey(holder.classMethods, key);
+      if (method !== undefined) return { method, holder };
+    }
+    return undefined;
   }
 
   /** `cls`, then its superclass, and so on. */
@@ -404,7 +408,7 @@ export class ObjectRuntime {
       [CLASS_SIDE, new YuBoolean(true)],
     ]);
     return this.context.funcRuntime.apply(
-      match.method.withClosure({ head: context, tail: definitionEnv }),
+      match.method.withClosure({ head: context, tail: definitionEnv }, match.holder),
       args,
     );
   }
@@ -469,12 +473,11 @@ export class ObjectRuntime {
     chain: Array<OOPEntity>,
     methodName: string,
   ): OOPMatch | undefined {
-    const match = chain.find((def) => def.methods.has(methodName));
-    if (!match) return undefined;
-    return {
-      method: match.methods.get(methodName)!,
-      holder: match,
-    };
+    for (const holder of chain) {
+      const method = methodForKey(holder.methods, methodName);
+      if (method !== undefined) return { method, holder };
+    }
+    return undefined;
   }
 
   /**

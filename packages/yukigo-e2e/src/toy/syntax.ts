@@ -3,8 +3,11 @@
  * arguments and the checks every form uses to reject malformed input.
  */
 import {
+  DefaultPattern,
   Equation,
   NativeBody,
+  RestPattern,
+  type Pattern,
   Sequence,
   SymbolPrimitive,
   VariablePattern,
@@ -34,9 +37,21 @@ export const symbolName = (expr: SExpr, what: string): string =>
 export const symbol = (expr: SExpr, what: string): SymbolPrimitive =>
   new SymbolPrimitive(symbolName(expr, what));
 
-export const parameters = (expr: SExpr): VariablePattern[] =>
+/** A parameter: `name`, `(default name e)` or, last, `(rest name)`. */
+const parameter = (expr: SExpr, ctx?: FormContext): Pattern => {
+  if (expr.kind !== "list") return new VariablePattern(symbol(expr, "a parameter name"));
+  const [head, name, value] = expr.items;
+  const kind = head && symbolName(head, "default or rest");
+  if (kind === "rest" && expr.items.length === 2) return new RestPattern(symbol(name, "a parameter name"));
+  if (kind === "default" && expr.items.length === 3 && ctx !== undefined) {
+    return new DefaultPattern(new VariablePattern(symbol(name, "a parameter name")), ctx.expression(value));
+  }
+  return fail("Expected a parameter, (default name e) or (rest name)", expr);
+};
+
+export const parameters = (expr: SExpr, ctx?: FormContext): Pattern[] =>
   expr.kind === "list"
-    ? expr.items.map((p) => new VariablePattern(symbol(p, "a parameter name")))
+    ? expr.items.map((p) => parameter(p, ctx))
     : fail("Expected a parameter list", expr);
 
 const describeArity = (min: number, max: number): string => {

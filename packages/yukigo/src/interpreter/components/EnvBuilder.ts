@@ -57,15 +57,6 @@ class FunctionWithNoEquations extends InterpreterError {
   }
 }
 
-class FunctionArityMismatch extends InterpreterError {
-  constructor(identifier: string) {
-    super(
-      "[EnvBuilder]",
-      `All equations of ${identifier} must have the same arity`,
-    );
-  }
-}
-
 /**
  * The runtime class of a `Class` node. Its methods close over the current
  * environment, where it is being declared.
@@ -145,12 +136,10 @@ export class EnvBuilderVisitor extends TraverseVisitor {
 
     const arity = node.equations[0].patterns.length;
 
-    if (node.equations.some((eq) => eq.patterns.length !== arity))
-      throw new FunctionArityMismatch(name);
-
     const equations: EquationRuntime[] = node.equations.map((eq) => ({
       patterns: eq.patterns,
       body: eq.body,
+      returnExpr: eq.returnExpr,
     }));
 
     const runtimeFunc = new RuntimeFunction(

@@ -4,7 +4,7 @@ import { BasePattern } from "./base.js";
 import type { AsPattern, ConsPattern } from "./binary.js";
 import type { ListPattern, TuplePattern, UnionPattern } from "./list-based.js";
 import type { LiteralPattern, VariablePattern } from "./named.js";
-import type { TypePattern, WildcardPattern } from "./special.js";
+import type { DefaultPattern, RestPattern, TypePattern, WildcardPattern } from "./special.js";
 
 export type Pattern =
   | VariablePattern
@@ -18,7 +18,9 @@ export type Pattern =
   | ConstructorPattern
   | UnionPattern
   | ConsPattern
-  | TypePattern;
+  | TypePattern
+  | RestPattern
+  | DefaultPattern;
 
 export function isPattern(node: ASTNode): node is Pattern {
   return node instanceof BasePattern;

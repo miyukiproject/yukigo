@@ -1,3 +1,4 @@
+import { type Assignment, arityError, assignArguments } from "./arity.js";
 import {
   Sequence,
   Function,
@@ -5,10 +6,12 @@ import {
   UnguardedBody,
   Visitor,
   GuardedExpression,
+  DefaultPattern,
+  type Pattern,
 } from "yukigo-ast";
 import { Bindings } from "../../index.js";
 import { PatternMatcher } from "../PatternMatcher.js";
-import { boolean, PrimitiveThunk, isTrue, raise, error } from "../../utils.js";
+import { boolean, type EnvStack, PrimitiveThunk, isTrue, raise, error } from "../../utils.js";
 import { InterpreterError } from "../../errors.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
 import { EvaluatorFactory, RuntimeContext } from "../RuntimeContext.js";
@@ -31,7 +34,7 @@ import {
   isRuntimeFunction,
   EquationRuntime,
   YuNil,
-  RuntimeClass,
+  YuArray,
 } from "../../primitives/index.js";
 
 class NonExhaustivePatterns extends InterpreterError {
@@ -43,11 +46,26 @@ class NonExhaustivePatterns extends InterpreterError {
 export class FunctionRuntime {
   constructor(private context: RuntimeContext) {}
 
-  public apply(func: RuntimeFunction, args: YuValue[]): ExecutionCommand {
+  /**
+   * Applies `func` to positional `args` and, by parameter name, `named` ones.
+   * A call no equation fits (a count, or a named argument, that none takes)
+   * raises an arity error; one that fits but whose patterns do not match,
+   * `Non-exhaustive patterns`.
+   */
+  public apply(
+    func: RuntimeFunction,
+    args: YuValue[],
+    named?: ReadonlyMap<string, YuValue>,
+  ): ExecutionCommand {
     const funcName = func.identifier;
     const selfContext = this.context;
     const equations = func.equations;
     const oldEnv = this.context.env;
+
+    const assignments = equations.map((eq) => assignArguments(eq.patterns, args, named));
+    if (!assignments.some((a) => typeof a === "object")) {
+      return raise(arityError(func.name, equations, args, named));
+    }
 
     const tryNextEquation = (eqIndex: number): ExecutionCommand => {
       if (eqIndex >= equations.length) {
@@ -56,13 +74,14 @@ export class FunctionRuntime {
       }
 
       const eq = equations[eqIndex];
-      if (eq.patterns.length !== args.length)
+      const assignment = assignments[eqIndex];
+      if (typeof assignment !== "object")
         return tryNextEquation(eqIndex + 1);
 
       const bindings: Bindings = [];
 
       return new BindCommand(
-        this.patternsMatch(eq, args, bindings),
+        this.patternsMatch(assignment, bindings, func.closure ?? oldEnv),
         (matchRes) => {
           if (!isTrue(matchRes)) { 
             return tryNextEquation(eqIndex + 1);
@@ -121,15 +140,14 @@ export class FunctionRuntime {
                   b.sequence,
                   this.context,
                   evaluatorFactory,
+                  eq.returnExpr !== undefined,
                 ),
                 nextWithEnvRestore,
               );
             },
 
             visitNativeBody: (b: NativeBody) => {
-              const nativeImpl = this.context.config.nativeProviders.get(
-                this.nativeKey(b, funcName),
-              );
+              const nativeImpl = this.findNative(b, func, args.length);
 
               if (nativeImpl) {
                 const capturedContext = this.context.clone();
@@ -139,8 +157,7 @@ export class FunctionRuntime {
                 );
               }
 
-              const voidObj = this.context.lookup("void");
-              return nextWithEnvRestore(voidObj ?? YuNil.getInstance());
+              return nextWithEnvRestore(this.unit());
             },
             fallback: (node) => {
               return new RaiseCommand(
@@ -200,18 +217,18 @@ export class FunctionRuntime {
   }
 
   /**
-   * The key a native body is looked up by: its own name if the language gave
-   * one, `Class.method` inside a class, and the function's name otherwise.
+   * The native a body runs: the one registered under the body's own name if
+   * the language gave one. Otherwise the key is `Holder.method` in a method
+   * and the function's name outside one, tried first with the arity
+   * (`Holder.method/2`), so a language can register natives per arity.
    */
-  private nativeKey(body: NativeBody, funcName = "<anonymous>"): string {
+  private findNative(body: NativeBody, func: RuntimeFunction, arity: number) {
+    const natives = this.context.config.nativeProviders;
     if (body.name !== undefined) {
-      return body.name;
+      return natives.get(body.name);
     }
-    if (!this.context.isDefined("__CONTEXT_CLASS__")) {
-      return funcName;
-    }
-    const holder = this.context.lookup("__CONTEXT_CLASS__") as RuntimeClass;
-    return `${holder.identifier}.${funcName}`;
+    const key = func.holder ? `${func.holder.identifier}.${func.name}` : func.name;
+    return natives.get(`${key}/${arity}`) ?? natives.get(key);
   }
 
   /** The receiver a native gets: `self` in a method, nil in a function. */
@@ -221,29 +238,68 @@ export class FunctionRuntime {
       : YuNil.getInstance();
   }
 
+  /**
+   * Matches each parameter against what the call gives it, in order. A
+   * parameter left out evaluates its default first, where the function was
+   * defined and with the parameters before it bound. A rest parameter binds
+   * the remaining arguments as a list.
+   */
   private patternsMatch(
-    eq: EquationRuntime,
-    args: YuValue[],
+    assignment: Assignment,
     bindings: Bindings,
+    definitionEnv: EnvStack,
   ): ExecutionCommand {
+    const { slots, fixed, rest } = assignment;
+    const match = (pattern: Pattern, value: YuValue, index: number) =>
+      new BindCommand(pattern.accept(new PatternMatcher(value, bindings, this.context)), (res) =>
+        isTrue(res) ? matchNext(index + 1) : boolean(false),
+      );
     const matchNext = (index: number): ExecutionCommand => {
-      if (index >= args.length) return boolean(true);
-
-      const matcher = new PatternMatcher(args[index], bindings, this.context);
-
-      return new BindCommand(eq.patterns[index].accept(matcher), (res) => {
-        if (!isTrue(res)) return boolean(false);
-        return matchNext(index + 1);
-      });
+      if (index >= slots.length) {
+        if (rest !== undefined) bindings.push([rest.pattern.name.value, new YuArray(rest.values)]);
+        return boolean(true);
+      }
+      const slot = slots[index];
+      const pattern = fixed[index];
+      const inner = pattern instanceof DefaultPattern ? pattern.pattern : pattern;
+      if ("value" in slot) return match(inner, slot.value, index);
+      return new BindCommand(this.evaluateDefault(slot.default, bindings, definitionEnv), (value) =>
+        match(inner, value, index),
+      );
     };
-
     return matchNext(0);
   }
 
+  private evaluateDefault(
+    pattern: DefaultPattern,
+    bindings: Bindings,
+    definitionEnv: EnvStack,
+  ): ExecutionCommand {
+    const saved = this.context.env;
+    this.context.setEnv(definitionEnv);
+    this.context.pushEnv(new Map(bindings));
+    const evaluator = this.context.evaluatorFactory!(this.context);
+    return new BindCommand(evaluator.evaluate(pattern.value), (value) => {
+      this.context.setEnv(saved);
+      return new StepCommand(value);
+    });
+  }
+
+  /** The language's unit value (nil unless the language sets one). */
+  public unit(): YuValue {
+    return this.context.config.unit?.(this.context) ?? YuNil.getInstance();
+  }
+
+  /**
+   * Runs a body. One that ends without `return` answers the unit value, unless
+   * its equation names the expression it answers (`returnExpr`, as Haskell's
+   * equations do), which is its last statement.
+   */
   private evaluateSequence(
     seq: Sequence,
     ctx: RuntimeContext,
     evaluatorFactory: EvaluatorFactory,
+    answersLast: boolean,
   ): ExecutionCommand {
     new EnvBuilderVisitor(ctx).hoistFunctions(seq.statements);
     const evaluator = evaluatorFactory(ctx);
@@ -252,7 +308,8 @@ export class FunctionRuntime {
       index: number,
       lastResult: YuValue,
     ): ExecutionCommand => {
-      if (index >= seq.statements.length) return new StepCommand(lastResult);
+      if (index >= seq.statements.length)
+        return new StepCommand(answersLast ? lastResult : this.unit());
 
       const stmt = seq.statements[index];
       if (stmt.is(Function)) return evaluateNext(index + 1, lastResult);
