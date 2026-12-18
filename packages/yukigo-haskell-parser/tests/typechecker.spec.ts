@@ -189,7 +189,7 @@ describe("TypeChecker Tests", () => {
     assert.exists(targetError);
     assert.match(
       targetError,
-      /Cannot apply YuNumber to type YuString -> Foo [a-z]/
+      /Cannot apply YuNumber to type YuString -> Foo\b(?! [a-z])/
     );
   });
   it("validates correct usage of map", () => {

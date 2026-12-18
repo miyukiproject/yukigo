@@ -4,6 +4,7 @@ import {
   CompositionExpression,
   ConsExpression,
   DataExpression,
+  type RecordUpdate,
   Exist,
   ExpressionVisitor,
   Findall,
@@ -48,6 +49,7 @@ import {
 } from "../../primitives/index.js";
 import { boolean, EnvStack, error, isTrue, raise } from "../../utils.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
+import { buildData, updateData } from "../dataTypes.js";
 import {
   getClassFields,
   getClassInitializers,
@@ -80,27 +82,14 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       return evaluateNext(0);
     }
     visitDataExpr(node: DataExpression): ExecutionCommand {
-      const fieldValues = new Map<string, YuValue>();
-
-      const evaluateFields = (index: number): ExecutionCommand => {
-        if (index >= node.contents.length) {
-          const identifier = node.name.value;
-          const classDef = new RuntimeClass(
-            identifier,
-            fieldValues,
-            new Map(),
-            [],
-          );
-          return new StepCommand(classDef.instantiate(identifier));
-        }
-        const field = node.contents[index];
-        return new BindCommand(this.evaluate(field.expression), (value) => {
-          fieldValues.set(field.name.value, value);
-          return evaluateFields(index + 1);
-        });
-      };
-
-      return evaluateFields(0);
+      return buildData(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitRecordUpdate(node: RecordUpdate): ExecutionCommand {
+      return new BindCommand(this.evaluate(node.expression), (raw) =>
+        new BindCommand(this.context.forceValue(raw), (value) =>
+          updateData(value, node.contents, (expr) => this.evaluate(expr)),
+        ),
+      );
     }
     visitConsExpr(node: ConsExpression): ExecutionCommand {
       return this.context.lazyRuntime.evaluateCons(node, this);

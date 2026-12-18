@@ -1,0 +1,14 @@
+[
+  {
+    "id": 69,
+    "guideId": 26,
+    "lesson": "data values (C13)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(data Shape (Circle r) (Rect w h) (Dot))\n(data Pair (Pair _ _))\n(fun-cases area (((pat Circle r)) (* r 3)) (((pat Rect w h)) (* w h)) (((pat Dot)) 0))\n(fun-cases kind (((typed Shape s)) \"shape\") ((x) \"other\"))\n(fun-cases first (((pat Pair a _)) a))\n",
+    "extra": null,
+    "test": "(test \"a nullary constructor is a value\" (assert-equals 0 (call area Dot)))\n(test \"a constructor with fields builds a value\" (assert-equals 6 (call area (call Rect 2 3))))\n(test \"a constructor pattern binds positional fields\" (assert-equals 1 (call first (call Pair 1 2))))\n(test \"a type pattern matches a value of that type\" (assert-equals \"shape\" (call kind Dot)))\n(test \"a type pattern does not match another type\" (assert-equals \"other\" (call kind 3)))\n(test \"equality is structural\" (assert-true (== (call Rect 2 3) (call Rect 2 3))))\n(test \"values with other fields differ\" (assert-true (!= (call Rect 2 3) (call Rect 3 2))))\n(test \"values of other constructors differ\" (assert-true (!= Dot (call Circle 1))))\n(test \"assert-equals compares values structurally\" (assert-equals (list Dot (call Circle 1)) (list Dot (call Circle 1))))\n(test \"order follows the declaration of constructors\" (assert-true (< (call Circle 9) (call Rect 1 1))))\n(test \"order then follows the fields\" (assert-true (< (call Rect 1 2) (call Rect 1 3))))\n(test \"a record is built by field names\" (assert-equals (call Rect 1 2) (make Rect (h 2) (w 1))))\n(test \"a record is copied with a change\" (assert-equals (call Rect 5 2) (update (call Rect 1 2) (w 5))))\n(test \"a named field is a selector\" (assert-equals 3 (call h (call Rect 1 3))))\n(test \"a selector fails on a constructor without that field\" (assert-throws (call r Dot) \"r\"))\n(test \"building with an unknown field fails\" (assert-throws (make Rect (z 1)) \"z\"))\n(test \"copying with an unknown field fails\" (assert-throws (update Dot (w 1)) \"w\"))\n",
+    "expectations": [],
+    "mapErrors": true
+  }
+]

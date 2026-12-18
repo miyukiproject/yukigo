@@ -44,8 +44,8 @@ import { InterpreterError } from "../../errors.js";
 import { YuSequence } from "../../primitives/capabilities.js";
 import {
   LazyList,
-  RuntimeObject,
   YuBoolean,
+  YuData,
   YuValue,
 } from "../../primitives/index.js";
 import { YukigoKernel } from "../kernel/index.js";
@@ -53,13 +53,35 @@ import { EqualityComparer } from "../EqualityComparer.js";
 import { assign } from "./assignment.js";
 import {
   boolean,
-  Environment,
+  compareResult,
   error,
   isTrue,
   raise,
 } from "../../utils.js";
-import { RuntimeContext } from "../RuntimeContext.js";
+import type { RuntimeContext } from "../RuntimeContext.js";
 import { getLogicEngine } from "./utils.js";
+
+/** What each ordering operator requires of a comparison's result. */
+const ORDER_TESTS: Readonly<Partial<Record<string, (order: number) => boolean>>> = {
+  LessThan: (order) => order < 0,
+  LessOrEqualThan: (order) => order <= 0,
+  GreaterThan: (order) => order > 0,
+  GreaterOrEqualThan: (order) => order >= 0,
+};
+
+/** An ordering operator on two data values: by constructor, then fields. */
+const dataOrder = (
+  operator: string,
+  left: YuValue,
+  right: YuValue,
+  ctx: RuntimeContext,
+): ExecutionCommand | undefined => {
+  const test = ORDER_TESTS[operator];
+  if (test === undefined || !(left instanceof YuData) || !(right instanceof YuData)) {
+    return undefined;
+  }
+  return compareResult(EqualityComparer.order(left, right, ctx), test);
+};
 
 const processBinary = <T extends YuValue>(
   evaluator: EvaluatorBase,
@@ -296,11 +318,9 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
             return new BindCommand(
               this.context.forceValue(rawRight),
               (right) => {
-                const message = this.context.objRuntime.sendOperatorMessage(
-                  node.operator,
-                  left,
-                  right,
-                );
+                const message =
+                  this.context.objRuntime.sendOperatorMessage(node.operator, left, right) ??
+                  dataOrder(node.operator, left, right, this.context);
                 if (message !== undefined) {
               return message;
             }

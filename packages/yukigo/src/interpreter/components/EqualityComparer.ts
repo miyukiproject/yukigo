@@ -1,13 +1,12 @@
 import { Sequence } from "../primitives/capabilities.js";
-import { YuBoolean } from "../primitives/scalars/YuBoolean.js";
 import { YuValue } from "../primitives/YuValue.js";
 import { boolean, isTrue } from "../utils.js";
 import {
   ExecutionCommand,
-  StepCommand,
   BindCommand,
 } from "./kernel/commands.js";
 import { RuntimeFunction } from "../primitives/entities/RuntimeFunction.js";
+import { compareData, equalData, YuData } from "../primitives/entities/YuData.js";
 import { RuntimeContext } from "./RuntimeContext.js";
 
 /**
@@ -51,6 +50,12 @@ export class EqualityComparer {
       return message;
     }
 
+    if (a instanceof YuData) {
+      return a.sameConstructor(b)
+        ? equalData(a, b, (x, y) => this.compare(x, y, ctx))
+        : boolean(false);
+    }
+
     const seqA = a.asSequence;
     const seqB = b.asSequence;
 
@@ -62,6 +67,25 @@ export class EqualityComparer {
     if (compA) return compA.equals(b);
 
     return boolean(a === b);
+  }
+
+  /**
+   * Orders two values of one data type, forcing the fields it compares, as
+   * `compare` does: negative, zero or positive.
+   */
+  public static order(a: YuData, b: YuData, ctx: RuntimeContext): ExecutionCommand {
+    if (a.ctor.typeName !== b.ctor.typeName) {
+      return a.compare(b);
+    }
+    return compareData(a, b, (x, y) =>
+      new BindCommand(ctx.forceValue(x), (left) =>
+        new BindCommand(ctx.forceValue(y), (right) =>
+          left instanceof YuData && right instanceof YuData
+            ? this.order(left, right, ctx)
+            : left.compare(right),
+        ),
+      ),
+    );
   }
 
   private static compareSequences(

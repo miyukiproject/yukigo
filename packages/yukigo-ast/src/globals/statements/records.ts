@@ -82,6 +82,8 @@ export class Record extends ASTNode {
   public contents: Constructor[];
   /** @hidden */
   public name: SymbolPrimitive;
+  /** The type's parameters, as in `data Maybe a`. */
+  public parameters: SymbolPrimitive[] = [];
 
   constructor(
     name: SymbolPrimitive,
@@ -94,6 +96,11 @@ export class Record extends ASTNode {
     this.contents = contents;
     this.deriving = deriving;
   }
+  /** Sets the type's parameters. */
+  public withParameters(parameters: SymbolPrimitive[]): this {
+    this.parameters = parameters;
+    return this;
+  }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitRecord);
   }
@@ -101,6 +108,7 @@ export class Record extends ASTNode {
     return {
       type: "Record",
       name: this.name.toJSON(),
+      parameters: this.parameters.map((p) => p.toJSON()),
       contents: this.contents.map((constructor) => constructor.toJSON()),
       deriving: this.deriving?.map((d) => d.toJSON()),
     };

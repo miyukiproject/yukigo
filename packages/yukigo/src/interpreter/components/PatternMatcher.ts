@@ -15,6 +15,7 @@ import {
   TypePattern,
   SimpleType,
   ListType,
+  TypeApplication,
 } from "yukigo-ast";
 import { Bindings } from "../index.js";
 import {
@@ -40,7 +41,11 @@ import {
   YuChar,
   isRuntimeClass,
   isRuntimeObject,
+  YuData,
 } from "../primitives/index.js";
+
+/** The kinds of value a list type matches. */
+const LIST_KINDS: ReadonlySet<string> = new Set(["List", "Array", "String"]);
 
 /**
  * Recursively matches a value against a pattern node.
@@ -204,34 +209,28 @@ export class PatternMatcher {
       .some((entity) => isRuntimeClass(entity) && entity.identifier === typeName);
   }
 
+  /**
+   * Whether the value has the pattern's type: a primitive's kind, a class an
+   * object belongs to, or a data value's type. An applied type (`Maybe a`)
+   * is matched by its constructor.
+   */
   visitTypePattern(node: TypePattern): ExecutionCommand {
+    return new BindCommand(this.ctx.forceValue(this.value), (value) => {
+      const forced = new PatternMatcher(value, this.bindings, this.ctx);
+      if (!forced.hasType(node.targetType)) return boolean(false);
+      return node.innerPattern ? node.innerPattern.accept(forced) : boolean(true);
+    });
+  }
+
+  private hasType(targetType: TypePattern["targetType"]): boolean {
+    if (targetType instanceof TypeApplication) {
+      return this.hasType(targetType.functionType);
+    }
     const actualType = getYukigoType(this.value);
-    let matches = false;
-    const targetType = node.targetType;
-
-    if (targetType instanceof SimpleType) {
-      matches =
-        targetType.value === actualType ||
-        this.belongsTo(targetType.value);
-    } else if (targetType instanceof ListType) {
-      matches =
-        actualType === "List" ||
-        actualType === "Array" ||
-        actualType === "String";
+    if (targetType instanceof ListType) {
+      return LIST_KINDS.has(actualType);
     }
-
-    if (!matches) return boolean(false);
-
-    if (node.innerPattern) {
-      const innerMatcher = new PatternMatcher(
-        this.value,
-        this.bindings,
-        this.ctx,
-      );
-      return node.innerPattern.accept(innerMatcher);
-    }
-
-    return boolean(true);
+    return targetType instanceof SimpleType && (targetType.value === actualType || this.belongsTo(targetType.value));
   }
 
   private resolveCons(val: YuValue): ExecutionCommand {
@@ -316,16 +315,30 @@ export class PatternMatcher {
     return new StepCommand(YuNil.getInstance());
   }
 
+  /**
+   * A data value built by the constructor, with its fields matching the
+   * arguments; or a term of a logic language, the array `["name", args...]`.
+   */
   visitConstructorPattern(node: ConstructorPattern): ExecutionCommand {
-    const seq = this.value.asSequence;
-    if (!(seq instanceof YuArray) || seq.items.length === 0)
-      return boolean(false);
-    const head = seq.at(0);
-    if (!(head instanceof YuString) || head.toJSON() !== node.identifier.value)
-      return boolean(false);
+    return new BindCommand(this.ctx.forceValue(this.value), (value) => {
+      const fields = value instanceof YuData ? this.dataFields(value, node) : this.termArgs(value, node);
+      return fields === undefined ? boolean(false) : this.matchList(node.args, fields, 0);
+    });
+  }
 
-    const args = new YuArray(seq.items.slice(seq.index + 1));
-    return this.matchList(node.args, args, 0);
+  /** The fields of a data value built by the pattern's constructor, with as many fields as it has arguments. */
+  private dataFields(value: YuData, node: ConstructorPattern): YuArray | undefined {
+    const matches = value.ctor.name === node.identifier.value && value.fields.length === node.args.length;
+    return matches ? new YuArray([...value.fields]) : undefined;
+  }
+
+  /** The arguments of a logic term `["name", args...]` named as the pattern. */
+  private termArgs(value: YuValue, node: ConstructorPattern): YuArray | undefined {
+    const seq = value.asSequence;
+    if (!(seq instanceof YuArray) || seq.items.length === 0) return undefined;
+    const head = seq.at(0);
+    if (!(head instanceof YuString) || head.toJSON() !== node.identifier.value) return undefined;
+    return new YuArray(seq.items.slice(seq.index + 1));
   }
 
   visitFunctorPattern(node: FunctorPattern): ExecutionCommand {

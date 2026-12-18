@@ -21,6 +21,7 @@ const {
   Lambda,
   TupleExpression,
   DataExpression,
+  RecordUpdate,
   Function,
   FieldExpression,
   If,
@@ -276,6 +277,7 @@ primary ->
     | list_literal {% id %}
     | lambda_expression {% id %}
     | data_expression {% id %}
+    | record_update {% id %}
     | list_comprehension {% id %}
     | "(" expression ")" {% (d) => d[1] %}
     | "[" range_expression "]" {% (d) => d[1] %}
@@ -302,6 +304,10 @@ lambda_expression ->
 tuple_expression -> "(" expression ("," expression):+ ")" {% (d) => new TupleExpression([d[1], ...d[2].map(x => x[1])]) %}
 
 data_expression -> constr %lbracket fields_expressions %rbracket {% (d) => new DataExpression(d[0], d[2]) %}
+
+record_update ->
+    variable %lbracket fields_expressions %rbracket {% (d) => new RecordUpdate(d[0], d[2]) %}
+    | "(" expression ")" %lbracket fields_expressions %rbracket {% (d) => new RecordUpdate(d[1], d[4]) %}
 
 fields_expressions -> field_exp ("," field_exp):* {% (d) => [d[0], ...d[1].map(x => x[1])] %}
 
@@ -330,7 +336,7 @@ instance_body -> (function_declaration | function_signature) (";" (function_decl
 # Data rules
 
 data_declaration -> "data" constr type_variable:* "=" constructor_def ("|" constructor_def):* deriving_clause:? {% 
-      (d) => new Record(d[1], [d[4], ...d[5].map(x => x[1])], d[6])
+      (d) => new Record(d[1], [d[4], ...d[5].map(x => x[1])], d[6]).withParameters(d[2].map((v) => new SymbolPrimitive(v.value)))
 %}
 
 deriving_clause -> 

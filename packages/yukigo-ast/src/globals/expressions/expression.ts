@@ -16,7 +16,7 @@ import type {
   RangeExpression,
   TupleExpression,
 } from "./collections.js";
-import type { DataExpression } from "./data.js";
+import type { DataExpression, RecordUpdate } from "./data.js";
 import type { Guard, GuardedExpression, Otherwise } from "./guards.js";
 
 export type Expression =
@@ -32,6 +32,7 @@ export type Expression =
   | FieldAccess
   | Implement
   | DataExpression
+  | RecordUpdate
   | CompositionExpression
   | Lambda
   | For

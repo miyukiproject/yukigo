@@ -9,10 +9,9 @@ import {
   Assert,
   TypeClass,
   Instance,
-  Equation,
-  TypePattern,
   SimpleType,
   ListType,
+  type Constructor,
 } from "yukigo-ast";
 import {
   functionType,
@@ -48,7 +47,7 @@ export class DeclarationCollectorVisitor implements Visitor<void> {
       return;
     }
 
-    const { type, constraints } = this.builder.build(node.value);
+    const { type } = this.builder.build(node.value);
     this.typeAliasMap.set(typeAliasIdentifier, type);
   }
   visitRecord(node: Record) {
@@ -61,36 +60,48 @@ export class DeclarationCollectorVisitor implements Visitor<void> {
       return;
     }
 
-    // Save the record type itself
+    // The type itself, applied to its parameters
+    const typeVars = new Map<string, TypeVar>(
+      node.parameters.map((p) => [p.value, { ...this.coreHM.freshVar(), name: p.value }]),
+    );
     const recordType: TypeConstructor = {
       type: "TypeConstructor",
       name: recordIdentifier,
-      args: [],
+      args: [...typeVars.values()],
     };
     this.recordMap.set(recordIdentifier, recordType);
 
-    // Add constructors to signature map as type schemes
+    const selectors = new Map<string, Type>();
     for (const cons of node.contents) {
-      if (this.signatureMap.has(cons.name.value)) {
-        this.errors.push(`Constructor '${cons.name}' is already defined`);
-        continue;
-      }
-      const paramTypes = cons.fields.map((field) => this.builder.build(field.value));
-      const returnType: TypeConstructor = {
-        type: "TypeConstructor",
-        name: recordIdentifier,
-        args: paramTypes.map(() => this.coreHM.freshVar()),
-      };
-
-      const funcType: Type = paramTypes.reduceRight(
-        (acc, param) => functionType(param.type, acc),
-        returnType,
-      );
-
-      // Generalize all free variables in the constructor type
-      const scheme = this.coreHM.generalize(new Map(), funcType);
-      this.signatureMap.set(cons.name.value, scheme);
+      this.declareConstructor(cons, recordType, typeVars, selectors);
     }
+    for (const [field, type] of selectors) {
+      this.signatureMap.set(field, this.coreHM.generalize(new Map(), type));
+    }
+  }
+
+  /**
+   * A constructor is a function from its fields to the type; each named
+   * field, added to `selectors`, a function from the type to the field.
+   */
+  private declareConstructor(
+    cons: Constructor,
+    recordType: TypeConstructor,
+    typeVars: Map<string, TypeVar>,
+    selectors: Map<string, Type>,
+  ): void {
+    if (this.signatureMap.has(cons.name.value)) {
+      this.errors.push(`Constructor '${cons.name.value}' is already defined`);
+      return;
+    }
+    const paramTypes = cons.fields.map((field) => this.builder.build(field.value, typeVars).type);
+    const funcType = paramTypes.reduceRight<Type>((acc, param) => functionType(param, acc), recordType);
+    this.signatureMap.set(cons.name.value, this.coreHM.generalize(new Map(), funcType));
+    cons.fields.forEach((field, i) => {
+      if (field.name !== undefined) {
+        selectors.set(field.name.value, functionType(recordType, paramTypes[i]));
+      }
+    });
   }
 
   visitTypeClass(node: TypeClass) {

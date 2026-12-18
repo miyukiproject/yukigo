@@ -19,6 +19,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(fun name (params...) body...)` | `Function` with one `Equation`, answering its last expression (its `returnExpr`) |
 | `(fun-cases name ((params...) body...)...)` | `Function` with one `Equation` per case, each answering its last expression |
 | `(default name e)`, `(rest name)` in a parameter list | `DefaultPattern` (a `VariablePattern` with a default) and, last, `RestPattern` |
+| `(pat C p...)`, `(typed T p)` in a parameter list (`_` inside them is a `WildcardPattern`) | `ConstructorPattern`, `TypePattern` on a `SimpleType` |
 | `(proc name (params...) body...)` | `Function` whose body answers the unit value unless it returns |
 | `(native-fun name (params...) ["key"])` | `Function` with one `Equation` whose body is a `NativeBody` (with `key` as its `name`) |
 | `(lambda (params...) body...)` | `Lambda` |
@@ -53,6 +54,9 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `super`, as the receiver of `send` | `Super` |
 | `(new class args...)` | `New` (positional arguments, and `arg` for named ones) |
 | `(arg name e)` | `NamedArgument` |
+| `(data T (C field...)...)` | `Record` with a `Constructor` per list; a field is a name, or `_` for a positional one |
+| `(make C (field e)...)` | `DataExpression` |
+| `(update e (field e)...)` | `RecordUpdate` |
 | `(list e...)` | `ListPrimitive` |
 | `(cons head tail)` | `ConsExpression` |
 | `(range start [end])` | `RangeExpression` (no end: infinite) |

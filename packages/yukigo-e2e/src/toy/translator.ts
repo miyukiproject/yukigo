@@ -19,6 +19,7 @@ import {
   type YukigoParser,
 } from "yukigo-ast";
 import { CORE_FORMS } from "./forms/core.js";
+import { DATA_FORMS } from "./forms/data.js";
 import { LOGIC_FORMS } from "./forms/logic.js";
 import { LOOP_FORMS } from "./forms/loops.js";
 import { OBJECT_FORMS } from "./forms/objects.js";
@@ -28,6 +29,7 @@ import { fail, type Form, type FormContext, type ListExpr, symbolName } from "./
 
 const FORMS: Partial<Record<string, Form>> = {
   ...CORE_FORMS,
+  ...DATA_FORMS,
   ...LOOP_FORMS,
   ...OBJECT_FORMS,
   ...LOGIC_FORMS,

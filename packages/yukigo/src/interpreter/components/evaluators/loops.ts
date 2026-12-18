@@ -10,11 +10,15 @@ import {
   type Switch,
   type SymbolPrimitive,
   type While,
+  isPattern,
+  type Pattern,
 } from "yukigo-ast";
 import { YuBoolean, YuNil, YuNumber, type YuValue } from "../../primitives/index.js";
 import type { YuSequence } from "../../primitives/capabilities.js";
 import { LazyStepResult } from "../../primitives/entities/LazyList.js";
 import { EqualityComparer } from "../EqualityComparer.js";
+import { PatternMatcher } from "../PatternMatcher.js";
+import type { Bindings } from "../../index.js";
 import {
   BarrierCommand,
   BindCommand,
@@ -206,6 +210,30 @@ const sameCase = (left: YuValue, right: YuValue, ctx: RuntimeContext): Execution
   EqualityComparer.compare(left, right, ctx);
 
 /**
+ * A case whose condition is a pattern (Haskell's `case`): it runs when the
+ * value matches, with the pattern's variables bound in its body.
+ */
+const matchPattern = (
+  pattern: Pattern,
+  value: YuValue,
+  ctx: RuntimeContext,
+  then: { matched(): ExecutionCommand; unmatched(): ExecutionCommand },
+): ExecutionCommand => {
+  const bindings: Bindings = [];
+  return new BindCommand(pattern.accept(new PatternMatcher(value, bindings, ctx)), (matched) => {
+    if (!isTrue(matched)) {
+      return then.unmatched();
+    }
+    const env = ctx.env;
+    ctx.pushEnv(new Map(bindings));
+    return new BindCommand(then.matched(), (result) => {
+      ctx.setEnv(env);
+      return new StepCommand(result);
+    });
+  });
+};
+
+/**
  * Runs the first case whose value equals the switch's, or the default. With
  * fallthrough, it goes on with the next cases and the default until a `break`;
  * with no match it starts at the default. A `break` leaves the switch, and
@@ -238,6 +266,12 @@ export function evaluateSwitch(node: Switch, ctx: RuntimeContext, evaluate: Eval
         const option = node.cases.at(index);
         if (option === undefined) {
           return node.defaultExpr ? runFrom(node.cases.length) : new StepCommand(nil());
+        }
+        if (isPattern(option.condition)) {
+          return matchPattern(option.condition, value, ctx, {
+            matched: () => runFrom(index),
+            unmatched: () => match(index + 1),
+          });
         }
         return new BindCommand(evaluate(option.condition), (rawCase) =>
           new BindCommand(ctx.forceValue(rawCase), (caseValue) =>

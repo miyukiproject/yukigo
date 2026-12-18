@@ -12,6 +12,7 @@ import {
   type Rule,
   TraverseVisitor,
   type Object,
+  type Record as RecordNode,
   type Variable,
   type Sequence,
   type Visibility,
@@ -43,6 +44,7 @@ import {
   namedArguments,
 } from "./evaluators/objectInitialization.js";
 import { inheritedFrom, objectParents } from "./evaluators/utils.js";
+import { defineRecord } from "./dataTypes.js";
 
 class NotValidPredicate extends InterpreterError {
   constructor(identifier: string) {
@@ -210,6 +212,10 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     // when hoisting a body, so a local function sees its parameters and ends
     // with the call.
     this.ctx.define(name, runtimeFunc);
+  }
+  /** Its constructors and field selectors */
+  visitRecord(node: RecordNode): void {
+    defineRecord(node, this.ctx);
   }
   visitClass(node: Class): void {
     const identifier = node.identifier.value;

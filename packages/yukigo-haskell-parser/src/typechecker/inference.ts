@@ -16,6 +16,7 @@ import {
   ConsPattern,
   ConstructorPattern,
   DataExpression,
+  type RecordUpdate,
   FieldExpression,
   For,
   FunctorPattern,
@@ -939,50 +940,59 @@ export class InferenceEngine implements Visitor<Result<Type>> {
   visitFieldExpr(node: FieldExpression): Result<Type> {
     throw new Error("Method not implemented.");
   }
+  /** `C { f = e... }`: the constructor's type, with each field typed by its selector. */
   visitDataExpr(node: DataExpression): Result<Type> {
     const ctorScheme = this.signatureMap.get(node.name.value);
-    if (!ctorScheme) {
-      return {
-        success: false,
-        error: `Unknown constructor: ${node.name.value}`,
-      };
+    if (ctorScheme === undefined) {
+      return { success: false, error: `Unknown constructor: ${node.name.value}` };
     }
-
-    const ctorType = this.coreHM.instantiate(ctorScheme);
-
-    // Data constructors should be functions
-    if (!isFunctionType(ctorType))
-      return { success: false, error: "Constructors should be FunctionType" };
-
-    // Check arguments
-    let currentType: Type = ctorType;
-    for (const arg of node.contents) {
-      const argResult = arg.expression.accept(this);
-      if (!argResult.success) return argResult;
-
-      if (!isFunctionType(currentType)) {
-        return {
-          success: false,
-          error: `Too many arguments to constructor ${node.name.value}`,
-        };
-      }
-
-      const unifyResult = this.coreHM.unify(
-        argResult.value,
-        currentType.args[0],
-      );
-      if (!unifyResult.success) {
-        return {
-          success: false,
-          error: `Argument type mismatch for constructor ${node.name.value}`,
-        };
-      }
-
-      currentType = currentType.args[1];
+    let dataType: Type = this.coreHM.instantiate(ctorScheme);
+    while (isFunctionType(dataType)) {
+      dataType = dataType.args[1];
     }
-
-    return { success: true, value: currentType };
+    return this.typeFields(dataType, node.contents, node.name.value);
   }
+
+  /** `e { f = v... }`: the type of `e`, whose selectors type each field. */
+  visitRecordUpdate(node: RecordUpdate): Result<Type> {
+    const record = node.expression.accept(this);
+    if (!record.success) return record;
+    return this.typeFields(record.value, node.contents, "a record update");
+  }
+
+  /** Unifies each field's value with its selector's result, and the selector's argument with `dataType`. */
+  private typeFields(dataType: Type, fields: FieldExpression[], where: string): Result<Type> {
+    for (const field of fields) {
+      const typed = this.typeField(dataType, field, where);
+      if (!typed.success) return typed;
+    }
+    return { success: true, value: dataType };
+  }
+
+  private typeField(dataType: Type, field: FieldExpression, where: string): Result<Type> {
+    const name = field.name.value;
+    const selector = this.selectorType(name);
+    if (selector === undefined) {
+      return { success: false, error: `Unknown field '${name}' in ${where}` };
+    }
+    const value = field.expression.accept(this);
+    return value.success ? this.unifyField(selector, dataType, value.value, `Field '${name}' has the wrong type in ${where}`) : value;
+  }
+
+  /** The type of the field selector `name`, a function from the record. */
+  private selectorType(name: string): TypeConstructor | undefined {
+    const scheme = this.signatureMap.get(name);
+    const selector = scheme === undefined ? undefined : this.coreHM.instantiate(scheme);
+    return selector !== undefined && isFunctionType(selector) ? selector : undefined;
+  }
+
+  /** Unifies a selector's argument with the record's type and its result with the field's value. */
+  private unifyField(selector: TypeConstructor, dataType: Type, value: Type, error: string): Result<Type> {
+    const sameRecord = this.coreHM.unify(selector.args[0], dataType);
+    const sameField = sameRecord.success ? this.coreHM.unify(value, selector.args[1]) : sameRecord;
+    return sameField.success ? { success: true, value: selector.args[1] } : { success: false, error };
+  }
+
   visitConsExpr(node: ConsExpression): Result<Type> {
     const headResult = node.head.accept(this);
     if (!headResult.success) return headResult;

@@ -1,0 +1,12 @@
+[
+ {
+  "id": 9511,
+  "guideId": 951,
+  "lesson": "data values (C13)",
+  "language": "haskell",
+  "solution": "data Shape = Circle Int | Rect Int Int | Dot\ndata Point = Point { px :: Int, py :: Int }\n\narea :: Shape -> Int\narea (Circle r) = r * 3\narea (Rect w h) = w * h\narea Dot = 0\n\nf0 = area (Rect 2 3)\nf1 = map area [Dot, Circle 1]\nf2 = sort [3, 1, 2]\nf3 = maximum [3, 1, 2]\nf4 = fromMaybe 0 (find even [1, 3, 4])\nf5 = isNothing (find even [1, 3])\nf6 = show (Just 3)\nf7 = show (compare 1 2)\nf8 = px (Point 1 2)\nf9 = py (Point { px = 1, py = 5 })\nf10 = px (moved (Point 1 2))\nmoved p = p { px = 7 }\nf11 = sortBy (\\a b -> compare b a) [1, 3, 2]\nf12 = maybe 0 (+ 1) (Just 4)\n",
+  "extra": null,
+  "test": "it \"a constructor with fields builds a value\" $ do\n  f0 `shouldBe` 6\n\nit \"a nullary constructor is a value\" $ do\n  f1 `shouldBe` [0, 3]\n\nit \"sort uses Ordering\" $ do\n  f2 `shouldBe` [1, 2, 3]\n\nit \"maximum\" $ do\n  f3 `shouldBe` 3\n\nit \"find answers Just\" $ do\n  f4 `shouldBe` 4\n\nit \"find answers Nothing\" $ do\n  f5 `shouldBe` True\n\nit \"show of a Maybe\" $ do\n  f6 `shouldBe` \"Just 3\"\n\nit \"show of an Ordering\" $ do\n  f7 `shouldBe` \"LT\"\n\nit \"a field is a selector\" $ do\n  f8 `shouldBe` 1\n\nit \"a record is built by field names\" $ do\n  f9 `shouldBe` 5\n\nit \"a record is copied with a change\" $ do\n  f10 `shouldBe` 7\n\nit \"sortBy with a comparison\" $ do\n  f11 `shouldBe` [3, 2, 1]\n\nit \"maybe applies to Just\" $ do\n  f12 `shouldBe` 5\n",
+  "expectations": []
+ }
+]
