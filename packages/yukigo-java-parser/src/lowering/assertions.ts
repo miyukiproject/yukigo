@@ -13,8 +13,10 @@ import {
   New,
   Raise,
   Truth,
+  SimpleType,
+  TypePattern,
 } from "yukigo-ast";
-import type { Call, Expr, Lambda } from "../parser/syntax.js";
+import type { Call, ClassLiteral, Expr, Lambda } from "../parser/syntax.js";
 import { bool, loc, nil, str, sym } from "./builders.js";
 import { JavaUnsupported, type LoweringContext } from "./context.js";
 import { asNumber, typed, type Typed } from "./conversions.js";
@@ -57,6 +59,12 @@ const thrower = (node: Call, ctx: LoweringContext): Expression => {
   return lambda.body.kind === "Block" ? lowerBlock(lambda.body, ctx) : lowerExpr(lambda.body, ctx).node;
 };
 
+/** `assertThrows(T.class, ...)` checks the exception's type, as a `catch (T e)` would. */
+const thrownType = (node: Call): TypePattern | undefined => {
+  const literal = node.args.find((a): a is ClassLiteral => a.kind === "ClassLiteral");
+  return literal === undefined ? undefined : new TypePattern(new SimpleType(literal.type.name, []), undefined, loc(node.line));
+};
+
 const lowerings: Readonly<Record<string, AssertionLowering>> = {
   assertEquals: equals(false),
   assertNotEquals: equals(true),
@@ -70,7 +78,7 @@ const lowerings: Readonly<Record<string, AssertionLowering>> = {
 };
 
 const lambdaLowerings: Readonly<Record<string, (node: Call, ctx: LoweringContext) => Expression>> = {
-  assertThrows: (node, ctx) => assertion(false, new Failure(thrower(node, ctx), nil()), node.line),
+  assertThrows: (node, ctx) => assertion(false, new Failure(thrower(node, ctx), nil(), loc(node.line), thrownType(node)), node.line),
   assertDoesNotThrow: (node, ctx) => assertion(true, new Failure(thrower(node, ctx), nil()), node.line),
 };
 

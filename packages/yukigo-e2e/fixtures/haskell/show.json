@@ -1,0 +1,22 @@
+[
+  {
+    "id": 9501,
+    "guideId": 950,
+    "lesson": "show (G8)",
+    "language": "haskell",
+    "solution": "f0 = show \"ab\"\nf1 = length (show \"ab\")\nf2 = show \"a\\\"b\\n\"\nf3 = show 3 ++ \" \" ++ show 3.5 ++ \" \" ++ show (-2) ++ \" \" ++ show True\nf4 = show [\"a\", \"b\"]\n",
+    "extra": null,
+    "test": "it \"show of a string quotes it\" $ do\n  f0 `shouldBe` \"\\\"ab\\\"\"\n\nit \"show of a string has the quotes in its length\" $ do\n  f1 `shouldBe` 4\n\nit \"show escapes quotes and newlines\" $ do\n  f2 `shouldBe` \"\\\"a\\\\\\\"b\\\\n\\\"\"\n\nit \"show of numbers and booleans\" $ do\n  f3 `shouldBe` \"3 3.5 -2 True\"\n\nit \"show of a list of strings\" $ do\n  f4 `shouldBe` \"[\\\"a\\\",\\\"b\\\"]\"\n",
+    "expectations": []
+  },
+  {
+    "id": 9502,
+    "guideId": 950,
+    "lesson": "imports (G5)",
+    "language": "haskell",
+    "solution": "import Data.Char\nimport qualified Data.Char as C\nimport Data.List (intercalate)\nimport qualified Data.Maybe\n\nshout = map toUpper \"hey\"\nshoutQualified = map C.toUpper \"hey\"\ncomposed = (length . filter C.isDigit) \"a1b2\"\njoined = intercalate \", \" [\"a\", \"b\"]\ndigits = filter isDigit \"a1b2\"\ncode = ord 'a'\n",
+    "extra": null,
+    "test": "it \"an unqualified import\" $ do\n  shout `shouldBe` \"HEY\"\n\nit \"a qualified import with an alias\" $ do\n  shoutQualified `shouldBe` \"HEY\"\n\nit \"composition still works next to qualified names\" $ do\n  composed `shouldBe` 2\n\nit \"an import list\" $ do\n  joined `shouldBe` \"a, b\"\n\nit \"Data.Char predicates and codes\" $ do\n  digits `shouldBe` \"12\"\n  code `shouldBe` 97\n",
+    "expectations": []
+  }
+]

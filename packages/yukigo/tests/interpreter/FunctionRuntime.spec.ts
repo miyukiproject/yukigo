@@ -75,7 +75,7 @@ describe("FunctionRuntime", () => {
       expect(result.toJSON()).to.equal("twenty");
     });
 
-    it("should throw error if no pattern matches (Non-exhaustive)", () => {
+    it("raises when no equation matches the arguments", () => {
       const eq1: EquationRuntime = {
         patterns: [litPat(10)],
         body: answers(str("ten")),
@@ -85,7 +85,7 @@ describe("FunctionRuntime", () => {
         kernel.run(
           funcRuntime.apply(makeRunFunc("f", 1, [eq1]), [new YuNumber(99)]),
         );
-      }).to.throw(/Non-exhaustive patterns/);
+      }).to.throw(/No equation of '\w+' matches its arguments/);
     });
 
     it("raises an arity error when no equation takes the argument count", () => {

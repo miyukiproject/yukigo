@@ -123,13 +123,20 @@ export class Equality extends ASTNode {
   }
 }
 
+/**
+ * Asserts that evaluating `func` raises. `message`, unless nil, must be
+ * contained in the error's text; `pattern`, if given, must match the raised
+ * value as a `catch` pattern would (a `TypePattern` checks its type).
+ */
 export class Failure extends ASTNode {
   public func: Expression;
   public message: Expression;
-  constructor(func: Expression, message: Expression, loc?: SourceLocation) {
+  public pattern?: Pattern;
+  constructor(func: Expression, message: Expression, loc?: SourceLocation, pattern?: Pattern) {
     super(loc);
     this.func = func;
     this.message = message;
+    this.pattern = pattern;
   }
 
   accept<R>(visitor: Visitor<R>): R {
@@ -140,6 +147,7 @@ export class Failure extends ASTNode {
       type: "Failure",
       func: this.func,
       message: this.message,
+      ...(this.pattern !== undefined && { pattern: this.pattern.toJSON() }),
     };
   }
 }

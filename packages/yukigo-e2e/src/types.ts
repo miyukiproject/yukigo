@@ -46,6 +46,8 @@ export const ExerciseFixtureSchema = z.object({
   classOf: z.record(z.string(), z.string()).optional(),
   /** Toy only: a string the language uses as its unit value, instead of nil. */
   unit: z.string().optional(),
+  /** Toy only: the modules an `import` can name, each with the prelude names it exports. */
+  modules: z.record(z.string(), z.array(z.string())).optional(),
   /**
    * Interpreter options this fixture runs with, over its language's defaults.
    * Lets one program be checked under different semantic policies.

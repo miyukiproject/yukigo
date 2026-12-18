@@ -15,6 +15,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(seq e...)` | `Sequence` |
 | `(block e...)` | `Sequence` with `opensScope`: what it declares ends with it |
 | `(main body...)` | `EntryPoint` named `main`, which `Interpreter.run` runs |
+| `(import M [:as A] [:only (names)] [:qualified])` | `Import`; the fixture's `modules` lists what each module exports |
 | `(fun name (params...) body...)` | `Function` with one `Equation`, answering its last expression (its `returnExpr`) |
 | `(fun-cases name ((params...) body...)...)` | `Function` with one `Equation` per case, each answering its last expression |
 | `(default name e)`, `(rest name)` in a parameter list | `DefaultPattern` (a `VariablePattern` with a default) and, last, `RestPattern` |
@@ -69,6 +70,6 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(group "name" [(setup e...)] body...)` | `TestGroup`, with `setup` run before each of its tests |
 | `(assert-equals expected actual)` | `Assert` + `Equality` |
 | `(assert-true e)` | `Assert` + `Truth` |
-| `(assert-throws e ["message part"])` | `Assert` + `Failure` |
+| `(assert-throws e ["message part"] [:type T])` | `Assert` + `Failure`, with a `TypePattern` for `:type` |
 
 A new form is added when a fixture needs an AST node that has none yet. It must stay a direct mapping onto one node: anything that needs interpretation belongs in the core.

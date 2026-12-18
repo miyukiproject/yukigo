@@ -103,10 +103,14 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate(program, "S.g()"), "soe");
   });
 
-  // G2: Failure matches by message, not by exception type.
-  it.skip("fails assertThrows when the code throws another type", () => {
-    const tests = "class T { @Test void wrongType() { assertThrows(IllegalStateException.class, () -> { throw new IllegalArgumentException(); }); } }";
-    assert.deepEqual(runTests("", tests), { wrongType: "failed" });
+  // G2, fixed: assertThrows checks the exception's type.
+  it("fails assertThrows when the code throws another type", () => {
+    const tests = `class T {
+      @Test void wrongType() { assertThrows(IllegalStateException.class, () -> { throw new IllegalArgumentException(); }); }
+      @Test void rightType() { assertThrows(IllegalStateException.class, () -> { throw new IllegalStateException(); }); }
+      @Test void subclass() { assertThrows(RuntimeException.class, () -> { throw new IllegalStateException(); }); }
+    }`;
+    assert.deepEqual(runTests("", tests), { wrongType: "failed", rightType: "passed", subclass: "passed" });
   });
 
   // J5 (M): Same compares strings by value; Java's == compares references.

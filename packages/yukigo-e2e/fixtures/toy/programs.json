@@ -1,0 +1,35 @@
+[
+  {
+    "id": 67,
+    "guideId": 25,
+    "lesson": "typed failures (G2)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(class DomainError)\n(class SpecificError :extends DomainError)\n(class OtherError)\n(fun domain () (raise (new DomainError)))\n(fun specific () (raise (new SpecificError)))\n(fun core-error () (call nowhere))\n(fun fine () 1)\n",
+    "extra": null,
+    "test": "(test \"a typed failure passes on that type\" (assert-throws (call domain) :type DomainError))\n(test \"a typed failure passes on a subclass\" (assert-throws (call specific) :type DomainError))\n(test \"a typed failure fails on another type\" (assert-throws (call domain) :type OtherError))\n(test \"a typed failure fails when nothing is raised\" (assert-throws (call fine) :type DomainError))\n(test \"an untyped failure passes on any raise\" (assert-throws (call domain)))\n(test \"a core error is matched as the language maps it\" (assert-throws (call core-error) :type String))\n(test \"a message still has to be contained\" (assert-throws (call core-error) \"nowhere\"))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "failingTests": [
+      "a typed failure fails on another type",
+      "a typed failure fails when nothing is raised"
+    ]
+  },
+  {
+    "id": 68,
+    "guideId": 25,
+    "lesson": "imports (G5)",
+    "language": "toy",
+    "prelude": "(fun double (x) (* x 2))\n(fun triple (x) (* x 3))\n",
+    "modules": {
+      "Math": [
+        "double",
+        "triple"
+      ]
+    },
+    "solution": "(import Math :as M)\n(import Math :qualified :only (double))\n(fun six () (call M.triple 2))\n(fun four () (call Math.double 2))\n(fun plain () (call double 5))\n",
+    "extra": null,
+    "test": "(test \"an alias prefixes the module's names\" (assert-equals (call six) 6))\n(test \"without an alias the module prefixes them\" (assert-equals (call four) 4))\n(test \"the prelude stays reachable unqualified\" (assert-equals (call plain) 10))\n",
+    "expectations": []
+  }
+]

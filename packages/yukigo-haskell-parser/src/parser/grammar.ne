@@ -57,6 +57,7 @@ const {
   TupleType,
   TypeClass,
   Instance,
+  Import,
   NumberPrimitive,
   CharPrimitive,
   StringPrimitive,
@@ -82,7 +83,8 @@ const HSLexer = new HaskellLayoutLexer();
 
 program -> declaration (";" declaration):* ";":? {% (d) => [d[0], ...d[1].map(x => x[1])].flat(Infinity) %}
 
-declaration -> (function_declaration
+declaration -> (import_declaration
+                | function_declaration
                 | function_signature
                 | type_declaration
                 | data_declaration 
@@ -90,6 +92,27 @@ declaration -> (function_declaration
                 | instance_declaration
                 | apply_operator
                 | test_declaration) {% (d) => d[0][0] %}
+
+import_declaration ->
+    "import" "qualified":? module_name ("as" module_name):? import_list:? {% (d) =>
+      new Import(d[2], {
+        qualified: d[1] !== null,
+        ...(d[3] && { alias: d[3][1] }),
+        ...(d[4] && { names: d[4] }),
+      }, loc(d[2]))
+    %}
+    | "import" "qualified":? module_name ("as" module_name):? "hiding" "(" {% () => {
+      throw new Error("Parser: 'import ... hiding' is not supported; list the names to import instead.");
+    } %}
+
+# Data.Char: constructors joined by dots.
+module_name -> constr ("." constr):* {% (d) =>
+  new SymbolPrimitive([d[0].value, ...d[1].map((x) => x[1].value)].join(".")) %}
+
+# The functions listed; types and constructors in the list are not imported.
+import_list -> "(" (import_item ("," import_item):*):? ")" {% (d) =>
+  d[1] === null ? [] : [d[1][0], ...d[1][1].map((x) => x[1])].filter((x) => x !== null) %}
+import_item -> variable {% id %} | constr {% () => null %} | constr "(" ".." ")" {% () => null %}
 
 expression -> 
   (type_cast
@@ -244,6 +267,7 @@ operator_section -> "(" operator ")" {% (d) => new SymbolPrimitive(d[1]) %}
 primary ->
     primitive {% id %}
     | variable {% id %}
+    | %qualified {% ([q]) => new SymbolPrimitive(q.value, loc(q)) %}
     | constr {% id %}
     | tuple_expression {% id %}
     | left_section {% id %}
@@ -512,11 +536,9 @@ primitive ->
         let val = s.value.slice(1, -1);
         // Haskell multiline string continuation: \ whitespace \
         val = val.replace(/\\\s+\\/g, "");
-        // Standard escapes
-        val = val.replace(/\\n/g, "\n")
-                 .replace(/\\t/g, "\t")
-                 .replace(/\\"/g, "\"")
-                 .replace(/\\\\/g, "\\");
+        // Standard escapes, in one pass: "\\n" is a backslash and an n.
+        const escapes = { n: "\n", t: "\t", r: "\r", '"': '"', "\\": "\\", "'": "'" };
+        val = val.replace(/\\([\s\S])/g, (escape, c) => escapes[c] ?? escape);
         return new StringPrimitive(val, loc(s));
     } %}
     | %bool {% ([b]) => new BooleanPrimitive(b.value === 'True' ? true : false, loc(b)) %}

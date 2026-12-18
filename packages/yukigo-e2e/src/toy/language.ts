@@ -61,14 +61,16 @@ export interface ToyOptions {
   prelude?: string;
   mapErrors?: boolean;
   /** Resolvers to configure, in order. Unset leaves the core's default chain. */
-  resolvers?: (keyof typeof RESOLVERS)[];
+  resolvers?: Array<keyof typeof RESOLVERS>;
   /** For the "classes" resolver, the class each value kind maps to. */
   classOf?: Record<string, string>;
   /** A string the language answers as its unit value. Unset leaves nil. */
   unit?: string;
+  /** The modules an `import` can name, each with the prelude names it exports. */
+  modules?: Record<string, string[]>;
 }
 
-export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classOf = {}, unit }: ToyOptions = {}): LanguageDefinition {
+export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classOf = {}, unit, modules }: ToyOptions = {}): LanguageDefinition {
   const parser = new ToyParser();
   return {
     contract: 1,
@@ -77,7 +79,11 @@ export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classO
       parse: (code) => parser.parse(code),
       parseExpression: (code) => parser.parseExpression(code),
     },
-    prelude: { ast: parser.parse(prelude), natives: NATIVES },
+    prelude: {
+      ast: parser.parse(prelude),
+      natives: NATIVES,
+      ...(modules !== undefined && { modules: new Map(Object.entries(modules)) }),
+    },
     semantics: {
       evaluation: "strict",
       mutability: true,

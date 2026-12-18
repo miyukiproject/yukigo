@@ -1,21 +1,22 @@
 import {
-  AST,
-  ASTNode,
-  Attribute,
-  Class,
-  EntryPoint,
-  Fact,
+  type AST,
+  type ASTNode,
+  type Attribute,
+  type Class,
+  type EntryPoint,
+  type Fact,
   Function,
-  Method,
-  ObjectConstructor,
-  Rule,
+  type Import,
+  type Method,
+  type ObjectConstructor,
+  type Rule,
   TraverseVisitor,
-  Object,
-  Variable,
-  Sequence,
+  type Object,
+  type Variable,
+  type Sequence,
   type Visibility,
 } from "yukigo-ast";
-import { RuntimeContext } from "./RuntimeContext.js";
+import type { RuntimeContext } from "./RuntimeContext.js";
 import { constructorKey } from "./runtimes/constructorKey.js";
 import { InterpreterError, UnexpectedNode } from "../errors.js";
 import { YukigoKernel } from "./kernel/index.js";
@@ -27,12 +28,12 @@ import {
 } from "./kernel/commands.js";
 import {
   RuntimeFunction,
-  EquationRuntime,
+  type EquationRuntime,
   RuntimeClass,
   RuntimeObject,
   isRuntimePredicate,
   RuntimePredicate,
-  YuValue,
+  type YuValue,
 } from "../primitives/index.js";
 import { InterpreterVisitor } from "./evaluators/index.js";
 import {
@@ -78,18 +79,40 @@ export const buildClass = (node: Class, ctx: RuntimeContext): RuntimeClass => {
     .withClassMethods(collector.collectedClassMethods);
 };
 
+/** The names an `Import` takes: the listed ones, which its module must export, or all. */
+const importedNames = (
+  node: Import,
+  modules: ReadonlyMap<string, readonly string[]> | undefined,
+): readonly string[] => {
+  const module = node.module.value;
+  const exported = modules === undefined ? undefined : modules.get(module);
+  if (exported === undefined) {
+    throw new InterpreterError("Import", `Unknown module: ${module}`);
+  }
+  const names = node.names === undefined ? exported : node.names.map((name) => name.value);
+  const missing = names.find((name) => !exported.includes(name));
+  if (missing !== undefined) {
+    throw new InterpreterError("Import", `Module ${module} does not export '${missing}'`);
+  }
+  return names;
+};
+
 /**
  * Builds the initial environment by collecting all top-level function declarations.
  * Each function captures a closure of the environment at its definition time,
  * allowing recursion by including itself in the closure.
  */
 export class EnvBuilderVisitor extends TraverseVisitor {
-  private deferredInitializations: DeferredInitialization[] = [];
-  constructor(private ctx: RuntimeContext) {
+  private readonly deferredInitializations: DeferredInitialization[] = [];
+  private readonly imports: Import[] = [];
+  constructor(private readonly ctx: RuntimeContext) {
     super();
   }
   public build(ast: AST): void {
     this.declareGlobalSymbols(ast);
+    for (const node of this.imports) {
+      this.resolveImport(node);
+    }
     this.initializeGlobalStates();
   }
 
@@ -99,12 +122,16 @@ export class EnvBuilderVisitor extends TraverseVisitor {
    */
   public hoistFunctions(statements: readonly ASTNode[]): void {
     for (const stmt of statements) {
-      if (stmt instanceof Function) this.visitFunction(stmt);
+      if (stmt instanceof Function) {
+        this.visitFunction(stmt);
+      }
     }
   }
 
   private declareGlobalSymbols(ast: AST): void {
-    for (const node of ast) node.accept(this);
+    for (const node of ast) {
+      node.accept(this);
+    }
   }
 
   private initializeGlobalStates(): void {
@@ -114,7 +141,32 @@ export class EnvBuilderVisitor extends TraverseVisitor {
   }
 
   visitSequence(node: Sequence): void {
-    for (const stmt of node.statements) stmt.accept(this);
+    for (const stmt of node.statements) {
+      stmt.accept(this);
+    }
+  }
+
+  /** Resolved once every declaration is defined, so its order does not matter. */
+  visitImport(node: Import): void {
+    this.imports.push(node);
+  }
+
+  /**
+   * Binds the names the module exports as `prefix.name`, where the prefix is
+   * the alias or the module. Unqualified names need no binding: the prelude
+   * is reachable without imports.
+   */
+  private resolveImport(node: Import): void {
+    const prefix = node.alias?.value ?? node.module.value;
+    for (const name of importedNames(node, this.ctx.config.modules)) {
+      if (!this.ctx.isDefined(name)) {
+        throw new InterpreterError(
+          "Import",
+          `Module ${node.module.value} exports '${name}', but the prelude does not define it`,
+        );
+      }
+      this.ctx.define(`${prefix}.${name}`, this.ctx.lookup(name));
+    }
   }
 
   /** Recorded for `Interpreter.run`, not run: a program has at most one. */
@@ -131,10 +183,13 @@ export class EnvBuilderVisitor extends TraverseVisitor {
   visitFunction(node: Function): void {
     const name = node.identifier.value;
 
-    if (this.ctx.config.debug)
+    if (this.ctx.config.debug) {
       console.log(`[EnvBuilder] Defining function: ${name}`);
+    }
 
-    if (node.equations.length === 0) throw new FunctionWithNoEquations(name);
+    if (node.equations.length === 0) {
+      throw new FunctionWithNoEquations(name);
+    }
 
     const arity = node.equations[0].patterns.length;
 
@@ -159,23 +214,23 @@ export class EnvBuilderVisitor extends TraverseVisitor {
   visitClass(node: Class): void {
     const identifier = node.identifier.value;
 
-    if (this.ctx.config.debug)
+    if (this.ctx.config.debug) {
       console.log(`[EnvBuilder] Defining class: ${identifier}`);
-
+    }
     this.ctx.defineGlobal(identifier, buildClass(node, this.ctx));
   }
   visitObject(node: Object): void {
     const identifier = node.identifier.value;
 
-    if (this.ctx.config.debug)
+    if (this.ctx.config.debug) {
       console.log(`[EnvBuilder] Defining object: ${identifier}`);
-
+    }
     const collector = new OOPCollector(this.ctx);
     node.expression.accept(collector);
     collector.rejectClassMethods(identifier);
 
     const inherited = inheritedFrom(objectParents(node), this.ctx);
-    const fields = new Map([...inherited.fields, ...collector.collectedFields])
+    const fields = new Map([...inherited.fields, ...collector.collectedFields]);
     const runtimeObject = new RuntimeObject(
       identifier,
       node.extendsSymbol?.value ?? "",
@@ -188,7 +243,10 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       .withMixins(node.includes.map((mixin) => mixin.value));
 
     // Inherited initializers first, then the object's own ones.
-    const initializers = new Map([...inherited.initializers, ...collector.fieldInitializers])
+    const initializers = new Map([
+      ...inherited.initializers,
+      ...collector.fieldInitializers,
+    ]);
     const steps = initializationSteps(
       initializers,
       namedArguments(node.extendsArgs ?? []),

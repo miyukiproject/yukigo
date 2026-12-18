@@ -10,10 +10,12 @@ import {
   ASTNode,
   UnguardedBody,
   NativeBody,
+  Import,
 } from "yukigo-ast";
 import { InferenceEngine, PatternVisitor } from "./inference.js";
 import { CoreHM } from "./core.js";
 import { DeclarationCollectorVisitor } from "./DeclarationCollector.js";
+import { HASKELL_MODULES } from "../modules.js";
 import { typeClasses as staticTypeClasses, YUTYPES } from "../utils/types.js";
 
 export interface TypeVar {
@@ -287,6 +289,23 @@ export class FunctionCheckerVisitor implements Visitor<void> {
   fallback(node: ASTNode): void {}
 }
 
+/** The names an `Import` takes: the listed ones, or all its module exports. */
+const importedNames = (node: Import): readonly string[] =>
+  node.names === undefined ? (HASKELL_MODULES.get(node.module.value) ?? []) : node.names.map((name) => name.value);
+
+/** `prefix.name` has the type of `name`, for every name an `Import` binds. */
+const bindImports = (ast: AST, env: Environment): void => {
+  for (const node of ast.filter((n): n is Import => n instanceof Import)) {
+    const prefix = (node.alias ?? node.module).value;
+    for (const name of importedNames(node)) {
+      const scheme = env.get(name);
+      if (scheme !== undefined) {
+        env.set(`${prefix}.${name}`, scheme);
+      }
+    }
+  }
+};
+
 export class TypeChecker {
   private signatureMap: Map<string, TypeScheme>;
   private errors: string[];
@@ -354,6 +373,7 @@ export class TypeChecker {
     for (const node of ast) {
       node.accept(visitor1);
     }
+    bindImports(ast, globalEnv);
     // Step 2: Infer and check each function
     const visitor2 = new FunctionCheckerVisitor(
       [globalEnv],

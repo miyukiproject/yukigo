@@ -50,7 +50,7 @@ const isEmpty = (expr: Expression): boolean =>
  * the interpreter itself, what the language's `onInterpreterError` hook makes
  * of it (a string with the message when no hook does).
  */
-const exceptionValue = (
+export const exceptionValue = (
   raised: YuValue | InterpreterError,
   ctx: RuntimeContext,
 ): YuValue => {

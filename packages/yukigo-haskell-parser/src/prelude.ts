@@ -250,6 +250,50 @@ fromIntegral :: (Integral a, Num b) => a -> b
 fromIntegral x = x 
 
 anyException = ""
+
+ord :: Char -> Int
+ord c = primOrd c
+chr :: Int -> Char
+chr n = primChr n
+isDigit :: Char -> Bool
+isDigit c = c >= '0' && c <= '9'
+isUpper :: Char -> Bool
+isUpper c = c >= 'A' && c <= 'Z'
+isLower :: Char -> Bool
+isLower c = c >= 'a' && c <= 'z'
+isAlpha :: Char -> Bool
+isAlpha c = isUpper c || isLower c
+isAlphaNum :: Char -> Bool
+isAlphaNum c = isAlpha c || isDigit c
+isSpace :: Char -> Bool
+isSpace c = c == ' ' || c == '\\t' || c == '\\n' || c == '\\r'
+toUpper :: Char -> Char
+toUpper c = if isLower c then chr (ord c - 32) else c
+toLower :: Char -> Char
+toLower c = if isUpper c then chr (ord c + 32) else c
+digitToInt :: Char -> Int
+digitToInt c = ord c - ord '0'
+
+maybe :: b -> (a -> b) -> Maybe a -> b
+maybe d _ Nothing = d
+maybe _ f (Just x) = f x
+fromMaybe :: a -> Maybe a -> a
+fromMaybe d Nothing = d
+fromMaybe _ (Just x) = x
+isJust :: Maybe a -> Bool
+isJust (Just _) = True
+isJust Nothing = False
+isNothing :: Maybe a -> Bool
+isNothing m = not (isJust m)
+fromJust :: Maybe a -> a
+fromJust (Just x) = x
+catMaybes :: [Maybe a] -> [a]
+catMaybes ms = concatMap maybeToList ms
+maybeToList :: Maybe a -> [a]
+maybeToList Nothing = []
+maybeToList (Just x) = [x]
+mapMaybe :: (a -> Maybe b) -> [a] -> [b]
+mapMaybe f xs = catMaybes (map f xs)
 evaluate x = x
 
 class Show a where
@@ -274,9 +318,9 @@ instance Show (Maybe a) where
 instance Show Char where
   show c = '\\'' : c : '\\'' : []
 
-instance Show String where
-  show s = primShowString s
-
 instance Show [a] where
   show xs = '[' : (intercalate "," (map show xs) ++ "]")
+
+instance Show String where
+  show s = primShowString s
 `

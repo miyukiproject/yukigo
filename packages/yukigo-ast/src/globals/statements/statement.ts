@@ -8,6 +8,7 @@ import type {
   Structure,
   While,
 } from "../../paradigms/imperative.js";
+import type { Import } from "../../paradigms/modules.js";
 import type { Call, Clause, LogicConstraint } from "../../paradigms/logic.js";
 import type {
   Attribute,
@@ -30,6 +31,7 @@ import type { Assignment, Variable } from "./variables.js";
 
 export type Statement =
   | EntryPoint
+  | Import
   | Function
   | Clause
   | Procedure

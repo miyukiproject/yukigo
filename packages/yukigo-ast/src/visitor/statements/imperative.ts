@@ -7,11 +7,13 @@ import type {
   Structure,
   While,
 } from "../../paradigms/imperative.js";
+import type { Import } from "../../paradigms/modules.js";
 import type { TraverserClass, VisitorConstructor } from "../base.js";
 
 export interface StatementImperativeVisitor<TReturn> {
   visitStructure(node: Structure): TReturn;
   visitEntryPoint(node: EntryPoint): TReturn;
+  visitImport(node: Import): TReturn;
   visitProcedure(node: Procedure): TReturn;
   visitEnumeration(node: Enumeration): TReturn;
   visitWhile(node: While): TReturn;
@@ -34,6 +36,9 @@ export function StatementImperativeTraverser<
     visitEntryPoint(node: EntryPoint): void {
       node.identifier.accept(this);
       node.expression.accept(this);
+    }
+    visitImport(node: Import): void {
+      this.traverseCollection([node.module, ...(node.names ?? []), ...(node.alias === undefined ? [] : [node.alias])]);
     }
     visitProcedure(node: Procedure): void {
       node.identifier.accept(this);

@@ -10,6 +10,8 @@ import {
   ComparisonOperation,
   type ComparisonOperatorType,
   EntryPoint,
+  Import,
+  type ImportOptions,
   Equation,
   type Expression,
   Function,
@@ -78,6 +80,41 @@ const clauseParts = (clause: SExpr): [string, SExpr[]] =>
   clause.kind === "list" && clause.items.length > 0
     ? [symbolName(clause.items[0], "a clause name"), clause.items.slice(1)]
     : fail(CLAUSE_SHAPE, clause);
+
+/** The names of `(names)`. */
+const nameList = (expr: SExpr): SymbolPrimitive[] =>
+  expr.kind === "list" ? expr.items.map((name) => symbol(name, "a name")) : fail("Expected (names)", expr);
+
+/** The options of an `import` that take a value. */
+const VALUED_IMPORT_OPTIONS: Readonly<Record<string, (options: ImportOptions, value: SExpr) => void>> = {
+  ":as": (options, value) => {
+    options.alias = symbol(value, "an alias");
+  },
+  ":only": (options, value) => {
+    options.names = nameList(value);
+  },
+};
+
+/** Reads the option at `i` into `options`; answers where the next one starts. */
+const importOption = (options: ImportOptions, args: readonly SExpr[], i: number, form: SExpr): number => {
+  const flag = symbolName(args[i], ":as, :only or :qualified");
+  if (flag === ":qualified") {
+    options.qualified = true;
+    return i + 1;
+  }
+  const set = VALUED_IMPORT_OPTIONS[flag] ?? fail("Expected :as, :only or :qualified", args[i]);
+  set(options, args[i + 1] ?? fail(`Expected a value after ${flag}`, form));
+  return i + 2;
+};
+
+/** The options of an `import`: `:as A`, `:only (names)` and `:qualified`. */
+const importOptions = (args: readonly SExpr[], form: SExpr): ImportOptions => {
+  const options: ImportOptions = {};
+  for (let i = 0; i < args.length; ) {
+    i = importOption(options, args, i, form);
+  }
+  return options;
+};
 
 /** `name` catches anything; `(name Type)` only exceptions of that type. */
 const catchPattern = (expr: SExpr): VariablePattern | TypePattern => {
@@ -199,6 +236,11 @@ export const CORE_FORMS: Record<string, Form> = {
     checkArity(args, form, 2, 3);
     const otherwise = optional(args, 2, ctx, emptySequence);
     return new If(ctx.expression(args[0]), ctx.expression(args[1]), otherwise);
+  },
+  // (import M [:as A] [:only (names)] [:qualified])
+  import: (args, form) => {
+    checkArity(args, form, 1, 6);
+    return new Import(symbol(args[0], "a module name"), importOptions(args.slice(1), form));
   },
   main: (args, _form, ctx) => new EntryPoint(new SymbolPrimitive("main"), ctx.sequence(args)),
   range: (args, form, ctx) => {

@@ -38,6 +38,9 @@ export type RedefinableOperator =
   | ArithmeticBinaryOperator
   | ComparisonOperatorType;
 
+/** How a language writes a value as text. */
+export type Display = (value: YuValue, ctx: RuntimeContext) => string;
+
 export interface InterpreterConfig {
   nativeProviders: Map<string, NativeExtension>;
   lazyLoading: boolean;
@@ -80,6 +83,16 @@ export interface InterpreterConfig {
    * with a `FieldAccess` on `self`.
    */
   implicitSelf?: boolean;
+  /**
+   * How a value is written as text, as `Print` writes it (Python `None`,
+   * Haskell `True`). Default: the value's own `toString`.
+   */
+  display?: Display;
+  /**
+   * The modules an `Import` can name, each with the prelude names it
+   * exports (Haskell `Data.Char`). Unset: the language has no modules.
+   */
+  modules?: ReadonlyMap<string, readonly string[]>;
 }
 
 const NEGATION_PREFIXES = new Set(["Not", "Except"]);

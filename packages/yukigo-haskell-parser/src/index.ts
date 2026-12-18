@@ -3,18 +3,20 @@ import nearley from "nearley";
 import { groupFunctionDeclarations } from "./utils/helpers.js";
 import { TypeChecker } from "./typechecker/checker.js";
 import {
-  AST,
+  type AST,
+  type ASTNode,
   Equation,
-  Expression,
+  type Expression,
   Function,
   Instance,
   NativeBody,
   SimpleType,
   SymbolPrimitive,
-  Type,
+  type Type,
   TypePattern,
+  TypeSignature,
   VariablePattern,
-  YukigoParser,
+  type YukigoParser,
 } from "yukigo-ast";
 import { preludeCode } from "./prelude.js";
 import { PRIMS } from "./prims.js";
@@ -85,6 +87,10 @@ const instanceFunctions = (instance: Instance): Function[] => {
   });
 };
 
+/** The function a node declares or signs, if any. */
+const declaredName = (node: ASTNode): string | undefined =>
+  node instanceof Function || node instanceof TypeSignature ? node.identifier.value : undefined;
+
 /** Instances become overloaded functions, placed first, and equations of one function are grouped. */
 const lower = (nodes: AST): AST => {
   const instances: AST = [];
@@ -125,8 +131,20 @@ export class YukigoHaskellParser implements YukigoParser {
    */
   public check(program: AST): string[] {
     this.checker = new TypeChecker();
-    this.errors = this.checker.check(program);
+    this.errors = this.checker.check(this.withoutShadowedPrelude(program));
     return this.errors;
+  }
+
+  /**
+   * A program's own function replaces the prelude's of that name, as it does
+   * at run time: a student may define `fromMaybe` or `isDigit` themselves.
+   */
+  private withoutShadowedPrelude(program: AST): AST {
+    const prelude = new Set<ASTNode>(this.prelude);
+    const own = new Set(
+      program.filter((node) => !prelude.has(node)).map(declaredName).filter((name) => name !== undefined),
+    );
+    return program.filter((node) => !prelude.has(node) || !own.has(declaredName(node) ?? ""));
   }
 
   /** Parses and type checks `code` with the prelude, and throws on a type error. */

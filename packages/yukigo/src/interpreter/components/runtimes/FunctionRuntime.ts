@@ -39,7 +39,7 @@ import {
 
 class NonExhaustivePatterns extends InterpreterError {
   constructor(funcName: string) {
-    super("PatternMatch", `Non-exhaustive patterns in '${funcName}'`);
+    super("PatternMatch", `No equation of '${funcName}' matches its arguments`);
   }
 }
 
@@ -50,7 +50,7 @@ export class FunctionRuntime {
    * Applies `func` to positional `args` and, by parameter name, `named` ones.
    * A call no equation fits (a count, or a named argument, that none takes)
    * raises an arity error; one that fits but whose patterns do not match,
-   * `Non-exhaustive patterns`.
+   * `No equation of 'f' matches its arguments`.
    */
   public apply(
     func: RuntimeFunction,

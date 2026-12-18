@@ -9,6 +9,7 @@ import type { YuValue } from "../interpreter/primitives/index.js";
 import type { NativeExtension } from "../interpreter/utils.js";
 import type { MethodResolver } from "../interpreter/components/dispatch/MethodResolver.js";
 import type {
+  Display,
   InterpreterConfig,
   LogicSearchMode,
   RedefinableOperator,
@@ -53,6 +54,11 @@ export interface LanguageSemantics {
    * with a `FieldAccess` on `self`.
    */
   implicitSelf?: boolean;
+  /**
+   * How a value is written as text, as `Print` writes it (Python `None`,
+   * Haskell `True`). Default: the value's own `toString`.
+   */
+  display?: Display;
 }
 
 /** Everything the core needs to run programs of one language. */
@@ -74,6 +80,11 @@ export interface LanguageDefinition {
     readonly ast: AST;
     /** The natives the prelude and the language's values need. */
     readonly natives: ReadonlyMap<string, NativeExtension>;
+    /**
+     * The modules an `Import` can name, each with the prelude declarations
+     * it exports. The prelude stays reachable without importing them.
+     */
+    readonly modules?: ReadonlyMap<string, readonly string[]>;
   };
   semantics: LanguageSemantics;
   /** How an error of the core becomes a value of the language. */
@@ -130,6 +141,7 @@ const semanticsConfig = (
   unit: semantics.unit,
   openObjects: semantics.openObjects,
   implicitSelf: semantics.implicitSelf,
+  display: semantics.display,
 });
 
 const runConfig = (
@@ -154,6 +166,7 @@ export function assemble(
     ast: [...language.prelude.ast, ...program],
     config: {
       nativeProviders: new Map(language.prelude.natives),
+      modules: language.prelude.modules,
       ...semanticsConfig(language.semantics),
       ...runConfig(language, options),
     },

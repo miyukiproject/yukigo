@@ -9,8 +9,8 @@ import type { ExerciseFixture } from "./types.js";
 /** How a guide prepares a fixture's code. */
 interface GuideCode {
   extrasByGuide?: Record<number, string>;
-  postProcessSubject?: (code: string, guideId: number) => string;
-  postProcessTest?: (testCode: string, guideId: number) => string;
+  postProcessSubject?(code: string, guideId: number): string;
+  postProcessTest?(testCode: string, guideId: number): string;
 }
 
 /** A guide: its language as a definition, and how it prepares a fixture's code. */
@@ -23,7 +23,7 @@ export interface GuideConfig extends GuideCode {
 export const guideConfigs: Record<string, GuideConfig> = {
   // Conformance fixtures for the interpreter core; see src/toy/README.md.
   toy: {
-    language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors, resolvers: fixture.resolvers, classOf: fixture.classOf, unit: fixture.unit }),
+    language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors, resolvers: fixture.resolvers, classOf: fixture.classOf, unit: fixture.unit, modules: fixture.modules }),
   },
   haskell: {
     language: () => haskell,
