@@ -49,17 +49,19 @@ export const typeMappings: { [key: string]: YUTYPES } = {
   Double: YUTYPES.YuNumber,
   Int: YUTYPES.YuNumber,
   Integer: YUTYPES.YuNumber,
+  // The runtime name an instance's TypePattern checks (see lowering.ts).
+  Number: YUTYPES.YuNumber,
   String: YUTYPES.YuString,
   Char: YUTYPES.YuChar,
   Boolean: YUTYPES.YuBoolean,
   Bool: YUTYPES.YuBoolean,
 };
 
-export const typeClasses: Map<string, YUTYPES[]> = new Map([
+export const typeClasses = new Map<string, YUTYPES[]>([
   ["Bounded", [YUTYPES.YuChar, YUTYPES.YuNumber]],
   ["Enum", [YUTYPES.YuChar, YUTYPES.YuNumber]],
-  ["Ord", [YUTYPES.YuNumber, YUTYPES.YuString, YUTYPES.YuChar]],
-  ["Eq", [YUTYPES.YuNumber, YUTYPES.YuString, YUTYPES.YuChar, YUTYPES.YuBoolean]],
+  ["Ord", [YUTYPES.YuNumber, YUTYPES.YuString, YUTYPES.YuChar, YUTYPES.YuBoolean, YUTYPES.List, YUTYPES.Tuple]],
+  ["Eq", [YUTYPES.YuNumber, YUTYPES.YuString, YUTYPES.YuChar, YUTYPES.YuBoolean, YUTYPES.List, YUTYPES.Tuple]],
   ["Floating", [YUTYPES.YuNumber]],
   ["Fractional", [YUTYPES.YuNumber]],
   ["Integral", [YUTYPES.YuNumber]],
@@ -70,6 +72,6 @@ export const typeClasses: Map<string, YUTYPES[]> = new Map([
   ["Real", [YUTYPES.YuNumber]],
   ["RealFloat", [YUTYPES.YuNumber]],
   ["RealFrac", [YUTYPES.YuNumber]],
-  ["Show", [YUTYPES.YuNumber, YUTYPES.YuString, YUTYPES.YuChar]],
+  ["Show", [YUTYPES.YuNumber, YUTYPES.YuString, YUTYPES.YuChar, YUTYPES.Tuple]],
   
 ]);

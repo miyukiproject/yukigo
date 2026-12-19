@@ -22,6 +22,7 @@ export class EqualityComparer {
     a: YuValue,
     b: YuValue,
     ctx?: RuntimeContext,
+    dispatch = true,
   ): ExecutionCommand {
     if (
       ctx &&
@@ -30,7 +31,7 @@ export class EqualityComparer {
       (a.pendingArgs?.length ?? 0) === 0
     ) {
       return new BindCommand(ctx.forceValue(a), (forcedA) =>
-        this.compare(forcedA, b, ctx),
+        this.compare(forcedA, b, ctx, dispatch),
       );
     }
     if (
@@ -40,12 +41,12 @@ export class EqualityComparer {
       (b.pendingArgs?.length ?? 0) === 0
     ) {
       return new BindCommand(ctx.forceValue(b), (forcedB) =>
-        this.compare(a, forcedB, ctx),
+        this.compare(a, forcedB, ctx, dispatch),
       );
     }
 
     // Objects whose language lets them redefine equality (`==`) decide it.
-    const message = ctx?.objRuntime.sendOperatorMessage("Equal", a, b);
+    const message = dispatch ? ctx?.objRuntime.sendOperatorMessage("Equal", a, b) : undefined;
     if (message !== undefined) {
       return message;
     }
@@ -67,6 +68,15 @@ export class EqualityComparer {
     if (compA) return compA.equals(b);
 
     return boolean(a === b);
+  }
+
+  /**
+   * Equality without asking the language for its own `==` on the values
+   * themselves (their fields still ask): what a language's own `==` falls
+   * back to, as Haskell's derived `Eq`.
+   */
+  public static structural(a: YuValue, b: YuValue, ctx: RuntimeContext): ExecutionCommand {
+    return this.compare(a, b, ctx, false);
   }
 
   /**

@@ -189,7 +189,7 @@ export class FunctionCheckerVisitor implements Visitor<void> {
       );
       if (!returnNode) return;
 
-      const returnResult = returnNode.accept(inferenceEngine);
+      const returnResult = inferCatching(returnNode, inferenceEngine);
       if (returnResult.success === false) {
         this.errors.push(
           `Type error in '${functionName}': ${returnResult.error}`,
@@ -310,7 +310,10 @@ export class TypeChecker {
   private signatureMap: Map<string, TypeScheme>;
   private errors: string[];
   private typeAliasMap = new Map<string, Type>();
-  private coreHM = new CoreHM(this.typeAliasMap, new Map(staticTypeClasses));
+  private coreHM = new CoreHM(
+    this.typeAliasMap,
+    new Map([...staticTypeClasses].map(([name, types]) => [name, [...types]])),
+  );
 
   constructor() {
     this.signatureMap = new Map<string, TypeScheme>();
@@ -337,10 +340,12 @@ export class TypeChecker {
       }
     }
 
+    this.errors.push(...collector.superclassErrors());
     if (this.errors.length > 0) return this.errors;
 
     // Phase 2: Infer and check functions
     this.inferencePass(ast);
+    this.errors.push(...this.coreHM.resultMethodUses.resolve());
 
     return this.errors;
   }
@@ -386,6 +391,15 @@ export class TypeChecker {
     }
   }
 }
+
+/** The type of `node`, with an error the inference throws (an unmet constraint) as a failed result. */
+const inferCatching = (node: ASTNode, engine: InferenceEngine): Result<Type> => {
+  try {
+    return node.accept(engine);
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+};
 
 type SeenTypeNames = Map<number, string>;
 

@@ -10,6 +10,7 @@ import {
   isRuntimeClass,
   YuBoolean,
   YuNil,
+  YuData,
 } from "../../primitives/index.js";
 import { error, raise, type EnvStack } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
@@ -289,7 +290,13 @@ export class ObjectRuntime {
   ): ExecutionCommand | undefined {
     const selectors = this.context.config.operatorSelectors;
     const selector = selectors?.[operator as RedefinableOperator];
-    if (selector === undefined || !isRuntimeObject(left)) {
+    if (selector === undefined) {
+      return undefined;
+    }
+    if (left instanceof YuData) {
+      return this.applyOperatorFunction(selector, left, right);
+    }
+    if (!isRuntimeObject(left)) {
       return undefined;
     }
     const chain = this.getResolutionChain(left);
@@ -300,6 +307,21 @@ export class ObjectRuntime {
       return undefined;
     }
     return this.dispatch(left, selector, [right]);
+  }
+
+  /**
+   * A data value has no methods: the operator is the function of the
+   * selector's name, if the program or the language defines one, as a
+   * Haskell instance defines `==`.
+   */
+  private applyOperatorFunction(selector: string, left: YuValue, right: YuValue): ExecutionCommand | undefined {
+    if (!this.context.isDefined(selector)) {
+      return undefined;
+    }
+    const operation = this.context.lookup(selector);
+    return operation instanceof RuntimeFunction
+      ? this.context.funcRuntime.applyArguments(operation, [left, right])
+      : undefined;
   }
 
   /**

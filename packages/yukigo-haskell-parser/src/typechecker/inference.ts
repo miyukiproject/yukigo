@@ -86,6 +86,7 @@ import { CoreHM } from "./core.js";
 import { TypeBuilder } from "./TypeBuilder.js";
 import { UnexpectedNode } from "../utils/helpers.js";
 import { YUTYPES } from "../utils/types.js";
+import { classVariable } from "./resultMethods.js";
 
 export class PatternVisitor implements Visitor<void> {
   constructor(
@@ -354,6 +355,9 @@ export class PatternVisitor implements Visitor<void> {
   }
 }
 
+/** The comparison operators that need only an Eq instance. */
+const EQUALITY_OPERATORS: ReadonlySet<string> = new Set(["Equal", "NotEqual"]);
+
 export class InferenceEngine implements Visitor<Result<Type>> {
   constructor(
     private signatureMap: Map<string, TypeScheme>,
@@ -437,7 +441,12 @@ export class InferenceEngine implements Visitor<Result<Type>> {
     const name = node.value;
     const searchRes = searchInEnvironments(this.envs, name);
     if (searchRes.success === false) return searchRes;
-    return { success: true, value: this.coreHM.instantiate(searchRes.value) };
+    const type = this.coreHM.instantiate(searchRes.value);
+    const className = this.coreHM.resultMethods.get(name);
+    if (className !== undefined) {
+      this.coreHM.resultMethodUses.watch(node, classVariable(type, className), this.coreHM);
+    }
+    return { success: true, value: type };
   }
   visitArithmeticUnaryOperation(node: ArithmeticUnaryOperation): Result<Type> {
     const operandResult = node.operand.accept(this);
@@ -860,11 +869,14 @@ export class InferenceEngine implements Visitor<Result<Type>> {
         error: `Comparison operands must have the same type`,
       };
     }
+    return this.comparable(node.operator, leftResult.value);
+  }
 
-    return {
-      success: true,
-      value: booleanType,
-    };
+  /** Booleans, if the operands' type has the class the operator needs: Eq for `==` and `/=`, Ord for the orderings. */
+  private comparable(operator: string, operandType: Type): Result<Type> {
+    const className = EQUALITY_OPERATORS.has(operator) ? "Eq" : "Ord";
+    const comparable = this.coreHM.unify(operandType, this.coreHM.freshVar([className]));
+    return comparable.success ? { success: true, value: booleanType } : { success: false, error: comparable.error };
   }
   visitLogicalBinaryOperation(node: LogicalBinaryOperation): Result<Type> {
     const operator = node.operator;
@@ -1220,11 +1232,15 @@ export class InferenceEngine implements Visitor<Result<Type>> {
       ? node.body.accept(this)
       : { success: false, error: "Return body is undefined" };
   }
+  /** `e :: T`: `e` must have the type `T`, which a method dispatched by its result may need. */
   visitTypeCast(node: TypeCast): Result<Type> {
-    return {
-      success: true,
-      value: new TypeBuilder(this.coreHM).build(node.body).type,
-    };
+    const type = new TypeBuilder(this.coreHM).build(node.body).type;
+    const expression = node.expression.accept(this);
+    if (!expression.success) {
+      return expression;
+    }
+    const unified = this.coreHM.unify(expression.value, type);
+    return unified.success ? { success: true, value: type } : { success: false, error: unified.error };
   }
   visitPrint(node: Print): Result<Type> {
     const exprResult = node.expression.accept(this);

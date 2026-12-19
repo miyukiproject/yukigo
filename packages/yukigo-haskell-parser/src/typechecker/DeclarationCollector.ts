@@ -1,4 +1,4 @@
-import {
+import type {
   ASTNode,
   Record,
   TypeAlias,
@@ -9,23 +9,36 @@ import {
   Assert,
   TypeClass,
   Instance,
-  SimpleType,
-  ListType,
-  type Constructor,
+  Constructor,
 } from "yukigo-ast";
 import {
   functionType,
-  Type,
-  TypeConstructor,
-  TypeScheme,
-  TypeVar,
+  type Type,
+  type TypeConstructor,
+  type TypeScheme,
+  type TypeVar,
 } from "./checker.js";
-import { CoreHM } from "./core.js";
+import type { CoreHM } from "./core.js";
 import { TypeBuilder } from "./TypeBuilder.js";
-import { typeMappings } from "../utils/types.js";
+import { addInstance, instanceTypeName, missingSuperclassInstances } from "./classes.js";
+import { dispatchPosition } from "../classInfo.js";
+
+/** A class method's signature constrains the class variable to the class: `area :: Shape a => a -> Int`. */
+const constrainClassVariable = (
+  constraints: Map<number, string[]>,
+  typeVarMap: Map<string, TypeVar>,
+  { variable, className }: { variable: string; className: string },
+): void => {
+  const classVariable = typeVarMap.get(variable);
+  if (classVariable !== undefined) {
+    constraints.set(classVariable.id, [...(constraints.get(classVariable.id) ?? []), className]);
+  }
+};
 
 export class DeclarationCollectorVisitor implements Visitor<void> {
   private builder: TypeBuilder;
+  /** Each class's superclasses, by name. */
+  private readonly superclasses = new Map<string, string[]>();
 
   constructor(
     private errors: string[],
@@ -70,6 +83,7 @@ export class DeclarationCollectorVisitor implements Visitor<void> {
       args: [...typeVars.values()],
     };
     this.recordMap.set(recordIdentifier, recordType);
+    this.addDerivedInstances(node);
 
     const selectors = new Map<string, Type>();
     for (const cons of node.contents) {
@@ -77,6 +91,13 @@ export class DeclarationCollectorVisitor implements Visitor<void> {
     }
     for (const [field, type] of selectors) {
       this.signatureMap.set(field, this.coreHM.generalize(new Map(), type));
+    }
+  }
+
+  /** `deriving (Eq, Show)` makes the type an instance of each class. */
+  private addDerivedInstances(node: Record): void {
+    for (const derived of node.deriving ?? []) {
+      addInstance(this.coreHM.typeClasses, derived.value, node.name.value);
     }
   }
 
@@ -104,40 +125,31 @@ export class DeclarationCollectorVisitor implements Visitor<void> {
     });
   }
 
+  /** Its superclasses; each method's signature constrains the class variable to the class. */
   visitTypeClass(node: TypeClass) {
     const className = node.name.value;
     if (!this.coreHM.typeClasses.has(className)) {
       this.coreHM.typeClasses.set(className, []);
     }
-
-    // Register method signatures
+    this.superclasses.set(className, node.superclasses.map((constraint) => constraint.name));
     for (const sig of node.signatures) {
-      this.visitTypeSignature(sig);
+      this.visitTypeSignature(sig, { variable: node.variable.value, className });
+      if (dispatchPosition(sig.body, node.variable.value) === undefined) {
+        this.coreHM.resultMethods.set(sig.identifier.value, className);
+      }
     }
   }
 
   visitInstance(node: Instance) {
-    const className = node.className.value;
-    let yukigoTypeName = "YuUnknown";
-
-    if (node.type instanceof SimpleType) {
-      yukigoTypeName = typeMappings[node.type.value] || node.type.value;
-    } else if (node.type instanceof ListType) {
-      yukigoTypeName = "YuList";
-    }
-
-    let instances = this.coreHM.typeClasses.get(className);
-    if (!instances) {
-      instances = [];
-      this.coreHM.typeClasses.set(className, instances);
-    }
-
-    if (!instances.includes(yukigoTypeName)) {
-      instances.push(yukigoTypeName);
-    }
+    addInstance(this.coreHM.typeClasses, node.className.value, instanceTypeName(node.type));
   }
 
-  visitTypeSignature(node: TypeSignature) {
+  /** Errors for the instances whose type lacks an instance of the class's superclasses. */
+  public superclassErrors(): string[] {
+    return missingSuperclassInstances(this.coreHM.typeClasses, this.superclasses);
+  }
+
+  visitTypeSignature(node: TypeSignature, classMethod?: { variable: string; className: string }) {
     const functionName = node.identifier.value;
     if (this.signatureMap.has(functionName)) {
       this.errors.push(
@@ -147,6 +159,9 @@ export class DeclarationCollectorVisitor implements Visitor<void> {
     }
     const typeVarMap = new Map<string, TypeVar>();
     const { type, constraints } = this.builder.build(node.body, typeVarMap);
+    if (classMethod !== undefined) {
+      constrainClassVariable(constraints, typeVarMap, classMethod);
+    }
     const quantifiers = Array.from(typeVarMap.values()).map((tv) => tv.id);
     this.signatureMap.set(functionName, {
       type: "TypeScheme",

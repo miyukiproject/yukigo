@@ -244,11 +244,11 @@ describe("TypeChecker Tests", () => {
     );
   });
   it("detects incorrect use of maximum with not ordenable type", () => {
-    const code = `f :: [Boolean] -> Boolean\nf xs = maximum xs`;
+    const code = `data C = Red\nf :: [C] -> C\nf xs = maximum xs`;
     assert.throw(() => parser.load(code));
     assert.include(
       parser.errors,
-      "Type error in 'f': Type 'YuBoolean' is not an instance of 'Ord'"
+      "Type error in 'f': Type 'C' is not an instance of 'Ord'"
     );
   });
   it("validates correct use of arithmetic operator round", () => {

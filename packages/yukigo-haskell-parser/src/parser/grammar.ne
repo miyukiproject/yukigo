@@ -325,11 +325,18 @@ case_arm -> pattern "->" expression {% (d) => new Case(d[0], d[2]) %}
 
 # Type class rules
 
-typeclass_declaration -> "class" constr variable "where" %lbracket typeclass_body %rbracket {% (d) => new TypeClass(d[1], d[2], d[5]) %}
+typeclass_declaration -> "class" (context "=>"):? constr variable "where" %lbracket class_body %rbracket {% (d) => {
+    const members = d[6];
+    return new TypeClass(d[2], d[3], members.filter((m) => m instanceof TypeSignature))
+      .withSuperclasses(d[1] ? d[1][0] : [])
+      .withDefaults(members.filter((m) => m instanceof Function));
+  } %}
 
-typeclass_body -> function_signature (";" function_signature):* {% (d) => [d[0], ...d[1].map(x => x[1])] %}
+class_body -> (function_declaration | function_signature) (";" (function_declaration | function_signature)):* ";":? {% (d) => [d[0][0], ...d[1].map(x => x[1][0])] %}
 
-instance_declaration -> "instance" constr type "where" %lbracket instance_body %rbracket {% (d) => new Instance(d[1], d[2], d[5]) %}
+instance_declaration -> "instance" (context "=>"):? constr type "where" %lbracket instance_body %rbracket {% (d) =>
+    new Instance(d[2], d[3], d[6]).withContext(d[1] ? d[1][0] : [])
+  %}
 
 instance_body -> (function_declaration | function_signature) (";" (function_declaration | function_signature)):* ";":? {% (d) => [d[0][0], ...d[1].map(x => x[1][0])] %}
 
@@ -367,7 +374,17 @@ binding_name ->
 
 function_signature -> binding_name "::" type {% (d) => new TypeSignature(d[0], d[2]) %}
 
-function_declaration -> binding_name equation {% (d) => new Function(d[0], [d[1]]) %}
+function_declaration ->
+    binding_name equation {% (d) => new Function(d[0], [d[1]]) %}
+    | infix_operand definable_operator infix_operand equation_rhs {% (d) => new Function(new SymbolPrimitive(d[1]), [d[3]([d[0], d[2]])]) %}
+
+# An operand of an infix definition, where a constructor needs no parentheses: `V a == V b`.
+infix_operand ->
+    pattern {% id %}
+    | constr pattern:+ {% (d) => new ConstructorPattern(d[0], d[1]) %}
+
+# Operators a program may define infix, as in `Red == Red = True`.
+definable_operator -> ("==" | "/=" | "<" | "<=" | ">" | ">=" | "++" | "+" | "*") {% (d) => d[0][0].value %}
 
 return_expression -> expression {% d => new Return(d[0]) %}
 
@@ -377,18 +394,21 @@ bindings_list ->
   function_declaration ";" bindings_list {% d => [d[0], ...d[2]] %}
   | function_declaration {% d => [d[0]] %}
 
-equation -> 
-  params guarded_rhs where_clause:? {% (d) => {
-      const guardsExpr = new GuardedExpression(d[1]);
-      const locals = d[2] || [];
+equation -> params equation_rhs {% (d) => d[1](d[0]) %}
+
+# The right-hand side of an equation, as a function from its patterns.
+equation_rhs ->
+  guarded_rhs where_clause:? {% (d) => (params) => {
+      const guardsExpr = new GuardedExpression(d[0]);
+      const locals = d[1] || [];
       const returnExpr = new Return(guardsExpr);
       const sequence = new Sequence([...locals, returnExpr]);
       
-      return new Equation(d[0], new UnguardedBody(sequence), returnExpr);
+      return new Equation(params, new UnguardedBody(sequence), returnExpr);
   } %}
-  | params %assign return_expression where_clause:? {% (d) => {
-      const locals = d[3] || [];
-      return new Equation(d[0], new UnguardedBody(new Sequence([...locals, d[2]])), d[2]);
+  | %assign return_expression where_clause:? {% (d) => (params) => {
+      const locals = d[2] || [];
+      return new Equation(params, new UnguardedBody(new Sequence([...locals, d[1]])), d[1]);
   } %}
 
 params -> parameter_list:? {% (d) => d[0] || [] %}

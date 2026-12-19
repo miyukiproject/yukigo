@@ -8,5 +8,35 @@
   "extra": null,
   "test": "it \"a constructor with fields builds a value\" $ do\n  f0 `shouldBe` 6\n\nit \"a nullary constructor is a value\" $ do\n  f1 `shouldBe` [0, 3]\n\nit \"sort uses Ordering\" $ do\n  f2 `shouldBe` [1, 2, 3]\n\nit \"maximum\" $ do\n  f3 `shouldBe` 3\n\nit \"find answers Just\" $ do\n  f4 `shouldBe` 4\n\nit \"find answers Nothing\" $ do\n  f5 `shouldBe` True\n\nit \"show of a Maybe\" $ do\n  f6 `shouldBe` \"Just 3\"\n\nit \"show of an Ordering\" $ do\n  f7 `shouldBe` \"LT\"\n\nit \"a field is a selector\" $ do\n  f8 `shouldBe` 1\n\nit \"a record is built by field names\" $ do\n  f9 `shouldBe` 5\n\nit \"a record is copied with a change\" $ do\n  f10 `shouldBe` 7\n\nit \"sortBy with a comparison\" $ do\n  f11 `shouldBe` [3, 2, 1]\n\nit \"maybe applies to Just\" $ do\n  f12 `shouldBe` 5\n",
   "expectations": []
+ },
+ {
+  "id": 9512,
+  "guideId": 951,
+  "lesson": "classes and instances (G4, G7)",
+  "language": "haskell",
+  "solution": "data Sq = Sq Int\ndata Ci = Ci Int\ndata C = Red | Green | Blue deriving (Show, Eq, Ord)\ndata P = P Int Int deriving (Show, Eq)\ndata T a = L | N a\ndata V = V Int\ndata W = W Int\n\nclass Shape a where\n  area :: a -> Int\n\ninstance Shape Sq where\n  area (Sq s) = s * s\n\ninstance Shape Ci where\n  area (Ci r) = r * 3\n\nclass Eq a => Container a where\n  size :: a -> Int\n\ninstance Container C where\n  size _ = 1\n\ninstance Eq V where\n  V a == V b = mod a 10 == mod b 10\n\ninstance Eq W where\n  (==) (W a) (W b) = a == b\n\ninstance Show a => Show (T a) where\n  show L = \"L\"\n  show (N x) = \"N \" ++ show x\n\nf0 = area (Sq 3) + area (Ci 2)\nf1 = size Red\nf2 = V 13 == V 3\nf3 = V 13 /= V 4\nf4 = W 1 == W 2\nf5 = elem (V 21) [V 2, V 1]\nf6 = Red < Blue && Red == Red\nf7 = show Blue\nf8 = show (P 1 (-2))\nf9 = show (N 3)\nf10 = show 3 ++ show True\nf11 = maximum [Green, Blue, Red]\nf12 = Just 1 == Just 1\n",
+  "extra": null,
+  "test": "it \"a user class has instances for user types\" $ do\n  f0 `shouldBe` 15\n\nit \"a class with a superclass\" $ do\n  f1 `shouldBe` 1\n\nit \"an instance defines an operator infix\" $ do\n  f2 `shouldBe` True\n\nit \"/= uses the instance's ==\" $ do\n  f3 `shouldBe` True\n\nit \"an instance defines an operator prefix\" $ do\n  f4 `shouldBe` False\n\nit \"elem uses the instance's ==\" $ do\n  f5 `shouldBe` True\n\nit \"deriving Eq and Ord\" $ do\n  f6 `shouldBe` True\n\nit \"deriving Show of a nullary constructor\" $ do\n  f7 `shouldBe` \"Blue\"\n\nit \"deriving Show of fields\" $ do\n  f8 `shouldBe` \"P 1 (-2)\"\n\nit \"an instance with a context\" $ do\n  f9 `shouldBe` \"N 3\"\n\nit \"a user instance keeps the prelude's (G7)\" $ do\n  f10 `shouldBe` \"3True\"\n\nit \"maximum of a derived Ord\" $ do\n  f11 `shouldBe` Blue\n\nit \"== of the prelude's types after a user Eq instance\" $ do\n  f12 `shouldBe` True\n",
+  "expectations": []
+ },
+ {
+  "id": 9513,
+  "guideId": 951,
+  "lesson": "dispatch position and default methods (G4)",
+  "language": "haskell",
+  "solution": "data Box = Box Int\ndata Bag = Bag [Int]\ndata Color = Red | Green\n\nclass Sized a where\n  size :: a -> Int\n  big :: a -> Bool\n  big x = size x > 10\n\ninstance Sized Box where\n  size (Box n) = n\n\ninstance Sized Bag where\n  size (Bag xs) = length xs\n  big _ = False\n\nclass Holder a where\n  holds :: Int -> a -> Bool\n\ninstance Holder Box where\n  holds n (Box m) = n == m\n\ninstance Holder Bag where\n  holds n (Bag xs) = elem n xs\n\ninstance Show Color where\n  show Red = \"rojo\"\n  show Green = \"verde\"\n\nf0 = big (Box 20)\nf1 = big (Bag [1 .. 20])\nf2 = big (Box 3)\nf3 = holds 3 (Box 3) && holds 2 (Bag [1, 2])\nf4 = show Red ++ show 1\nf5 = show [Red, Green]\nf6 = show (Just Red)\n",
+  "extra": null,
+  "test": "it \"a default method\" $ do\n  f0 `shouldBe` True\n\nit \"an instance overrides a default method\" $ do\n  f1 `shouldBe` False\n\nit \"a default method with another value\" $ do\n  f2 `shouldBe` False\n\nit \"dispatch on the second parameter\" $ do\n  f3 `shouldBe` True\n\nit \"a user Show instance keeps the prelude's\" $ do\n  f4 `shouldBe` \"rojo1\"\n\nit \"show of a list uses the user's instance\" $ do\n  f5 `shouldBe` \"[rojo,verde]\"\n\nit \"show of a Maybe uses the user's instance\" $ do\n  f6 `shouldBe` \"Just rojo\"\n",
+  "expectations": []
+ },
+ {
+  "id": 9514,
+  "guideId": 951,
+  "lesson": "methods dispatched by their result (G4)",
+  "language": "haskell",
+  "solution": "data Color = Red | Green | Blue deriving (Show, Eq, Ord)\n\ninstance Bounded Color where\n  minBound = Red\n  maxBound = Blue\n\nemptyList :: [Int]\nemptyList = mempty\n\nf0 = emptyList\nf1 = mempty ++ [1]\nf2 = (read \"3\" :: Int) + 1\nf3 = read \"True\" :: Bool\nf4 = (minBound :: Bool, maxBound :: Bool)\nf5 = maxBound :: Color\nf6 = mappend [1] [2]\nf7 = fmap (+ 1) (Just 2)\nf8 = fmap (* 2) [1, 2]\nf9 = length (mempty :: String)\n",
+  "extra": null,
+  "test": "it \"mempty by a signature\" $ do\n  f0 `shouldBe` []\n\nit \"mempty by its use\" $ do\n  f1 `shouldBe` [1]\n\nit \"read by an annotation\" $ do\n  f2 `shouldBe` 4\n\nit \"read of a boolean\" $ do\n  f3 `shouldBe` True\n\nit \"minBound and maxBound of Bool\" $ do\n  f4 `shouldBe` (False, True)\n\nit \"a user Bounded instance\" $ do\n  f5 `shouldBe` Blue\n\nit \"mappend of lists\" $ do\n  f6 `shouldBe` [1, 2]\n\nit \"fmap of a Maybe\" $ do\n  f7 `shouldBe` Just 3\n\nit \"fmap of a list\" $ do\n  f8 `shouldBe` [2, 4]\n\nit \"mempty of a String\" $ do\n  f9 `shouldBe` 0\n",
+  "expectations": []
  }
 ]

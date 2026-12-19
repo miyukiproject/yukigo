@@ -1,7 +1,7 @@
 import { YukigoHaskellParser } from "./index.js"
 
-export const preludeCode = `data Ordering  = LT | EQ | GT
-data Maybe a = Nothing | Just a
+export const preludeCode = `data Ordering  = LT | EQ | GT deriving (Eq, Ord, Show)
+data Maybe a = Nothing | Just a deriving (Eq, Ord, Show)
 id :: a -> a
 id x = x
 const :: a -> b -> a
@@ -23,10 +23,10 @@ const x _ = x
 (||) :: Bool -> Bool -> Bool
 (&&) x y = x && y
 (||) x y = x || y
-(==) :: (Ord a) => a -> a -> Boolean
-(==) x y = x == y
-(/=) :: (Ord a) => a -> a -> Boolean
-(/=) x y = x /= y
+(==) :: (Eq a) => a -> a -> Bool
+x == y = primEq x y
+(/=) :: (Eq a) => a -> a -> Bool
+x /= y = not (x == y)
 (<) :: (Ord a) => a -> a -> Boolean
 (<) x y = x < y
 (>) :: (Ord a) => a -> a -> Boolean
@@ -138,7 +138,7 @@ product xs = foldl (*) 1 xs
 concat :: [[a]] -> [a]
 concat xss = foldr (++) [] xss
 concatMap :: (a -> [b]) -> [a] -> [b]
-concatMap f xs = (concat . map) f xs
+concatMap f xs = concat (map f xs)
 take :: Int -> [a] -> [a]
 take n _ | n <= 0 = []
 take _ [] = []
@@ -306,15 +306,6 @@ instance Show Bool where
   show True = "True"
   show False = "False"
 
-instance Show Ordering where
-  show LT = "LT"
-  show EQ = "EQ"
-  show GT = "GT"
-
-instance Show (Maybe a) where
-  show Nothing = "Nothing"
-  show (Just x) = "Just " ++ show x
-
 instance Show Char where
   show c = '\\'' : c : '\\'' : []
 
@@ -323,4 +314,61 @@ instance Show [a] where
 
 instance Show String where
   show s = primShowString s
+
+class Monoid a where
+  mempty :: a
+  mappend :: a -> a -> a
+
+instance Monoid [a] where
+  mempty = []
+  mappend xs ys = xs ++ ys
+
+instance Monoid String where
+  mempty = ""
+  mappend xs ys = xs ++ ys
+
+class Bounded a where
+  minBound :: a
+  maxBound :: a
+
+instance Bounded Bool where
+  minBound = False
+  maxBound = True
+
+instance Bounded Char where
+  minBound = chr 0
+  maxBound = chr 1114111
+
+instance Bounded Ordering where
+  minBound = LT
+  maxBound = GT
+
+instance Bounded Int where
+  minBound = -9223372036854775808
+  maxBound = 9223372036854775807
+
+class Read a where
+  read :: String -> a
+
+instance Read Int where
+  read s = primReadNumber s
+
+instance Read Bool where
+  read "True" = True
+  read "False" = False
+
+class Functor f where
+  fmap :: (a -> b) -> f a -> f b
+
+-- Lists are \`[a]\` here: the grammar has no \`[]\` type constructor.
+instance Functor [a] where
+  fmap f xs = map f xs
+
+instance Functor Maybe where
+  fmap _ Nothing = Nothing
+  fmap f (Just x) = Just (f x)
+
+showData :: a -> String
+showData x = primConName x ++ concatMap showField (primFields x)
+showField f = ' ' : (if primNeedsParens f then "(" ++ show f ++ ")" else show f)
 `

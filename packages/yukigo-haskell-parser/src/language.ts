@@ -1,9 +1,15 @@
 import {
+  BindCommand,
+  EqualityComparer,
+  type ExecutionCommand,
   type LanguageDefinition,
   type NativeExtension,
   StepCommand,
   YuChar,
   YuNumber,
+  YuArray,
+  YuBoolean,
+  YuData,
   YuString,
   type YuValue,
 } from "yukigo";
@@ -39,6 +45,33 @@ export const showValue = (value: YuValue): string => {
 const text = (body: (value: YuValue) => string): NativeExtension =>
   (_self, [value]) => new StepCommand(new YuString(body(value)));
 
+/** A data value's part, for `showData`: what `pick` answers of it, or an error if it is not data. */
+const ofData = (pick: (value: YuData) => YuValue): NativeExtension =>
+  (_self, [value], ctx) =>
+    new BindCommand(ctx.forceValue(value), (forced) => {
+      if (!(forced instanceof YuData)) {
+        throw new Error(`showData expects a data value, not ${forced.toString()}`);
+      }
+      return new StepCommand(pick(forced));
+    });
+
+/** Whether `show` of a field needs parentheses: a constructor with fields, or a negative number. */
+const needsParens: NativeExtension = (_self, [value], ctx) =>
+  new BindCommand(ctx.forceValue(value), (forced) => {
+    const json = forced.toJSON();
+    const negative = typeof json === "number" && json < 0;
+    return new StepCommand(new YuBoolean(negative || (forced instanceof YuData && forced.fields.length > 0)));
+  });
+
+/** `read` of a number: the whole text must be one. */
+const readNumber = (text: string): ExecutionCommand => {
+  const number = Number(text.trim());
+  if (text.trim() === "" || Number.isNaN(number)) {
+    throw new Error(`Prelude.read: no parse of ${showString(text)}`);
+  }
+  return new StepCommand(new YuNumber(number));
+};
+
 /** The natives of the prelude's prims, keyed by the prim's name. */
 export const haskellNatives: ReadonlyMap<string, NativeExtension> = new Map([
   ["primShow", text(showValue)],
@@ -47,6 +80,11 @@ export const haskellNatives: ReadonlyMap<string, NativeExtension> = new Map([
   ["primShowList", text((value) => String(value.toJSON()))],
   ["primOrd", (_self, [value]) => new StepCommand(new YuNumber(charsOf(value).codePointAt(0) ?? 0))],
   ["primChr", (_self, [value]) => new StepCommand(new YuChar(String.fromCodePoint(Number(value.toJSON()))))],
+  ["primEq", (_self, [left, right], ctx) => EqualityComparer.structural(left, right, ctx)],
+  ["primConName", ofData((value) => new YuString(value.ctor.name))],
+  ["primFields", ofData((value) => new YuArray([...value.fields]))],
+  ["primNeedsParens", needsParens],
+  ["primReadNumber", (_self, [value]) => readNumber(charsOf(value))],
 ]);
 
 /** Haskell as a yukigo language: the prelude with its prims, and the type checker as `check`. */
@@ -65,5 +103,7 @@ export const haskell: LanguageDefinition = {
     natives: haskellNatives,
     modules: HASKELL_MODULES,
   },
-  semantics: { evaluation: "lazy", mutability: false },
+  // A data value's `==` and `/=` are the prelude's functions, which an
+  // instance extends (G7).
+  semantics: { evaluation: "lazy", mutability: false, operatorSelectors: { Equal: "==", NotEqual: "/=" } },
 };
