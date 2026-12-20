@@ -4,7 +4,7 @@ import type {
   Lambda,
 } from "../../paradigms/functional.js";
 import type { Cut, Disjunction, Exist, Findall, Forall, FunctorExpression, LogicVariable, Not } from "../../paradigms/logic.js";
-import type { FieldAccess, Implement, New, Self } from "../../paradigms/object.js";
+import type { FieldAccess, Implement, New, OuterSelf, Self } from "../../paradigms/object.js";
 import type { Operation } from "../operators.js";
 import type { Primitive } from "../primitives.js";
 import type { For, Print, Sequence } from "../statements.js";
@@ -27,6 +27,7 @@ export type Expression =
   | Otherwise
   | ConsExpression
   | Self
+  | OuterSelf
   | Sequence
   | New
   | FieldAccess

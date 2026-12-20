@@ -7,12 +7,13 @@ import { lowerClass } from "./classes.js";
 import { JavaUnsupported } from "./context.js";
 import { isTestClass, testGroupOf } from "./junit.js";
 
-const classesOf = (types: TypeDecl[]): ClassDecl[] =>
-  types.flatMap((t) => {
+/** Every class of the unit, member classes included, each with the class it is declared in. */
+const classesOf = (types: TypeDecl[], enclosing?: string): Array<[ClassDecl, string | undefined]> =>
+  types.flatMap((t): Array<[ClassDecl, string | undefined]> => {
     if (t.kind === "Enum") {
       throw new JavaUnsupported("enums", t.line);
     }
-    return [t, ...classesOf(t.members.filter((m): m is ClassDecl => m.kind === "Class"))];
+    return [[t, enclosing], ...classesOf(t.members.filter((m): m is ClassDecl => m.kind === "Class"), t.name)];
   });
 
 /** `public static void main(String[] args)` (or `String... args`). */
@@ -39,14 +40,13 @@ const entryPointOf = (unit: Unit): EntryPoint[] => {
 };
 
 export const lowerUnit = (unit: Unit, table: ClassTable): AST => {
-  for (const decl of classesOf(unit.types)) {
-    table.register(classInfo(decl));
+  for (const [decl, enclosing] of classesOf(unit.types)) {
+    table.register(classInfo(decl, enclosing));
   }
   const classes = unit.types.map((t) => lowerClass(t as ClassDecl, table));
   const tests = unit.types.filter((t): t is ClassDecl => t.kind === "Class" && isTestClass(t)).map(testGroupOf);
   return [
     ...classes.flatMap((c) => c.declarations),
-    ...classes.flatMap((c) => c.statics),
     ...tests,
     ...entryPointOf(unit),
   ];

@@ -17,6 +17,8 @@ const hierarchy: Array<[string, string]> = [
   ["NoSuchElementException", "RuntimeException"],
   ["AssertionError", "Error"],
   ["AbstractMethodError", "Error"],
+  ["VirtualMachineError", "Error"],
+  ["StackOverflowError", "VirtualMachineError"],
 ];
 
 const exceptionClass = ([name, parent]: [string, string]): string => `

@@ -32,6 +32,8 @@ import {
   TypeCast,
   NamedArgument,
   FieldAccess,
+  OuterSelf,
+  Self,
 } from "yukigo-ast";
 import {
   BindCommand,
@@ -48,6 +50,7 @@ import {
   EquationRuntime,
   RuntimeClass,
   RuntimeFunction,
+  RuntimeObject,
 } from "../../primitives/index.js";
 import { boolean, EnvStack, error, isTrue, raise } from "../../utils.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
@@ -309,6 +312,11 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         error("FunctorExpression", `${node.identifier.value}/${node.args.length} is not a function`),
       );
     }
+    /** The enclosing instance of the running inner instance: of class `className`, or the nearest. */
+    visitOuterSelf(node: OuterSelf): ExecutionCommand {
+      return this.context.objRuntime.outerSelf(node.className?.value);
+    }
+
     visitFieldAccess(node: FieldAccess): ExecutionCommand {
       return new BindCommand(this.evaluate(node.receiver), (receiver) =>
         this.context.objRuntime.readField(receiver, node.name.value),
@@ -320,7 +328,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         const args: YuValue[] = [];
         const evaluateNextArg = (index: number): ExecutionCommand => {
           if (index >= node.args.length) {
-            return this.context.objRuntime.dispatchSuper(methodName, args);
+            return this.context.objRuntime.dispatchSuper(methodName, args, node.signature);
           }
           return new BindCommand(this.evaluate(node.args[index]), (val) => {
             args.push(val);
@@ -335,7 +343,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         const args: YuValue[] = [];
         const evaluateNextArg = (index: number): ExecutionCommand => {
           if (index >= node.args.length) {
-            return this.context.objRuntime.dispatch(receiver, methodName, args);
+            return this.context.objRuntime.dispatch(receiver, methodName, args, { signature: node.signature, toSelf: node.receiver instanceof Self });
           }
           return new BindCommand(this.evaluate(node.args[index]), (val) => {
             args.push(val);
@@ -347,21 +355,46 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     }
 
     visitNew(node: New): ExecutionCommand {
+      if (node.qualifier !== undefined) {
+        return new BindCommand(this.evaluate(node.qualifier), (qualifier) => this.instantiateMember(node, qualifier));
+      }
       const className = node.identifier.value;
       const classDef = this.context.lookup(className);
       if (!(classDef instanceof RuntimeClass))
         return new FailCommand(
           new InterpreterError("New", `${className} is not a class.`),
         );
+      return this.instantiate(node, classDef);
+    }
 
+    /** `new` of a member class of a class, or of an object's class; the object becomes the enclosing instance. */
+    public instantiateMember(node: New, qualifier: YuValue): ExecutionCommand {
+      const member = this.context.objRuntime.memberClassOf(qualifier, node.identifier.value);
+      if (member === undefined) {
+        return new FailCommand(new InterpreterError("New", `${node.identifier.value} is not a member class of ${qualifier.toString()}.`));
+      }
+      return this.instantiate(node, member, qualifier instanceof RuntimeObject ? qualifier : undefined);
+    }
+
+    /**
+     * Creates and initializes an instance of `classDef`. An instance of an
+     * inner class belongs to `outer`, or else to the enclosing instance in
+     * scope; there must be one.
+     */
+    public instantiate(node: New, classDef: RuntimeClass, outer?: RuntimeObject): ExecutionCommand {
+      const enclosing = classDef.inner ? (outer ?? this.context.objRuntime.enclosingInstance(classDef)) : undefined;
+      if (classDef.inner && enclosing === undefined) {
+        return new FailCommand(new InterpreterError("New", `No enclosing instance for ${classDef.identifier}.`));
+      }
       const instance = classDef.instantiate(node.identifier.value);
+      instance.outer = enclosing;
       instance.fields = getClassFields(classDef, this.context);
 
       const steps = initializationSteps(
         getClassInitializers(classDef, this.context),
         namedArguments(node.args),
       );
-      return initializeObject(this, this.context, instance, steps, positionalArguments(node.args));
+      return initializeObject(this, this.context, instance, steps, positionalArguments(node.args), node.signature);
     }
 
     visitListComprehension(node: ListComprehension): ExecutionCommand {

@@ -61,7 +61,7 @@ export function StatementOopTraverser<TBase extends VisitorConstructor>(
       node.identifier.accept(this);
       node.expression.accept(this);
       node.extendsSymbol?.accept(this);
-      node.implementsNode?.accept(this);
+      this.traverseCollection(node.implementsNodes);
     }
     visitInterface(node: Interface): void {
       node.identifier.accept(this);

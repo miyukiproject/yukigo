@@ -64,7 +64,8 @@ import {
 } from "../../primitives/index.js";
 import { InterpreterError } from "../../errors.js";
 import { boolean, isTrue } from "../../utils.js";
-import { buildClass, EnvBuilderVisitor, OOPCollector } from "../EnvBuilder.js";
+import { buildClass, EnvBuilderVisitor, OOPCollector, withMemberClasses } from "../EnvBuilder.js";
+import { initializeClassFields } from "../classState.js";
 import {
   inheritedFrom,
   objectParents,
@@ -159,6 +160,7 @@ export function StatementEvaluator<
           return this.context.objRuntime.dispatchSuper(
             methodName.toJSON(),
             args,
+            node.signature,
           );
         }
         return new BindCommand(this.evaluate(node.args[index]), (val) => {
@@ -268,7 +270,12 @@ export function StatementEvaluator<
     visitClass(node: Class): ExecutionCommand {
       const runtimeClass = buildClass(node, this.context).withScope(this.context.env);
       this.context.define(node.identifier.value, runtimeClass);
-      return new StepCommand(runtimeClass);
+      const classes = withMemberClasses(runtimeClass);
+      const initialize = (index: number): ExecutionCommand =>
+        index >= classes.length
+          ? new StepCommand(runtimeClass)
+          : new BindCommand(initializeClassFields(this, this.context, classes[index]), () => initialize(index + 1));
+      return initialize(0);
     }
     visitObject(node: Object): ExecutionCommand {
       const identifier = node.identifier.value;

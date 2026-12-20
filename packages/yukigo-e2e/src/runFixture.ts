@@ -41,22 +41,21 @@ const evaluationOf = (config: FixtureConfig, semantics: Semantics): Semantics["e
   return config.lazyLoading ? "lazy" : "strict";
 };
 
+/** The settings a fixture's `config` can set over the language's semantics, under the same name. */
+const OVERRIDABLE = ["mutability", "numericPrecision", "openObjects", "implicitSelf", "maxCallDepth", "linearization"] as const;
+
 /** The fixture's `config` over the language's semantics. `outputMode` is a run option instead. */
 function withFixtureSemantics(
   language: LanguageDefinition,
   config: FixtureConfig,
 ): LanguageDefinition {
   const { semantics } = language;
+  const overrides = Object.fromEntries(
+    OVERRIDABLE.filter((key) => config[key] !== undefined).map((key) => [key, config[key]]),
+  );
   return {
     ...language,
-    semantics: {
-      ...semantics,
-      evaluation: evaluationOf(config, semantics),
-      mutability: config.mutability ?? semantics.mutability,
-      numericPrecision: config.numericPrecision ?? semantics.numericPrecision,
-      openObjects: config.openObjects ?? semantics.openObjects,
-      implicitSelf: config.implicitSelf ?? semantics.implicitSelf,
-    },
+    semantics: { ...semantics, ...overrides, evaluation: evaluationOf(config, semantics) },
   };
 }
 

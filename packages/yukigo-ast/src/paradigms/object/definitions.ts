@@ -61,10 +61,12 @@ export interface ClassOptions {
   identifier: SymbolPrimitive;
   /** The optional superclass name. */
   extendsSymbol?: SymbolPrimitive;
-  /** The optional interface this class implements. */
-  implementsNode?: Implement;
+  /** The interfaces this class implements. Defaults to an empty list. */
+  implementsNodes?: Implement[];
   /** The mixins included by this class. Defaults to an empty list. */
   includes?: SymbolPrimitive[];
+  /** For a member class, whether its instances belong to an instance of the enclosing class. */
+  inner?: boolean;
   /** The class body. */
   expression: Expression;
 }
@@ -79,21 +81,28 @@ export interface ClassOptions {
 export class Class extends ASTNode {
   /** @hidden */
   public expression: Expression;
-  /** @hidden */
-  public implementsNode: Implement | undefined;
+  /** The interfaces it implements, for inspections: what it inherits comes from `includes`. */
+  public implementsNodes: Implement[];
   /** @hidden */
   public extendsSymbol: SymbolPrimitive | undefined;
   /** @hidden */
   public identifier: SymbolPrimitive;
   /** Mixins of the class, in lookup order: the first one is consulted first. */
   public includes: SymbolPrimitive[];
+  /**
+   * For a class declared among another class's members: whether each of its
+   * instances belongs to an instance of the enclosing class, whose fields and
+   * methods it reaches (Java's inner classes). False: a static member class.
+   */
+  public inner: boolean;
 
   constructor(options: ClassOptions, loc?: SourceLocation) {
     super(loc);
     this.identifier = options.identifier;
     this.extendsSymbol = options.extendsSymbol;
-    this.implementsNode = options.implementsNode;
+    this.implementsNodes = options.implementsNodes ?? [];
     this.includes = options.includes ?? [];
+    this.inner = options.inner ?? false;
     this.expression = options.expression;
   }
   public accept<R>(visitor: Visitor<R>): R {
@@ -104,8 +113,9 @@ export class Class extends ASTNode {
       type: "Class",
       identifier: this.identifier.toJSON(),
       extends: this.extendsSymbol?.toJSON(),
-      implements: this.implementsNode?.toJSON(),
+      implements: this.implementsNodes.map((node) => node.toJSON()),
       includes: this.includes.map((s) => s.toJSON()),
+      ...(this.inner && { inner: true }),
       expression: this.expression.toJSON(),
     };
   }

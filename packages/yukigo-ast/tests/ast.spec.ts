@@ -76,7 +76,7 @@ describe("AST", () => {
     expect(node.identifier).to.equal(identifier);
     expect(node.expression).to.equal(expression);
     expect(node.extendsSymbol).to.be.undefined;
-    expect(node.implementsNode).to.be.undefined;
+    expect(node.implementsNodes).to.deep.equal([]);
     expect(node.includes).to.deep.equal([]);
   });
 

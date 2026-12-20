@@ -56,8 +56,8 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate(method("String", 'float x = 0.1f; return "" + (x + 0.2f);'), "M.f()"), "0.3");
   });
 
-  // J2 (M): methods and constructors are keyed by name and arity, never by parameter types.
-  it.skip("overloads methods and constructors by parameter types", () => {
+  // J2, fixed: the lowering picks the overload and the core keeps signatures apart.
+  it("overloads methods and constructors by parameter types", () => {
     const program = 'class O { String k; O(int x) { k = "int"; } O(String s) { k = "str"; } static String f(int x) { return "int"; } static String f(String s) { return "str"; } }';
     assert.equal(evaluate(program, 'O.f(1) + O.f("a") + new O(1).k + new O("a").k'), "intstrintstr");
   });
@@ -68,8 +68,8 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate("class V { static int count(String s, int... xs) { return xs.length; } }", "V.count(\"a\")"), 0);
   });
 
-  // B5: nested classes become globals; an inner class sees no enclosing instance.
-  it.skip("lets an inner class read its enclosing instance's fields", () => {
+  // J9, fixed: nested classes are core member classes, and inner ones belong to an enclosing instance.
+  it("lets an inner class read its enclosing instance's fields", () => {
     assert.equal(evaluate("class A { int x = 5; class B { int get() { return x; } } int f() { return new B().get(); } }", "new A().f()"), 5);
   });
 
@@ -78,16 +78,17 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate("class A { int x = 1; int f() { if (true) { int x = 5; } return x; } }", "new A().f()"), 1);
   });
 
-  // D5: mixins come before the superclass in the lookup; in Java the class wins over a default method.
-  it.skip("prefers an inherited class method over an interface default method", () => {
+  // D5 and J4, fixed: interfaces are core interfaces, and Java's lookup puts the superclass first.
+  it("prefers an inherited class method over an interface default method", () => {
     const program = 'interface I { default String m() { return "I"; } } class B { public String m() { return "B"; } } class C extends B implements I {}';
     assert.equal(evaluate(program, "new C().m()"), "B");
   });
 
-  // J3 (M): the core sets every field before any constructor runs.
-  it.skip("initializes a subclass's fields after the superclass constructor", () => {
-    const program = "class P { P() { init(); } void init() {} } class C extends P { int x = 5; int seen = -1; void init() { seen = x; } int seen() { return seen; } }";
-    assert.equal(evaluate(program, "new C().seen()"), 0);
+  // J3, fixed: fields start at Java's defaults and their initializers run after super(...).
+  it("initializes a subclass's fields after the superclass constructor", () => {
+    const program = "class P { P() { init(); } void init() {} } class C extends P { int x = 5; int seen; int late = -1; void init() { seen = x; late = 7; } int seen() { return seen; } int x() { return x; } int late() { return late; } }";
+    // init() runs before C's initializers: x is still 0, and late's initializer overwrites what init() wrote.
+    assert.deepEqual([evaluate(program, "new C().seen()"), evaluate(program, "new C().x()"), evaluate(program, "new C().late()")], [0, 5, -1]);
   });
 
   // G1, fixed: main is the program's entry point.
@@ -97,8 +98,8 @@ describe("engine limits (pending)", () => {
     assert.equal(runThenEvaluate(program, "Main.ran"), 1);
   });
 
-  // J6 (M): unbounded recursion has no depth limit, so it never ends in a StackOverflowError (it did not stop within 60 s).
-  it.skip("throws StackOverflowError on unbounded recursion", () => {
+  // J6, fixed: Java's semantics set a call-depth limit.
+  it("throws StackOverflowError on unbounded recursion", () => {
     const program = 'class S { static int f(int n) { return f(n + 1); } static String g() { try { f(0); return "no"; } catch (StackOverflowError e) { return "soe"; } } }';
     assert.equal(evaluate(program, "S.g()"), "soe");
   });

@@ -116,6 +116,15 @@ export interface InterpreterConfig {
    * with a `FieldAccess` on `self`.
    */
   implicitSelf?: boolean;
+  /** How many applications can run at once; past it, a catchable `StackOverflow` error. Default: no limit. */
+  maxCallDepth?: number;
+  /**
+   * Where a class's mixins go in method lookup: before its superclass
+   * (`"mixins-first"`, the default, as in Wollok), or after its whole
+   * superclass chain (`"superclass-first"`: Java, where a class's method wins
+   * over an interface's default method).
+   */
+  linearization?: "mixins-first" | "superclass-first";
   /**
    * How a value is written as text, as `Print` writes it (Python `None`,
    * Haskell `True`). Default: the value's own `toString`.
@@ -168,10 +177,8 @@ export class MulangAdapter {
     };
   }
 
-  public translateMulangExpectations(
-    mulangYamlString: string,
-  ): InspectionRule[] {
-    if (mulangYamlString !== "") {
+  public translateMulangExpectations(mulangYamlString: string): InspectionRule[] {
+    if (mulangYamlString === "") {
       return [];
     }
     const parsedYaml = parseDocument(mulangYamlString).toJS();
@@ -196,7 +203,7 @@ export class MulangAdapter {
     if (Array.isArray(yaml)) {
       return yaml;
     } 
-    if ("expectations" in yaml && Array.isArray(yaml.expectations)) {
+    if (yaml !== null && typeof yaml === "object" && "expectations" in yaml && Array.isArray(yaml.expectations)) {
       return yaml.expectations;
     }
     throw new Error(

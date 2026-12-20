@@ -2,7 +2,7 @@
  * What lowering knows about the classes of a program and of the prelude:
  * their hierarchy and the types of their fields and methods.
  */
-import type { ClassDecl, Member, MethodDecl, Modifier, TypeRef } from "../parser/syntax.js";
+import type { ClassDecl, ConstructorDecl, Member, MethodDecl, Modifier, Param, TypeRef } from "../parser/syntax.js";
 import { typeRef } from "./types.js";
 
 export interface FieldInfo {
@@ -17,6 +17,13 @@ export interface MethodInfo {
   returnType: TypeRef;
   isStatic: boolean;
   owner: string;
+  /** Which overload it is, for the core (J2): its erased parameter types. */
+  signature: string;
+}
+
+export interface ConstructorInfo {
+  params: TypeRef[];
+  signature: string;
 }
 
 export interface ClassInfo {
@@ -29,6 +36,10 @@ export interface ClassInfo {
   supertypes: TypeRef[];
   fields: Map<string, FieldInfo>;
   methods: MethodInfo[];
+  /** The constructors it declares, or Java's default one. Empty for an interface. */
+  constructors: ConstructorInfo[];
+  /** For a member class, the class it is declared in (J9). */
+  enclosing?: string;
 }
 
 export const hasModifier = (modifiers: Modifier[], name: string): boolean =>
@@ -37,13 +48,37 @@ export const hasModifier = (modifiers: Modifier[], name: string): boolean =>
 export const hasAnnotation = (modifiers: Modifier[], name: string): boolean =>
   modifiers.some((m) => m.annotation === name);
 
-const methodInfo = (owner: string, method: MethodDecl): MethodInfo => ({
+/** A parameter's type as the body sees it: varargs (`int... xs`) is an array. */
+const paramType = (param: Param): TypeRef => (param.varargs ? { ...param.type, dims: param.type.dims + 1 } : param.type);
+
+/**
+ * The signature of an overload: its parameter types erased, as javac tells
+ * overloads apart. A type parameter of the class erases to `Object`.
+ */
+export const signatureOf = (params: Param[], typeParams: readonly string[]): string =>
+  `(${params
+    .map(paramType)
+    .map((type) => `${typeParams.includes(type.name) ? "Object" : type.name}${"[]".repeat(type.dims)}`)
+    .join(",")})`;
+
+const methodInfo = (decl: ClassDecl, method: MethodDecl): MethodInfo => ({
   name: method.name,
   params: method.params.map((p) => p.type),
   returnType: method.returnType,
   isStatic: hasModifier(method.modifiers, "static"),
-  owner,
+  owner: decl.name,
+  signature: signatureOf(method.params, decl.typeParams),
 });
+
+const constructorsOf = (decl: ClassDecl): ConstructorInfo[] => {
+  if (decl.isInterface) {
+    return [];
+  }
+  const declared = decl.members.filter((m): m is ConstructorDecl => m.kind === "Constructor");
+  return declared.length === 0
+    ? [{ params: [], signature: "()" }]
+    : declared.map((c) => ({ params: c.params.map(paramType), signature: signatureOf(c.params, decl.typeParams) }));
+};
 
 const collectFields = (decl: ClassDecl, fields: Map<string, FieldInfo>): void => {
   for (const member of decl.members) {
@@ -71,7 +106,7 @@ const superclassOf = (decl: ClassDecl): string | undefined => {
 const supertypesOf = (decl: ClassDecl): TypeRef[] =>
   decl.superclass === undefined ? decl.interfaces : [decl.superclass, ...decl.interfaces];
 
-export const classInfo = (decl: ClassDecl): ClassInfo => {
+export const classInfo = (decl: ClassDecl, enclosing?: string): ClassInfo => {
   const fields = new Map<string, FieldInfo>();
   collectFields(decl, fields);
   const supertypes = supertypesOf(decl);
@@ -83,7 +118,9 @@ export const classInfo = (decl: ClassDecl): ClassInfo => {
     typeParams: decl.typeParams,
     supertypes,
     fields,
-    methods: decl.members.filter(isMethod).map((m) => methodInfo(decl.name, m)),
+    methods: decl.members.filter(isMethod).map((m) => methodInfo(decl, m)),
+    constructors: constructorsOf(decl),
+    enclosing,
   };
 };
 
@@ -122,6 +159,12 @@ export class ClassTable {
 
   public isSubtype(name: string, ancestor: string): boolean {
     return this.ancestors(name).some((info) => info.name === ancestor);
+  }
+
+  /** The class and the classes it is declared in, innermost first. */
+  public enclosingChain(className: string): string[] {
+    const enclosing = this.classes.get(className)?.enclosing;
+    return enclosing === undefined ? [className] : [className, ...this.enclosingChain(enclosing)];
   }
 
   public field(className: string, field: string): FieldInfo | undefined {

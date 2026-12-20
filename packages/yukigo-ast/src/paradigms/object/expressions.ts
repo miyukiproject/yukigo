@@ -18,6 +18,11 @@ export class Send extends ASTNode {
   public selector: SymbolPrimitive;
   /** @hidden */
   public receiver: Expression;
+  /**
+   * The overload it calls, as the language chose it: see `Method.signature`.
+   * Unset: by arity. Set after construction.
+   */
+  public signature?: string;
   /** @hidden */
   constructor(
     receiver: Expression,
@@ -39,6 +44,7 @@ export class Send extends ASTNode {
       receiver: this.receiver.toJSON(),
       selector: this.selector.toJSON(),
       arguments: this.args.map((arg) => arg.toJSON()),
+      ...(this.signature !== undefined && { signature: this.signature }),
     };
   }
 }
@@ -81,12 +87,17 @@ export class New extends ASTNode {
   public args: Expression[];
   /** @hidden */
   public identifier: SymbolPrimitive;
+  /** The overload it calls, as the language chose it: see `Method.signature`. Unset: by arity. */
+  public signature?: string;
+  /**
+   * Where the class is looked up: among the member classes of a class
+   * (`new A.B()`), or of an object's class, which becomes the new instance's
+   * enclosing instance (Java's `a.new B()`). Unset: by name, in scope.
+   * Like `signature`, set after construction.
+   */
+  public qualifier?: Expression;
 
-  constructor(
-    identifier: SymbolPrimitive,
-    args: Expression[],
-    loc?: SourceLocation,
-  ) {
+  constructor(identifier: SymbolPrimitive, args: Expression[], loc?: SourceLocation) {
     super(loc);
     this.identifier = identifier;
     this.args = args;
@@ -99,6 +110,8 @@ export class New extends ASTNode {
       type: "New",
       identifier: this.identifier.toJSON(),
       arguments: this.args.map((arg) => arg.toJSON()),
+      ...(this.signature !== undefined && { signature: this.signature }),
+      ...(this.qualifier !== undefined && { qualifier: this.qualifier.toJSON() }),
     };
   }
 }
@@ -147,9 +160,12 @@ export class Self extends ASTNode {
 export class Super extends ASTNode {
   /** @hidden */
   public args: Expression[];
-  constructor(args: Expression[], loc?: SourceLocation) {
+  /** The overload it calls, as the language chose it: see `Method.signature`. Unset: by arity. */
+  public signature?: string;
+  constructor(args: Expression[], loc?: SourceLocation, signature?: string) {
     super(loc);
     this.args = args;
+    this.signature = signature;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitSuper);
@@ -158,6 +174,27 @@ export class Super extends ASTNode {
     return {
       type: "Super",
       args: this.args,
+      ...(this.signature !== undefined && { signature: this.signature }),
     };
+  }
+}
+
+/**
+ * The enclosing instance of the running inner-class instance: the one of
+ * class `className`, walking outward (Java's `A.this`), or the nearest one.
+ * @category OOP
+ */
+export class OuterSelf extends ASTNode {
+  /** The enclosing class whose instance it reads. Unset: the nearest enclosing instance. */
+  public className?: SymbolPrimitive;
+  constructor(className?: SymbolPrimitive, loc?: SourceLocation) {
+    super(loc);
+    this.className = className;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitOuterSelf);
+  }
+  public toJSON(): SerializeNode {
+    return { type: "OuterSelf", ...(this.className !== undefined && { className: this.className.toJSON() }) };
   }
 }

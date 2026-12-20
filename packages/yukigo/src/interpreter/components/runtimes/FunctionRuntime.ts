@@ -11,7 +11,7 @@ import {
 } from "yukigo-ast";
 import { Bindings } from "../../index.js";
 import { PatternMatcher } from "../PatternMatcher.js";
-import { boolean, type EnvStack, PrimitiveThunk, isTrue, raise, error } from "../../utils.js";
+import { boolean, type EnvStack, PrimitiveThunk, isTrue, raise } from "../../utils.js";
 import { InterpreterError } from "../../errors.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
 import { EvaluatorFactory, RuntimeContext } from "../RuntimeContext.js";
@@ -32,7 +32,6 @@ import { YuValue } from "../../primitives/YuValue.js";
 import {
   RuntimeFunction,
   isRuntimeFunction,
-  EquationRuntime,
   YuNil,
   YuArray,
 } from "../../primitives/index.js";
@@ -185,7 +184,7 @@ export class FunctionRuntime {
       this.context.setEnv(oldEnv);
       return new StepCommand(signal.value);
     };
-    return new BarrierCommand(returnHere, tryNextEquation(0));
+    return new BarrierCommand(returnHere, tryNextEquation(0), true);
   }
 
   public applyArguments(

@@ -127,6 +127,21 @@ export const arityError = (
 };
 
 /**
+ * For a key `selector/arity` with no signature, the single overload
+ * `selector/arity:signature` in `methods`. Several are an error: the call
+ * does not say which one it means.
+ */
+const overloadFor = (methods: ReadonlyMap<string, RuntimeFunction>, key: string): RuntimeFunction | undefined => {
+  if (key.includes(":")) return undefined;
+  const overloads = [...methods].filter(([other]) => other.startsWith(`${key}:`));
+  if (overloads.length > 1) {
+    const [selector, arity] = [key.slice(0, key.lastIndexOf("/")), key.slice(key.lastIndexOf("/") + 1)];
+    throw new InterpreterError("MethodDispatch", `ambiguous call to '${selector}' with ${arity} argument${arity === "1" ? "" : "s"}`);
+  }
+  return overloads[0]?.[1];
+};
+
+/**
  * The method a key `selector/arity` names in `methods`: the one declared with
  * that arity, else one of that selector whose parameters take that many
  * arguments (a rest parameter or defaults).
@@ -136,10 +151,16 @@ export const methodForKey = (
   key: string,
 ): RuntimeFunction | undefined => {
   const exact = methods.get(key);
-  if (exact !== undefined) return exact;
+  return exact ?? overloadFor(methods, key) ?? byArgumentCount(methods, key);
+};
+
+/** A method of the key's selector whose parameters take the key's number of arguments. */
+const byArgumentCount = (methods: ReadonlyMap<string, RuntimeFunction>, key: string): RuntimeFunction | undefined => {
   const slash = key.lastIndexOf("/");
   const count = Number(key.slice(slash + 1));
-  if (slash <= 0 || !Number.isInteger(count)) return undefined;
+  if (slash <= 0 || !Number.isInteger(count)) {
+    return undefined;
+  }
   const selector = key.slice(0, slash);
   for (const [other, method] of methods) {
     const otherSlash = other.lastIndexOf("/");

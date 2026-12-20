@@ -44,12 +44,20 @@ const methodResolvers: MethodResolver[] = [
 /**
  * An error of the core is a `RuntimeException` with its message, so `catch`
  * handles it. A field of something that is not an object (`null.x`) is a
- * `NullPointerException`.
+ * `NullPointerException`, and a call past `MAX_CALL_DEPTH` a `StackOverflowError`.
  */
-const toJavaException = (error: InterpreterError, ctx: RuntimeContext): YuValue =>
-  error.context === "FieldAccess" && error.description === "Target is not an object"
-    ? javaException(ctx, "NullPointerException", "Cannot read a field because the value is null")
-    : javaException(ctx, "RuntimeException", error.message === "" ? String(error) : error.message);
+const toJavaException = (error: InterpreterError, ctx: RuntimeContext): YuValue => {
+  if (error.context === "FieldAccess" && error.description === "Target is not an object") {
+    return javaException(ctx, "NullPointerException", "Cannot read a field because the value is null");
+  }
+  if (error.context === "StackOverflow") {
+    return javaException(ctx, "StackOverflowError", error.description);
+  }
+  return javaException(ctx, "RuntimeException", error.message === "" ? String(error) : error.message);
+};
+
+/** How deep calls can nest before a `StackOverflowError`. */
+const MAX_CALL_DEPTH = 3000;
 
 /** Java (a subset) as a yukigo language. */
 export const java: LanguageDefinition = {
@@ -70,6 +78,8 @@ export const java: LanguageDefinition = {
     mutability: true,
     operatorSelectors: { Equal: "equals" },
     methodResolvers,
+    maxCallDepth: MAX_CALL_DEPTH,
+    linearization: "superclass-first",
   },
   errors: { toLanguageValue: toJavaException },
 };

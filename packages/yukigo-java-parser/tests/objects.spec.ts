@@ -91,8 +91,23 @@ describe("classes and objects", () => {
     assert.equal(evaluate(program, "new I().i()"), 42);
   });
 
-  it("lifts static nested classes to top-level classes", () => {
-    assert.equal(evaluate("class Outer { static class Inner { int v() { return 3; } } }", "new Inner().v()"), 3);
+  it("reaches a static nested class through its enclosing class", () => {
+    assert.equal(evaluate("class Outer { static class Inner { int v() { return 3; } } }", "new Outer.Inner().v()"), 3);
+  });
+
+  it("reads and writes a nested class's static fields from outside its enclosing class", () => {
+    const program = "class Outer { static class Inner { static int count = 1; static int next() { count++; return count; } } } class User { static int f() { Outer.Inner.count = 10; return Outer.Inner.next() + Outer.Inner.count; } }";
+    assert.equal(evaluate(program, "User.f()"), 22);
+  });
+
+  it("lets an inner instance read and write its enclosing instance's fields", () => {
+    const program = "class Box { int n = 1; class Adder { void add(int k) { n = n + k; } } int run() { Adder a = new Adder(); a.add(4); a.add(5); return n; } }";
+    assert.equal(evaluate(program, "new Box().run()"), 10);
+  });
+
+  it("keeps nested classes with the same name in different classes apart", () => {
+    const program = "class A { static class N { int v() { return 1; } } } class B { static class N { int v() { return 2; } } static int f() { return new N().v(); } }";
+    assert.equal(evaluate(program, "B.f()"), 2);
   });
 
   it("answers instanceof against classes and interfaces", () => {

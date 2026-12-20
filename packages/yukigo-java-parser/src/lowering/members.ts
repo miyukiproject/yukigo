@@ -1,6 +1,6 @@
 /**
- * Fields and methods. Static fields are globals named `Class.field` (see
- * `staticFieldName`); the core has class-side methods but no class-side state.
+ * Fields and methods. A static field is a field of the class itself (core
+ * J7), and references to it are field accesses on its class (see `fieldValue`).
  */
 import {
   Attribute,
@@ -10,19 +10,19 @@ import {
   NativeBody,
   New,
   Raise,
+  Self,
   Sequence,
   type Statement,
   UnguardedBody,
-  Variable,
   type Pattern,
   RestPattern,
   VariablePattern,
   type Visibility,
 } from "yukigo-ast";
-import type { FieldDecl, MethodDecl, Modifier, Param } from "../parser/syntax.js";
-import { defaultValue, loc, seq, str, sym } from "./builders.js";
-import { hasModifier } from "./classTable.js";
-import { staticFieldName, type LoweringContext } from "./context.js";
+import type { FieldDecl, Member, MethodDecl, Modifier, Param } from "../parser/syntax.js";
+import { assignField, defaultValue, loc, seq, str, sym } from "./builders.js";
+import { hasModifier, signatureOf } from "./classTable.js";
+import type { LoweringContext } from "./context.js";
 import { lowerValue } from "./expression.js";
 import { lowerBlock } from "./statements.js";
 
@@ -47,23 +47,42 @@ const initialValue = (init: FieldDecl["declarators"][number]["init"], type: Fiel
 const visibilityOf = (modifiers: Modifier[]): Visibility | undefined =>
   hasModifier(modifiers, "private") ? "private" : hasModifier(modifiers, "protected") ? "protected" : undefined;
 
-/** Instance fields become attributes; static ones, globals declared after every class. */
-export const lowerField = (field: FieldDecl, ctx: LoweringContext, isInterface: boolean): { attributes: Statement[]; statics: Statement[] } => {
+/** A field's attributes: each declarator is one, static ones belonging to the class itself. */
+export const lowerField = (field: FieldDecl, ctx: LoweringContext, isInterface: boolean): Statement[] => {
   const isStatic = isInterface || hasModifier(field.modifiers, "static");
   const isFinal = hasModifier(field.modifiers, "final");
   const member = ctx.forMember(isStatic);
   const nodes = field.declarators.map((d) => {
     const type = { ...field.type, dims: field.type.dims + d.dims };
-    const value = initialValue(d.init, type, member);
     return isStatic
-      ? new Variable(sym(staticFieldName(ctx.className, d.name), field.line), value, undefined, loc(field.line), isFinal)
-      : // A blank final is assigned once, by a constructor; Java rejects any
-        // other assignment before the program runs, so only an initialized
-        // final is a constant here.
-        new Attribute(sym(d.name, field.line), value, loc(field.line), isFinal && d.init !== undefined, visibilityOf(field.modifiers));
+      ? new Attribute(sym(d.name, field.line), initialValue(d.init, type, member), loc(field.line), isFinal && d.init !== undefined, visibilityOf(field.modifiers), true)
+      : // An instance field starts at Java's default value; its initializer
+        // runs in the constructor, after `super(...)` (J3), so it is assigned
+        // there even when final, and is never a core constant.
+        new Attribute(sym(d.name, field.line), defaultValue(type), loc(field.line), false, visibilityOf(field.modifiers));
   });
-  return isStatic ? { attributes: [], statics: nodes } : { attributes: nodes, statics: [] };
+  return nodes;
 };
+
+/**
+ * What a constructor runs right after `super(...)`, as javac compiles it: the
+ * instance field initializers and instance initializer blocks, in textual order.
+ */
+export const instanceInitialization = (members: Member[], ctx: LoweringContext): Statement[] =>
+  members.flatMap((m): Statement[] => {
+    if (m.kind === "Initializer" && !m.isStatic) {
+      return [lowerBlock(m.body, ctx.forMember(false))];
+    }
+    if (m.kind !== "Field" || hasModifier(m.modifiers, "static")) {
+      return [];
+    }
+    return m.declarators
+      .filter((d) => d.init !== undefined)
+      .map((d) => {
+        const type = { ...m.type, dims: m.type.dims + d.dims };
+        return assignField(new Self(loc(m.line)), d.name, initialValue(d.init, type, ctx.forMember(false)), m.line);
+      });
+  });
 
 /** What an abstract method does if it is ever reached: Java rejects such a program before it runs. */
 const abstractBody = (method: MethodDecl, className: string): Sequence =>
@@ -82,6 +101,7 @@ export const lowerMethod = (method: MethodDecl, ctx: LoweringContext): Method =>
   return member.scoped(() => {
     const patterns = patternsOf(method.params, member);
     const isAbstract = method.body === undefined && !hasModifier(method.modifiers, "native");
-    return new Method(sym(method.name, method.line), [equation(patterns, methodBody(method, member), method.line)], loc(method.line), isAbstract, isStatic, visibilityOf(method.modifiers));
+    const signature = signatureOf(method.params, ctx.table.get(ctx.className)?.typeParams ?? []);
+    return new Method(sym(method.name, method.line), [equation(patterns, methodBody(method, member), method.line)], loc(method.line), isAbstract, isStatic, visibilityOf(method.modifiers), signature);
   });
 };

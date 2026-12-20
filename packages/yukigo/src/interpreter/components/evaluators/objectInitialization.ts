@@ -114,6 +114,7 @@ export const initializeObject = (
   target: RuntimeObject,
   steps: readonly InitializationStep[],
   constructorArgs: readonly Expression[] = [],
+  signature?: string,
 ): ExecutionCommand => {
   const evaluateArgs = (index: number, values: YuValue[]): ExecutionCommand =>
     index >= constructorArgs.length
@@ -123,7 +124,7 @@ export const initializeObject = (
         );
   const run = (index: number, args: YuValue[]): ExecutionCommand => {
     if (index >= steps.length) {
-      return ctx.objRuntime.runConstructor(target, args);
+      return ctx.objRuntime.runConstructor(target, args, signature);
     }
     const step = steps[index];
     return new BindCommand(

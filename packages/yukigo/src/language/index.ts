@@ -62,6 +62,19 @@ export interface LanguageSemantics {
   display?: Display;
   /** How the language's logic programs behave. Default: see `LogicSemantics`. */
   logic?: LogicSemantics;
+  /**
+   * How many function and method applications can be running at once. A call
+   * past it raises a `StackOverflow` error the program can catch (Java's
+   * `StackOverflowError`). Default: no limit.
+   */
+  maxCallDepth?: number;
+  /**
+   * Where a class's mixins go in method lookup: before its superclass
+   * (`"mixins-first"`, the default, as in Wollok), or after its whole
+   * superclass chain (`"superclass-first"`: Java, where a class's method wins
+   * over an interface's default method).
+   */
+  linearization?: InterpreterConfig["linearization"];
 }
 
 /** Everything the core needs to run programs of one language. */
@@ -146,6 +159,8 @@ const semanticsConfig = (
   implicitSelf: semantics.implicitSelf,
   display: semantics.display,
   logic: semantics.logic,
+  maxCallDepth: semantics.maxCallDepth,
+  linearization: semantics.linearization,
 });
 
 const runConfig = (

@@ -16,6 +16,8 @@ export type LogicSearchMode = "first" | "all" | "stream";
 export interface Barrier {
   readonly handler: SignalHandler;
   readonly continuationDepth: number;
+  /** How many barriers of function applications there are up to this one, itself included. */
+  readonly callDepth: number;
 }
 
 export interface ChoicePoint {
@@ -59,12 +61,29 @@ export class YukigoKernel {
     return next(value);
   }
 
-  public pushBarrier(handler: SignalHandler): Barrier {
+  public pushBarrier(handler: SignalHandler, isCall = false): Barrier {
+    const callDepth = this.callDepth + (isCall ? 1 : 0);
+    if (isCall) {
+      this.checkCallDepth(callDepth);
+    }
     // The depth tells where to cut the continuation stack when a signal
     // raised inside the barrier reaches it.
-    const barrier = { handler, continuationDepth: this.continuationStack.length };
+    const barrier = { handler, continuationDepth: this.continuationStack.length, callDepth };
     this.barrierStack.push(barrier);
     return barrier;
+  }
+
+  /** Throws a StackOverflow once `callDepth` passes the language's limit, if it sets one. */
+  private checkCallDepth(callDepth: number): void {
+    const limit = this.evaluator.getContext().config.maxCallDepth;
+    if (limit !== undefined && callDepth > limit) {
+      throw new InterpreterError("StackOverflow", `Call depth exceeded ${limit}`);
+    }
+  }
+
+  /** How many function applications are running: the call depth of the innermost barrier. */
+  public get callDepth(): number {
+    return this.barrierStack.at(-1)?.callDepth ?? 0;
   }
 
   /**

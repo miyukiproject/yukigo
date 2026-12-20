@@ -2,7 +2,9 @@
  * The state lowering carries through a class: the class table, the class and
  * method being lowered, and the local variables in scope with their types.
  */
+import { type Expression, FieldAccess as YuFieldAccess, SymbolPrimitive } from "yukigo-ast";
 import type { TypeRef } from "../parser/syntax.js";
+import { loc } from "./builders.js";
 import type { ClassTable, FieldInfo, MethodInfo } from "./classTable.js";
 
 /** A construct this package does not lower, with the reason. */
@@ -67,15 +69,47 @@ export class LoweringContext {
     if (local !== undefined) {
       return { kind: "local", type: local };
     }
-    const field = this.table.field(this.className, name);
+    // A field of the class, or of a class it is declared in (J9): the core
+    // finds an enclosing instance's fields in scope.
+    const field = this.table
+      .enclosingChain(this.className)
+      .map((owner) => this.table.field(owner, name))
+      .find((f) => f !== undefined);
     if (field !== undefined) {
       return { kind: "field", field };
     }
     return this.table.has(name) ? { kind: "class", name } : { kind: "unknown" };
   }
 
+  /** The methods a call with no receiver can mean: the class's, else those of the nearest class it is declared in. */
   public methods(name: string, arity: number): MethodInfo[] {
-    return this.table.methods(this.className, name, arity);
+    return (
+      this.table
+        .enclosingChain(this.className)
+        .map((owner) => this.table.methods(owner, name, arity))
+        .find((methods) => methods.length > 0) ?? []
+    );
+  }
+
+  /**
+   * An expression for the class `name`: its plain name where it is in scope,
+   * which for a member class is inside the class it is declared in; else
+   * qualified by that class (`Outer.Inner`), as a field of it (core J9).
+   */
+  public classReference(name: string, line?: number): Expression {
+    const enclosing = this.table.get(name)?.enclosing;
+    if (enclosing === undefined || this.table.enclosingChain(this.className).includes(enclosing)) {
+      return new SymbolPrimitive(name, loc(line));
+    }
+    return new YuFieldAccess(this.classReference(enclosing, line), new SymbolPrimitive(name, loc(line)), loc(line));
+  }
+
+  /** The qualifier `new` needs for the class `name` here: none where its plain name is in scope. */
+  public newQualifier(name: string, line?: number): Expression | undefined {
+    const enclosing = this.table.get(name)?.enclosing;
+    return enclosing === undefined || this.table.enclosingChain(this.className).includes(enclosing)
+      ? undefined
+      : this.classReference(enclosing, line);
   }
 
   /** A name no Java program can spell, for temporaries. */
@@ -92,9 +126,6 @@ export class LoweringContext {
     return context;
   }
 }
-
-/** The global a static field lives in: `Counter.count`, a name no Java program can spell. */
-export const staticFieldName = (owner: string, field: string): string => `${owner}.${field}`;
 
 /** The method that holds a class's constructor bodies, one per arity: `<init:Point>`. */
 export const initSelector = (className: string): string => `<init:${className}>`;

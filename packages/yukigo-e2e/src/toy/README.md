@@ -40,10 +40,13 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(try body (catch name handler...)... [(finally body...)])` | `Try`, `Catch` with a `VariablePattern` |
 | `(catch (name Type) handler...)` inside `try` | `Catch` with a `TypePattern` on a `SimpleType` |
 | `(object name [:extends super] [:includes (mixin...)] members...)` | `Object` |
-| `(class name [:extends super] [:includes (mixin...)] members...)` | `Class` (`includes` in lookup order) |
+| `(class name [:extends super] [:includes (mixin...)] [:implements (i...)] members...)` | `Class` (`includes` in lookup order; `:implements` fills `implementsNodes`, for inspections) |
+| `(interface name [:extends (i...)] members...)` | `Interface` |
+| `(abstract-method name (params...))` | `Method` with `isAbstract` and an empty body |
 | `(field [:private\|:protected] name [e])` | `Attribute`, with its visibility |
 | `(get e name)` | `FieldAccess`: a field of any object, or a method of it bound to it; `(assign (get e name) v)` assigns it |
 | `(const-field name [e])` | `Attribute` with `constant` |
+| `(static-field [:private\|:protected] name [e])`, `(const-static-field name [e])` | `Attribute` with `isStatic`: a field of the class itself |
 | `(method [:private\|:protected] name (params...) body...)` | `Method` with one `Equation`, answering its last expression, with its visibility |
 | `(proc-method name (params...) body...)` | `Method` whose body answers the unit value unless it returns |
 | `(native-method name (params...) ["key"])` | `Method` with a `NativeBody`, as `native-fun` |
@@ -53,6 +56,10 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(send receiver selector args...)` | `Send` |
 | `super`, as the receiver of `send` | `Super` |
 | `(new class args...)` | `New` (positional arguments, and `arg` for named ones) |
+| `(new class :in e args...)` | `New` with `qualifier`: a member class of the class or object `e` |
+| `(inner-class name ...)` among a class's members | `Class` with `inner`; a plain `class` there is a static member class |
+| `(outer-self [C])` | `OuterSelf`: the enclosing instance (of class `C`) |
+| `:signature "s"` in `method`, `static-method`, `constructor`, `super`, `send` and `new` | the node's `signature`: the overload it declares or calls |
 | `(arg name e)` | `NamedArgument` |
 | `(data T (C field...)...)` | `Record` with a `Constructor` per list; a field is a name, or `_` for a positional one |
 | `(make C (field e)...)` | `DataExpression` |

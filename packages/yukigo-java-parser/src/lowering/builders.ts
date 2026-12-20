@@ -48,6 +48,12 @@ export const assignField = (target: Expression, name: string, value: Expression,
 export const send = (receiver: Expression, selector: string, args: Expression[], line?: number): Send =>
   new Send(receiver, sym(selector, line), args, loc(line));
 
+/** `node` calling the overload `signature` (J2). */
+export const withSignature = <N extends { signature?: string }>(node: N, signature: string | undefined): N => {
+  node.signature = signature;
+  return node;
+};
+
 /** The value a field or array element of `type` starts with. */
 export const defaultValue = (type: TypeRef): Expression => {
   const values = {

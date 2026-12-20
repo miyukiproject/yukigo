@@ -1,13 +1,18 @@
 import type { Object as ObjectNode } from "yukigo-ast";
 import { RuntimeClass, type YuValue } from "../../primitives/index.js";
 import { LogicEngine } from "../logic/LogicEngine.js";
-import { RuntimeContext } from "../RuntimeContext.js";
-import { EvaluatorBase } from "./BaseEvaluator.js";
+import type { RuntimeContext } from "../RuntimeContext.js";
+import type { EvaluatorBase } from "./BaseEvaluator.js";
+import { lookupIn } from "../runtimes/ObjectRuntime.js";
 
 export const getLogicEngine = (
   evaluator: EvaluatorBase,
   ctx: RuntimeContext,
 ): LogicEngine => new LogicEngine(evaluator, ctx);
+
+/** A parent `name` of `cls`, looked up where `cls` was declared (a local or member class), or else globally. */
+const parentOf = (cls: RuntimeClass, name: string, ctx: RuntimeContext): YuValue | undefined =>
+  (cls.scope && lookupIn(cls.scope, name)) ?? ctx.lookup(name);
 
 export const getClassInitializers = (
   classDef: RuntimeClass,
@@ -16,14 +21,14 @@ export const getClassInitializers = (
   const initializers = new Map<string, any>();
   const collect = (c: RuntimeClass) => {
     if (c.superclass) {
-      const superDef = ctx.lookup(c.superclass);
-      if (superDef && superDef instanceof RuntimeClass) {
+      const superDef = parentOf(c, c.superclass, ctx);
+      if (superDef instanceof RuntimeClass) {
         collect(superDef);
       }
     }
     for (const mixin of c.mixins) {
-      const mixinDef = ctx.lookup(mixin);
-      if (mixinDef && mixinDef instanceof RuntimeClass) {
+      const mixinDef = parentOf(c, mixin, ctx);
+      if (mixinDef instanceof RuntimeClass) {
         collect(mixinDef);
       }
     }
@@ -45,14 +50,14 @@ export const getClassFields = (
   const fields = new Map<string, YuValue>();
   const collect = (c: RuntimeClass) => {
     if (c.superclass) {
-      const superDef = ctx.lookup(c.superclass);
-      if (superDef && superDef instanceof RuntimeClass) {
+      const superDef = parentOf(c, c.superclass, ctx);
+      if (superDef instanceof RuntimeClass) {
         collect(superDef);
       }
     }
     for (const mixin of c.mixins) {
-      const mixinDef = ctx.lookup(mixin);
-      if (mixinDef && mixinDef instanceof RuntimeClass) {
+      const mixinDef = parentOf(c, mixin, ctx);
+      if (mixinDef instanceof RuntimeClass) {
         collect(mixinDef);
       }
     }

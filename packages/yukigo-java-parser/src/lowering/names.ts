@@ -8,7 +8,7 @@ import { Self } from "yukigo-ast";
 import type { FieldAccess, Name, TypeRef } from "../parser/syntax.js";
 import { fieldOf, intrinsic, loc, sym } from "./builders.js";
 import { substitute, type FieldInfo } from "./classTable.js";
-import { JavaUnsupported, staticFieldName, type LoweringContext } from "./context.js";
+import { JavaUnsupported, type LoweringContext } from "./context.js";
 import { typed, type Typed } from "./conversions.js";
 import { lowerExpr } from "./expression.js";
 import { isArray, T, typeRef } from "./types.js";
@@ -20,8 +20,11 @@ export const classType = (name: string): TypeRef => typeRef("Class", 0, [typeRef
 export const classOf = (type: TypeRef): string | undefined =>
   type.name === "Class" && type.dims === 0 ? type.args.at(0)?.name : undefined;
 
-export const fieldValue = (field: FieldInfo, name: string, line?: number): Typed =>
-  typed(sym(field.isStatic ? staticFieldName(field.owner, name) : name, line), field.type);
+/**
+ * A field's value: a static one is a field of its declaring class itself, `Counter.count`, the class reached as `classReference` says.
+ */
+export const fieldValue = (field: FieldInfo, name: string, ctx: LoweringContext, line?: number): Typed =>
+  typed(field.isStatic ? fieldOf(ctx.classReference(field.owner, line), name, line) : sym(name, line), field.type);
 
 export const lowerName = (node: Name, ctx: LoweringContext): Typed => {
   const resolution = ctx.resolve(node.name);
@@ -29,21 +32,25 @@ export const lowerName = (node: Name, ctx: LoweringContext): Typed => {
     case "local":
       return typed(sym(node.name, node.line), resolution.type);
     case "field":
-      return fieldValue(resolution.field, node.name, node.line);
+      return fieldValue(resolution.field, node.name, ctx, node.line);
     case "class":
-      return typed(sym(resolution.name, node.line), classType(resolution.name));
+      return typed(ctx.classReference(resolution.name, node.line), classType(resolution.name));
     case "unknown":
       return typed(sym(node.name, node.line), T.object);
   }
 };
 
-/** The static field `name` of class `className`, as a global. */
+/** The static field `name` of class `className`, a field of the class that declares it. */
 const staticField = (className: string, name: string, ctx: LoweringContext, line?: number): Typed => {
+  if (ctx.table.get(name)?.enclosing === className) {
+    // `Outer.Inner`: a member class, reached as a field of its class (J9).
+    return typed(ctx.classReference(name, line), classType(name));
+  }
   const field = ctx.table.field(className, name);
   if (field === undefined) {
     throw new JavaUnsupported(`unknown static field ${className}.${name}`, line);
   }
-  return fieldValue(field, name, line);
+  return fieldValue(field, name, ctx, line);
 };
 
 /** `this.x`: the bare field, unless a local hides it. */
@@ -52,7 +59,7 @@ const ownField = (name: string, ctx: LoweringContext, line?: number): Typed => {
   if (field === undefined) {
     return instanceField(name, T.object, ctx, line);
   }
-  return field.isStatic ? fieldValue(field, name, line) : instanceField(name, field.type, ctx, line);
+  return field.isStatic ? fieldValue(field, name, ctx, line) : instanceField(name, field.type, ctx, line);
 };
 
 const instanceField = (name: string, type: TypeRef, ctx: LoweringContext, line?: number): Typed =>
@@ -68,7 +75,7 @@ const objectField = (target: Typed, name: string, ctx: LoweringContext, line?: n
     return typed(fieldOf(target.node, name, line), T.object);
   }
   if (field.isStatic) {
-    return fieldValue(field, name, line);
+    return fieldValue(field, name, ctx, line);
   }
   return typed(fieldOf(target.node, name, line), substitute(ctx.table, field.type, target.type, field.owner));
 };

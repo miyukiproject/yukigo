@@ -1,10 +1,11 @@
 /**
  * Classes and interfaces. Every class extends `Object` from the prelude. An
- * interface is a class with no superclass that its implementors include as a
- * mixin, so its default methods are inherited; its abstract methods are left
- * out, so they never hide an inherited implementation.
+ * interface is an `Interface` that its implementors include as a
+ * mixin, so its default methods are inherited; the core leaves its abstract
+ * methods out, so they never hide an inherited implementation. With Java's
+ * `superclass-first` lookup, a superclass's method wins over a default one.
  */
-import { Class, type Statement, Variable } from "yukigo-ast";
+import { Attribute, Class, Implement, Interface, type Statement } from "yukigo-ast";
 import type { ClassDecl, Initializer, Member, MethodDecl } from "../parser/syntax.js";
 import { loc, seq, sym } from "./builders.js";
 import { hasModifier, type ClassTable } from "./classTable.js";
@@ -15,8 +16,6 @@ import { lowerBlock } from "./statements.js";
 
 export interface LoweredClass {
   declarations: Statement[];
-  /** Static fields and static initializers, run in order once every class is declared. */
-  statics: Statement[];
 }
 
 const ofKind = <K extends Member["kind"]>(members: Member[], kind: K): Array<Extract<Member, { kind: K }>> =>
@@ -26,50 +25,63 @@ const keepsMethod = (decl: ClassDecl) => (method: MethodDecl): boolean =>
   !decl.isInterface || method.body !== undefined || hasModifier(method.modifiers, "native");
 
 /**
- * A static initializer runs where the static fields are initialized: the
- * value of a global no program can name, whose expression is the block.
+ * A static initializer runs where the static fields are initialized, in
+ * textual order with them: a static field no program can name, whose
+ * expression is the block.
  */
 const staticInitializer = (block: Initializer, ctx: LoweringContext): Statement =>
-  new Variable(sym(ctx.fresh(`clinit:${ctx.className}:`)), lowerBlock(block.body, ctx.forMember(true)), undefined, loc(block.line));
+  new Attribute(sym(ctx.fresh(`clinit:${ctx.className}:`)), lowerBlock(block.body, ctx.forMember(true)), loc(block.line), false, "private", true);
+
+/** Fields and static initializer blocks, in textual order. */
+const fieldsOf = (decl: ClassDecl, ctx: LoweringContext): Statement[] =>
+  decl.members.flatMap((m): Statement[] => {
+    if (m.kind === "Field") {
+      return lowerField(m, ctx, decl.isInterface);
+    }
+    return m.kind === "Initializer" && m.isStatic ? [staticInitializer(m, ctx)] : [];
+  });
 
 const membersOf = (decl: ClassDecl, ctx: LoweringContext): LoweredClass => {
-  const fields = ofKind(decl.members, "Field").map((f) => lowerField(f, ctx, decl.isInterface));
   const methods = ofKind(decl.members, "Method").filter(keepsMethod(decl)).map((m) => lowerMethod(m, ctx));
-  const blocks = ofKind(decl.members, "Initializer");
   const constructors: Statement[] = decl.isInterface
     ? []
-    : lowerConstructors(ofKind(decl.members, "Constructor"), blocks.filter((b) => !b.isStatic), ctx);
-  return {
-    declarations: [...fields.flatMap((f) => f.attributes), ...constructors, ...methods],
-    statics: [...fields.flatMap((f) => f.statics), ...blocks.filter((b) => b.isStatic).map((b) => staticInitializer(b, ctx))],
-  };
+    : lowerConstructors(ofKind(decl.members, "Constructor"), decl.members, ctx);
+  return { declarations: [...fieldsOf(decl, ctx), ...constructors, ...methods] };
 };
 
-const classNode = (decl: ClassDecl, table: ClassTable, body: Statement[]): Class => {
+const classNode = (decl: ClassDecl, table: ClassTable, body: Statement[], inner: boolean): Class | Interface => {
+  const known = decl.interfaces.filter((i) => table.get(i.name)?.isInterface === true).map((i) => sym(i.name));
+  if (decl.isInterface) {
+    return new Interface(sym(decl.name, decl.line), known, seq(body), loc(decl.line));
+  }
   const info = table.get(decl.name);
   const superclass = info?.superclass !== undefined && table.has(info.superclass) ? sym(info.superclass) : undefined;
   return new Class(
     {
       identifier: sym(decl.name, decl.line),
       extendsSymbol: superclass,
-      includes: decl.interfaces.filter((i) => table.get(i.name)?.isInterface === true).map((i) => sym(i.name)),
+      includes: known,
+      implementsNodes: decl.interfaces.map((i) => new Implement(sym(i.name), loc(decl.line))),
+      inner,
       expression: seq(body),
     },
     loc(decl.line),
   );
 };
 
-/** A class, and the classes nested in it, which become top-level classes. */
-export const lowerClass = (decl: ClassDecl, table: ClassTable): LoweredClass => {
-  const nested = decl.members.flatMap((m): LoweredClass[] => {
+/**
+ * A class, with the classes nested in it as its member classes. A
+ * non-static one is inner: each instance belongs to an instance of the class
+ * it is declared in. A class nested in an interface is static, as in Java.
+ */
+export const lowerClass = (decl: ClassDecl, table: ClassTable, enclosing?: ClassDecl): LoweredClass => {
+  const nested = decl.members.flatMap((m): Statement[] => {
     if (m.kind === "Enum") {
       throw new JavaUnsupported("enums", m.line);
     }
-    return m.kind === "Class" ? [lowerClass(m, table)] : [];
+    return m.kind === "Class" ? lowerClass(m, table, decl).declarations : [];
   });
   const own = membersOf(decl, new LoweringContext(table, decl.name));
-  return {
-    declarations: [classNode(decl, table, own.declarations), ...nested.flatMap((n) => n.declarations)],
-    statics: [...own.statics, ...nested.flatMap((n) => n.statics)],
-  };
+  const inner = enclosing !== undefined && !enclosing.isInterface && !decl.isInterface && !hasModifier(decl.modifiers, "static");
+  return { declarations: [classNode(decl, table, [...own.declarations, ...nested], inner)] };
 };

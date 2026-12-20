@@ -1,0 +1,122 @@
+[
+ {
+  "id": 80,
+  "guideId": 28,
+  "lesson": "a call-depth limit (J6)",
+  "language": "toy",
+  "solution": "(fun down (n) (if (== n 0) 0 (+ 1 (call down (- n 1)))))\n(fun forever (n) (call forever (+ n 1)))\n(fun caught () (try (call forever 0) (catch e \"caught\")))\n(fun described () (try (call forever 0) (catch e e)))\n",
+  "extra": null,
+  "test": "(test \"a recursion within the limit runs\" (assert-equals 40 (call down 40)))\n(test \"going past the limit is an error a program can catch\" (assert-equals \"caught\" (call caught)))\n(test \"the error says the depth was exceeded\" (assert-equals \"Call depth exceeded 50\" (call described)))\n(test \"an uncaught one fails the test\" (assert-throws (call forever 0) \"Call depth exceeded\"))\n",
+  "expectations": [],
+  "config": {
+   "maxCallDepth": 50
+  }
+ },
+ {
+  "id": 81,
+  "guideId": 28,
+  "lesson": "no call-depth limit by default (J6)",
+  "language": "toy",
+  "solution": "(fun down (n) (if (== n 0) 0 (+ 1 (call down (- n 1)))))\n",
+  "extra": null,
+  "test": "(test \"a deep recursion runs without a limit\" (assert-equals 3000 (call down 3000)))\n",
+  "expectations": []
+ },
+ {
+  "id": 82,
+  "guideId": 28,
+  "lesson": "class state (J7)",
+  "language": "toy",
+  "solution": "(class A (static-field n 1) (static-field m (+ n 1)))\n(class B (static-field n 0) (static-method bump () (set n (+ n 1)) n))\n(class C (static-field n 0))\n(fun setC () (assign (get C n) 5) (get C n))\n(class D (static-field n 4))\n(class E :extends D)\n(class F (static-field n 0) (static-method bumpF () (set n (+ n 1)) n))\n(class G :extends F)\n(fun shared () (send G bumpF) (get F n))\n(class H (static-field :private secret 7) (static-method reveal () secret))\n(class K (const-static-field limit 3) (static-method change () (set limit 4)))\n(class L (static-field n 1) (method readN () n))\n(class M (static-field me self))\n",
+  "extra": null,
+  "test": "(test \"an initializer sees the class fields declared before it\" (assert-equals 2 (get A m)))\n(test \"a class-side method reads and assigns its class's fields\" (assert-equals 1 (send B bump)))\n(test \"a class field is assigned from outside\" (assert-equals 5 (call setC)))\n(test \"a subclass reaches its superclass's class field\" (assert-equals 4 (get E n)))\n(test \"a class field is shared with subclasses\" (assert-equals 1 (call shared)))\n(test \"a private class field is readable inside the class\" (assert-equals 7 (send H reveal)))\n(test \"a private class field cannot be read from outside\" (assert-throws (get H secret) \"private\"))\n(test \"a constant class field cannot be reassigned\" (assert-throws (send K change) \"constant\"))\n(test \"an instance method does not see class fields as bare names\" (assert-throws (send (new L) readN) \"n\"))\n(test \"an instance has no class fields\" (assert-throws (get (new L) n) \"no field\"))\n(test \"an initializer sees the class as self\" (assert-equals true (== M (get M me))))\n",
+  "expectations": []
+ },
+ {
+  "id": 83,
+  "guideId": 28,
+  "lesson": "interfaces at run time (J4)",
+  "language": "toy",
+  "solution": "(interface Greets (abstract-method name ()) (method greet () (+ \"hi \" (send self name))))\n(interface Loud :extends (Greets) (method shout () (+ (send self greet) \"!\")))\n(class Person :includes (Loud) (method name () \"ana\"))\n(interface Abstracto (abstract-method who ()))\n(class Kept :extends Base :includes (Abstracto))\n(interface Constants (static-field answer 42) (static-method twice (x) (* 2 x)))\n(class Base (method who () \"base\"))\n(interface Who (method who () \"interface\"))\n(class Child :extends Base :includes (Who))\n(class Grandchild :extends Child)\n",
+  "extra": null,
+  "test": "(test \"an interface's default method runs on an implementor\" (assert-equals \"hi ana\" (send (new Person) greet)))\n(test \"an interface inherits the interfaces it extends\" (assert-equals \"hi ana!\" (send (new Person) shout)))\n(test \"an interface cannot be instantiated\" (assert-throws (new Greets) \"Cannot instantiate\"))\n(test \"an abstract method does not hide an inherited one\" (assert-equals \"base\" (send (new Kept) who)))\n(test \"by default a mixin comes before the superclass\" (assert-equals \"interface\" (send (new Child) who)))\n(test \"an interface has class fields\" (assert-equals 42 (get Constants answer)))\n(test \"an interface has class-side methods\" (assert-equals 6 (send Constants twice 3)))\n",
+  "expectations": []
+ },
+ {
+  "id": 84,
+  "guideId": 28,
+  "lesson": "superclass-first linearization (J4)",
+  "language": "toy",
+  "solution": "(class Base (method who () \"base\"))\n(interface Who (method who () \"interface\"))\n(class Child :extends Base :includes (Who))\n(class Grandchild :extends Child)\n(interface I1 (method m () \"I1\"))\n(interface I2 :extends (I1) (method m () \"I2\"))\n(class X :includes (I1 I2))\n",
+  "extra": null,
+  "test": "(test \"a superclass's method wins over a mixin's\" (assert-equals \"base\" (send (new Child) who)))\n(test \"it wins from further up the chain too\" (assert-equals \"base\" (send (new Grandchild) who)))\n(test \"among mixins the most specific one wins\" (assert-equals \"I2\" (send (new X) m)))\n",
+  "expectations": [],
+  "config": {
+   "linearization": "superclass-first"
+  }
+ },
+ {
+  "id": 85,
+  "guideId": 28,
+  "lesson": "implemented interfaces as a list (J4)",
+  "language": "toy",
+  "solution": "(interface Flies (abstract-method fly ()))\n(interface Swims (abstract-method swim ()))\n(class Duck :implements (Flies Swims) (method fly () 1) (method swim () 2))\n",
+  "extra": null,
+  "test": "(test \"a duck swims\" (assert-equals 2 (send (new Duck) swim)))\n",
+  "expectations": [
+   {
+    "inspection": "Implements",
+    "expected": true,
+    "args": [
+     "Flies"
+    ],
+    "binding": "Duck"
+   },
+   {
+    "inspection": "Implements",
+    "expected": true,
+    "args": [
+     "Swims"
+    ],
+    "binding": "Duck"
+   },
+   {
+    "inspection": "DeclaresInterface",
+    "expected": true,
+    "args": [
+     "Swims"
+    ],
+    "binding": "*"
+   }
+  ]
+ },
+ {
+  "id": 86,
+  "guideId": 28,
+  "lesson": "overloading by signature (J2)",
+  "language": "toy",
+  "solution": "(class Printer\n  (field kind nil)\n  (constructor :signature \"(int)\" (x) (set kind \"int\"))\n  (constructor :signature \"(String)\" (x) (set kind \"str\"))\n  (method show :signature \"(int)\" (x) \"int\")\n  (method show :signature \"(String)\" (x) \"str\")\n  (method only :signature \"(int)\" (x) \"only\")\n  (static-method make :signature \"(int)\" (x) \"static int\")\n  (static-method make :signature \"(String)\" (x) \"static str\"))\n(class Fancy :extends Printer\n  (constructor :signature \"(int)\" (x) (super :signature \"(String)\" \"a\"))\n  (method show :signature \"(int)\" (x) \"fancy int\"))\n(fun printer () (new Printer :signature \"(int)\" 1))\n",
+  "extra": null,
+  "test": "(test \"a message calls the overload its signature names\" (assert-equals \"int\" (send (call printer) show :signature \"(int)\" 1)))\n(test \"the other overload of the same arity\" (assert-equals \"str\" (send (call printer) show :signature \"(String)\" \"a\")))\n(test \"new runs the constructor its signature names\" (assert-equals \"str\" (get (new Printer :signature \"(String)\" \"a\") kind)))\n(test \"class-side methods overload too\" (assert-equals \"static str\" (send Printer make :signature \"(String)\" \"a\")))\n(test \"an override replaces only its own overload\" (assert-equals \"fancy int\" (send (new Fancy :signature \"(int)\" 1) show :signature \"(int)\" 1)))\n(test \"the inherited overload stays\" (assert-equals \"str\" (send (new Fancy :signature \"(int)\" 1) show :signature \"(String)\" \"a\")))\n(test \"super calls the overload its signature names\" (assert-equals \"str\" (get (new Fancy :signature \"(int)\" 1) kind)))\n(test \"without a signature the single overload of the arity answers\" (assert-equals \"only\" (send (call printer) only 1)))\n(test \"without a signature several overloads of the arity are ambiguous\" (assert-throws (send (call printer) show 1) \"ambiguous\"))\n",
+  "expectations": [
+   {
+    "inspection": "DeclaresMethod",
+    "expected": true,
+    "args": [
+     "show"
+    ],
+    "binding": "Printer"
+   }
+  ]
+ },
+ {
+  "id": 87,
+  "guideId": 28,
+  "lesson": "member classes (J9)",
+  "language": "toy",
+  "solution": "(class Outer\n  (field x 5)\n  (field :private secret 9)\n  (method twice () (* 2 x))\n  (class Static (method hello () \"static\"))\n  (inner-class Inner\n    (field y 1)\n    (method sum () (+ x y))\n    (method callOuter () (send self twice))\n    (method outerX () (get (outer-self Outer) x))\n    (method outerSecret () (get (outer-self) secret)))\n  (method makeInner () (new Inner))\n  (method makeStatic () (new Static)))\n(class Other (class Static (method hello () \"other\")))\n(fun outside () (send (new Static :in Outer) hello))\n(fun other () (send (new Static :in Other) hello))\n(fun innerFrom () (send (new Inner :in (new Outer)) sum))\n",
+  "extra": null,
+  "test": "(test \"a member class is reached by its plain name inside its class\" (assert-equals \"static\" (send (send (new Outer) makeStatic) hello)))\n(test \"from outside it is reached through its class\" (assert-equals \"static\" (call outside)))\n(test \"it is a field of its class\" (assert-equals true (== (get Outer Static) (get Outer Static))))\n(test \"it is not a global\" (assert-throws (new Static) \"Static\"))\n(test \"member classes of different classes do not collide\" (assert-equals \"other\" (call other)))\n(test \"an inner instance reads its enclosing instance's fields\" (assert-equals 6 (send (send (new Outer) makeInner) sum)))\n(test \"a message to self it does not understand goes to the enclosing instance\" (assert-equals 10 (send (send (new Outer) makeInner) callOuter)))\n(test \"outer-self names the enclosing instance\" (assert-equals 5 (send (send (new Outer) makeInner) outerX)))\n(test \"a member class reads its enclosing class's private fields\" (assert-equals 9 (send (send (new Outer) makeInner) outerSecret)))\n(test \"an object qualifier is the new instance's enclosing instance\" (assert-equals 6 (call innerFrom)))\n(test \"an inner class needs an enclosing instance\" (assert-throws (new Inner :in Outer) \"enclosing\"))\n",
+  "expectations": []
+ }
+]

@@ -3,10 +3,10 @@
  * Compound assignments and increments read a place and write it back, so a
  * receiver or an index with side effects is evaluated once, into a temporary.
  */
-import { Assignment, type Expression, Self, type Statement, SymbolPrimitive, Variable } from "yukigo-ast";
+import { Assignment, type Expression, FieldAccess as YuFieldAccess, Self, type Statement, SymbolPrimitive, Variable } from "yukigo-ast";
 import type { Expr, FieldAccess, Index, Name } from "../parser/syntax.js";
 import { assignField, fieldOf, intrinsic, loc, sym } from "./builders.js";
-import { JavaUnsupported, staticFieldName, type LoweringContext } from "./context.js";
+import { JavaUnsupported, type LoweringContext } from "./context.js";
 import { typed, type Typed } from "./conversions.js";
 import { lowerExpr } from "./expression.js";
 import { classOf, lowerFieldAccess, lowerName } from "./names.js";
@@ -33,17 +33,35 @@ const once = (value: Typed, ctx: LoweringContext, setup: Statement[]): Typed => 
 };
 
 const namePlace = (node: Name, ctx: LoweringContext): Place => {
-  const resolution = ctx.resolve(node.name);
-  const target =
-    resolution.kind === "field" && resolution.field.isStatic ? staticFieldName(resolution.field.owner, node.name) : node.name;
-  return { setup: [], read: lowerName(node, ctx), write: assignTo(target, node.line) };
+  const read = lowerName(node, ctx);
+  return { setup: [], read, write: staticWrite(read) ?? assignTo(node.name, node.line) };
 };
+
+/** A receiver that needs no temporary: a name, or a field of one (`C.count`, `Outer.Inner.count`). */
+const isPlainReceiver = (node: Expression): boolean =>
+  node instanceof SymbolPrimitive || (node instanceof YuFieldAccess && isPlainReceiver(node.receiver));
+
+/**
+ * The assignment of a place read as a field of a plain receiver, as a static
+ * field is (`C.count`), or undefined for any other place.
+ */
+const staticWrite = (read: Typed): ((value: Expression) => Expression) | undefined => {
+  const { node } = read;
+  return node instanceof YuFieldAccess && isPlainReceiver(node.receiver)
+    ? (value) => assignField(node.receiver, node.name.value, value, node.name.loc?.line)
+    : undefined;
+};
+
+/** The write of a place that needs no setup: a field of a plain receiver, or a variable. */
+const directWrite = (read: Typed, line?: number): ((value: Expression) => Expression) | undefined =>
+  staticWrite(read) ?? (read.node instanceof SymbolPrimitive ? assignTo(read.node.value, line) : undefined);
 
 const fieldPlace = (node: FieldAccess, ctx: LoweringContext): Place => {
   const read = lowerFieldAccess(node, ctx);
   const isOwn = node.target.kind === "This" || node.target.kind === "Super";
-  if (read.node instanceof SymbolPrimitive) {
-    return { setup: [], read, write: assignTo(read.node.value, node.line) };
+  const write = directWrite(read, node.line);
+  if (write !== undefined) {
+    return { setup: [], read, write };
   }
   const setup: Statement[] = [];
   const target = isOwn ? typed(new Self(loc(node.line)), read.type) : once(lowerExpr(node.target as Expr, ctx), ctx, setup);

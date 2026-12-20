@@ -111,12 +111,9 @@ export class Implements extends ScopedVisitor {
     super(scope);
   }
   visitClass(node: Class): void {
-    const { implementsNode } = node;
-    if (
-      implementsNode &&
-      implementsNode.identifier.value === this.interfaceName
-    )
+    if (node.implementsNodes.some((implemented) => implemented.identifier.value === this.interfaceName)) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
