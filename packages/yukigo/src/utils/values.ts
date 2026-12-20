@@ -1,4 +1,5 @@
 import type { CastHook } from "../interpreter/components/values/casts.js";
+import type { YuValue } from "../interpreter/primitives/index.js";
 import type { NumbersConfig } from "../interpreter/components/values/numericTypes.js";
 
 /**
@@ -41,4 +42,11 @@ export interface ValueSemantics {
    * Unset: a cast leaves the value as it is.
    */
   cast?: CastHook;
+  /**
+   * How `If`, `While`, `For` filters, `Not`, `And` and `Or` read a value that
+   * is not a boolean: `true` or `false`, or `undefined` for "not a condition",
+   * which raises as without the hook (C's `if (n)`, Python's empty list).
+   * Unset: only booleans are conditions. `And` and `Or` answer a boolean.
+   */
+  truthy?(value: YuValue): boolean | undefined;
 }

@@ -1,6 +1,8 @@
 import {
   bounded,
   numericCast,
+  YuNumber,
+  type YuValue,
   decimal,
   type NumericDomainSpec,
   real,
@@ -54,6 +56,14 @@ const OVERRIDABLE = ["mutability", "openObjects", "implicitSelf", "maxCallDepth"
 /** The settings a fixture's `config` can set over the language's `values` semantics, under the same name. */
 const VALUE_OVERRIDABLE = ["sequenceEquality", "stringIdentity", "stringPlus"] as const;
 
+/** C's truthiness, the fixture option `truthy: "c"`: a number is true unless zero, nil is false. */
+const cTruthy = (value: YuValue): boolean | undefined => {
+  if (value instanceof YuNumber) {
+    return value.value !== 0;
+  }
+  return value.isNil ? false : undefined;
+};
+
 /** A domain from its factory call, as a fixture writes it: `bounded(16, unsigned)`, `real(single)`. */
 function domainOf(call: string): NumericDomainSpec {
   const match = /^(\w+)\(([^)]*)\)$/.exec(call.trim());
@@ -78,8 +88,8 @@ function domainOf(call: string): NumericDomainSpec {
 /** The fixture's numbers: `numbers` by factory calls, or `numericPrecision` as one `decimal` type. */
 function numbersOf(config: FixtureConfig): ValueSemantics["numbers"] {
   if (config.numbers !== undefined) {
-    const { types, literals, promotion } = config.numbers;
-    return { types: Object.fromEntries(Object.entries(types).map(([name, call]) => [name, domainOf(call)])), literals, promotion };
+    const { types, literals, promotion, showRealPoint } = config.numbers;
+    return { types: Object.fromEntries(Object.entries(types).map(([name, call]) => [name, domainOf(call)])), literals, promotion, showRealPoint };
   }
   if (config.numericPrecision !== undefined) {
     return { types: { Number: decimal(config.numericPrecision) }, literals: { integer: "Number", real: "Number" } };
@@ -101,6 +111,7 @@ function withFixtureSemantics(
     ...Object.fromEntries(VALUE_OVERRIDABLE.filter((key) => config[key] !== undefined).map((key) => [key, config[key]])),
     ...(numbers === undefined ? {} : { numbers }),
     ...(config.casts === undefined ? {} : { cast: numericCast(config.casts) }),
+    ...(config.truthy === undefined ? {} : { truthy: cTruthy }),
   };
   return {
     ...language,

@@ -112,6 +112,7 @@ export const java: LanguageDefinition = {
         types: { byte: bounded(8), short: bounded(16), int: bounded(32), long: bounded(64), float: real({ single: true }), double: real() },
         literals: { integer: "int", real: "double" },
         promotion: ["double", "float", "long", "int", "short", "byte"],
+        showRealPoint: true,
       },
     },
     linearization: "superclass-first",

@@ -147,6 +147,7 @@ export const haskell: LanguageDefinition = {
         types: { Integer: unbounded(), Int: bounded(64), Double: real(), Float: real({ single: true }) },
         literals: { integer: "Integer", real: "Double" },
         roundToInteger: true,
+        showRealPoint: true,
       },
     },
   },

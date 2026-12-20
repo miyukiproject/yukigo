@@ -74,7 +74,11 @@ export const ExerciseFixtureSchema = z.object({
         types: z.record(z.string(), z.string()),
         literals: z.object({ integer: z.string(), real: z.string() }),
         promotion: z.array(z.string()).optional(),
+        /** A real with no fractional part displays as `3.0`. */
+        showRealPoint: z.boolean().optional(),
       }),
+      /** `values.truthy`: `"c"` reads a number as true unless it is zero, and nil as false. */
+      truthy: z.enum(["c"]),
       /** `values.cast` as the core's `numericCast` with these options. */
       casts: z.object({ saturate: z.boolean().optional(), charType: z.string().optional() }),
     })

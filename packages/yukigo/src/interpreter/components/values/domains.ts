@@ -251,8 +251,14 @@ const realDomain = (name: string, types: NumericTypes, rank: number, round: (n: 
   compare: (a, b) => Number(a) - Number(b),
   negate: (a) => round(-Number(a)),
   abs: (a) => round(Math.abs(Number(a))),
-  display: (raw) => String(raw),
+  display: (raw) => realText(raw, types.showRealPoint),
 });
+
+/** A real's text: `3.0` for an integral value under `showRealPoint`, as JS writes it otherwise. */
+const realText = (raw: Raw, point: boolean): string => {
+  const text = String(raw);
+  return point && /^-?\d+$/.test(text) ? `${text}.0` : text;
+};
 
 /** Doubles, or floats rounded with `Math.fround` (`single`). */
 export const real =

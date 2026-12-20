@@ -16,6 +16,8 @@ export interface NumbersConfig {
   exactDivision?: boolean;
   /** `Round`, `Floor` and `Ceil` of a real answer the integer literal type (Prolog's `round/1`, Haskell's `round`). */
   roundToInteger?: boolean;
+  /** A real with no fractional part displays as `3.0` (Java, Haskell, Prolog). Unset: as `3`. */
+  showRealPoint?: boolean;
 }
 
 /** Without `values.numbers`: one real type, `Number`, as before domains. */
@@ -39,6 +41,11 @@ export class NumericTypes {
   /** Whether `/` on two integers that divide exactly answers an integer. */
   get exactDivision(): boolean {
     return this.config.exactDivision ?? false;
+  }
+
+  /** Whether a real with no fractional part displays as `3.0`. */
+  get showRealPoint(): boolean {
+    return this.config.showRealPoint ?? false;
   }
 
   /** Whether rounding a real answers an integer. */

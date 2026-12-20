@@ -1,3 +1,4 @@
+import { truthOf } from "../values/truthiness.js";
 import {
   ArithmeticBinaryOperation,
   ArithmeticUnaryOperation,
@@ -10,6 +11,7 @@ import {
   ListUnaryOperation,
   LogicalBinaryOperation,
   LogicalUnaryOperation,
+  type Expression,
   OperationVisitor,
   StringOperation,
   SymbolPrimitive,
@@ -182,6 +184,23 @@ const processBinary = <T extends YuValue>(
     }
     return applyTable(spec, node.operator, left, right);
   });
+
+/** A value as a boolean: itself, or what `values.truthy` reads it as (C11). */
+const asCondition = (value: YuValue, ctx: EvaluatorBase["context"]): YuValue | undefined => {
+  if (value instanceof YuBoolean) {
+    return value;
+  }
+  const truth = truthOf(value, ctx);
+  return truth === undefined ? undefined : new YuBoolean(truth);
+};
+
+/** `And`'s and `Or`'s right side: a boolean once `values.truthy` reads it, else the value as it is. */
+const evaluateCondition = (evaluator: EvaluatorBase, node: Expression): ExecutionCommand => {
+  if (evaluator.context.config.values?.truthy === undefined) {
+    return evaluator.evaluate(node);
+  }
+  return new BindCommand(evaluator.evaluate(node), (value) => new StepCommand(asCondition(value, evaluator.context) ?? value));
+};
 
 const processUnary = <T extends YuValue>(
   evaluator: EvaluatorBase,
@@ -400,7 +419,7 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
       node: LogicalBinaryOperation,
     ): ExecutionCommand {
       return new BindCommand(this.evaluate(node.left), (left) => {
-        const logicValue = left.asLogic;
+        const logicValue = asCondition(left, this.context)?.asLogic;
         if (!logicValue)
           return new FailCommand(
             new InterpreterError(
@@ -429,10 +448,19 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
             ),
           );
 
-        return fn(logicValue, () => this.evaluate(node.right));
+        return fn(logicValue, () => evaluateCondition(this, node.right));
       });
     }
     visitLogicalUnaryOperation(node: LogicalUnaryOperation): ExecutionCommand {
+      if (this.context.config.values?.truthy !== undefined) {
+        return new BindCommand(this.evaluate(node.operand), (raw) =>
+          new BindCommand(this.context.forceValue(raw), (operand) => {
+            const truth = truthOf(operand, this.context);
+            return truth === undefined
+              ? new FailCommand(new InterpreterError("LogicalUnaryOperation", `Type mismatch: ${operand.getType()}`))
+              : new StepCommand(new YuBoolean(!truth));
+          }));
+      }
       return processUnary(
         this,
         node,

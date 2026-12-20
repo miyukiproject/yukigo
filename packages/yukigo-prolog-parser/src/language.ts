@@ -51,6 +51,7 @@ export const prolog: LanguageDefinition = {
         literals: { integer: "integer", real: "float" },
         exactDivision: true,
         roundToInteger: true,
+        showRealPoint: true,
       },
     },
   },

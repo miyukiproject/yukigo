@@ -13,7 +13,8 @@ import {
   isPattern,
   type Pattern,
 } from "yukigo-ast";
-import { YuBoolean, YuNil, YuNumber, type YuValue } from "../../primitives/index.js";
+import { truthOf } from "../values/truthiness.js";
+import { YuNil, YuNumber, type YuValue } from "../../primitives/index.js";
 import type { YuSequence } from "../../primitives/capabilities.js";
 import { LazyStepResult } from "../../primitives/entities/LazyList.js";
 import { EqualityComparer } from "../EqualityComparer.js";
@@ -77,18 +78,19 @@ const iterate = (
   );
 };
 
-/** Evaluates a loop condition, which must be a boolean, as in `If`. */
+/** Evaluates a loop condition, a boolean or what `values.truthy` reads as one, as in `If`. */
 const condition = (
-  evaluate: Evaluate,
+  { ctx, evaluate }: { ctx: RuntimeContext; evaluate: Evaluate },
   node: Expression,
   context: string,
   then: (holds: boolean) => ExecutionCommand,
 ): ExecutionCommand =>
-  new BindCommand(evaluate(node), (value) =>
-    value instanceof YuBoolean
-      ? then(value.value)
-      : raise(error(context, `Expected boolean in condition and got ${value.getType()}`)),
-  );
+  new BindCommand(evaluate(node), (value) => {
+    const holds = truthOf(value, ctx);
+    return holds === undefined
+      ? raise(error(context, `Expected boolean in condition and got ${value.getType()}`))
+      : then(holds);
+  });
 
 /** Defers evaluating `node` until the kernel runs it, behind the barriers installed before. */
 const deferred =
@@ -99,7 +101,7 @@ const deferred =
 export function evaluateWhile(node: While, ctx: RuntimeContext, evaluate: Evaluate): ExecutionCommand {
   const body = deferred(evaluate);
   const loop = (): ExecutionCommand =>
-    condition(evaluate, node.condition, "While", (holds) =>
+    condition({ ctx, evaluate }, node.condition, "While", (holds) =>
       holds
         ? iterate(ctx, node.label, body(node.body), { next: loop, exit: (v) => new StepCommand(v) })
         : new StepCommand(nil()),
@@ -134,7 +136,7 @@ export function evaluateForLoop(node: ForLoop, ctx: RuntimeContext, evaluate: Ev
     return new StepCommand(value);
   };
   const loop = (): ExecutionCommand =>
-    condition(evaluate, node.condition, "ForLoop", (holds) =>
+    condition({ ctx, evaluate }, node.condition, "ForLoop", (holds) =>
       holds
         ? iterate(ctx, node.label, body(node.body), {
             next: () => new BindCommand(evaluate(node.update), loop),
@@ -196,7 +198,7 @@ export function evaluateFor(node: For, ctx: RuntimeContext, evaluate: Evaluate):
         }),
       );
     }
-    return condition(evaluate, statement, "For", (holds) =>
+    return condition({ ctx, evaluate }, statement, "For", (holds) =>
       holds ? level(index + 1, done) : done(),
     );
   };

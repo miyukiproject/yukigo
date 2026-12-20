@@ -1,3 +1,4 @@
+import { truthOf } from "../values/truthiness.js";
 import {
   Assignment,
   Attribute,
@@ -58,7 +59,6 @@ import {
   LogicAnswer,
   LogicResult,
   RuntimeObject,
-  YuBoolean,
   YuNil,
   YuString,
   YuValue,
@@ -173,14 +173,14 @@ export function StatementEvaluator<
     }
     visitIf(node: If): ExecutionCommand {
       return new BindCommand(this.evaluate(node.condition), (condition) => {
-        if (!(condition instanceof YuBoolean))
+        const isTrue = truthOf(condition, this.context);
+        if (isTrue === undefined)
           return new FailCommand(
             new InterpreterError(
               "If",
               `Expected boolean in condition and got ${condition.getType()}`,
             ),
           );
-        const isTrue = condition.value;
         return isTrue ? this.evaluate(node.then) : this.evaluate(node.elseExpr);
       });
     }
