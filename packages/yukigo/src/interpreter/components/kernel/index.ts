@@ -103,6 +103,16 @@ export class YukigoKernel {
     return new StepCommand(value);
   }
 
+  /** How many choice points are pending: where a cut barrier is. */
+  public get choiceDepth(): number {
+    return this.choiceStack.length;
+  }
+
+  /** Drops every choice point above `depth`: what a cut does. */
+  public cutChoices(depth: number): void {
+    this.choiceStack.length = Math.min(this.choiceStack.length, depth);
+  }
+
   /**
    * Handles a choice point by trying the first alternative and saving the others.
    */

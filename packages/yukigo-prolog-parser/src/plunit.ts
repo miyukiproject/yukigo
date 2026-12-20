@@ -19,6 +19,8 @@ import {
   Sequence,
   StringPrimitive,
   SymbolPrimitive,
+  AtomPrimitive,
+  LogicVariable,
   Test,
   VariablePattern,
 } from "yukigo-ast";
@@ -48,12 +50,15 @@ const comparisonOf = (option: Pattern): FunctorPattern | undefined =>
 
 const isAtom = (option: Pattern, name: string): boolean =>
   option instanceof LiteralPattern &&
-  option.name instanceof SymbolPrimitive &&
+  option.name instanceof AtomPrimitive &&
   option.name.value === name;
 
 /** A pattern written as an option, read back as the term it denotes. */
 const termOf = (pattern: Pattern): Expression => {
-  if (pattern instanceof VariablePattern || pattern instanceof LiteralPattern) {
+  if (pattern instanceof VariablePattern) {
+    return new LogicVariable(pattern.name);
+  }
+  if (pattern instanceof LiteralPattern) {
     return pattern.name;
   }
   if (pattern instanceof ListPattern) {
@@ -127,9 +132,9 @@ const applyOption = (body: Expression[], option: Pattern): Expression[] => {
   return lowering === undefined ? body : lowering(body);
 };
 
-/** An unquoted atom names the test with its text. */
+/** An atom names the test with its text. */
 const nameOf = (name: Expression): Expression =>
-  name instanceof SymbolPrimitive ? new StringPrimitive(name.value) : name;
+  name instanceof AtomPrimitive ? new StringPrimitive(name.value) : name;
 
 export const lowerTest = (test: Test): Test => {
   const statements: Expression[] = [...test.body.statements];

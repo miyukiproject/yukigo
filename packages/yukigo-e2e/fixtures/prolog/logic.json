@@ -1,0 +1,121 @@
+[
+ {
+  "id": 9501,
+  "guideId": 905,
+  "lesson": "a predicate is its name and its arity (F6)",
+  "language": "prolog",
+  "solution": "f(a, b).\nf(a, b, c).\nf(x, y).\ng(X) :- f(X, b).\ng(X, Y) :- f(X, Y, c).\nh(X) :- X = 1.\nh(X, Y) :- X = Y.\nh(2).\n",
+  "extra": null,
+  "test": "test('the two-argument predicate answers') :- f(a, X), X == b.\ntest('the three-argument predicate answers') :- f(a, b, X), X == c.\ntest('each arity keeps its clause order') :- findall(X, f(X, _), L), L = [a, x].\ntest('rules of two arities are apart') :- g(a), g(a, b).\ntest('interleaved clauses keep their arity order') :- findall(X, h(X), L), L = [1, 2].\ntest('an arity the name does not have is an unknown predicate') :- \\+ f(a).\n",
+  "expectations": [],
+  "failingTests": [
+   "an arity the name does not have is an unknown predicate"
+  ]
+ },
+ {
+  "id": 9502,
+  "guideId": 905,
+  "lesson": "disjunction (F4)",
+  "language": "prolog",
+  "solution": "d(X) :- X = 1 ; X = 2.\ne(X) :- X = 1, fail ; X = 3.\nc(X, R) :- ( X > 5 -> R = big ; X > 2 -> R = medium ; R = small ).\nt(X, R) :- ( X > 5 -> R = big ).\n",
+  "extra": null,
+  "test": "test('the alternatives come in order') :- findall(X, d(X), L), L = [1, 2].\ntest('a conjunction binds tighter than a disjunction') :- findall(X, e(X), L), L = [3].\ntest('if-then-else chains') :- c(9, A), A == big, c(3, B), B == medium, c(1, C), C == small.\ntest('an if-then without else fails when the condition fails', fail) :- t(1, _).\ntest('an if-then without else takes the then branch') :- t(9, R), R == big.\ntest('a disjunction in a query') :- ( 1 > 2 ; 2 > 1 ).\n",
+  "expectations": [
+   {
+    "inspection": "UsesDisjunction",
+    "expected": true,
+    "args": [],
+    "binding": "d"
+   }
+  ]
+ },
+ {
+  "id": 9503,
+  "guideId": 905,
+  "lesson": "cut (F3)",
+  "language": "prolog",
+  "solution": "p(1). p(2). p(3).\nq(X) :- p(X), !.\nr(X) :- p(X), !, X > 1.\ns(a) :- !.\ns(b).\npairs(X, Y) :- p(X), !, p(Y).\nalt(X) :- ( p(X), ! ; X = 9 ).\nlocal(X) :- \\+ (p(Y), !, Y > 5), X = ok.\ncond(R) :- ( p(X), ! -> R = X ; R = none ).\n",
+  "extra": null,
+  "test": "test('a cut keeps the first solution') :- findall(X, q(X), L), L = [1].\ntest('a goal after a cut does not backtrack into it', fail) :- r(_).\ntest('a cut drops the other clauses') :- findall(X, s(X), L), L = [a].\ntest('goals after a cut still backtrack') :- findall(Y, pairs(_, Y), L), L = [1, 2, 3].\ntest('a cut is transparent to a disjunction') :- findall(X, alt(X), L), L = [1].\ntest('a cut inside negation is local') :- local(X), X == ok.\ntest('a cut in a condition is local') :- cond(R), R == 1.\ntest('max_member of the std works') :- max_member(M, [3, 1, 2]), M == 3.\ntest('intersection of the std works') :- intersection([1, 2, 3], [2, 3, 4], I), I = [2, 3].\n",
+  "expectations": [
+   {
+    "inspection": "UsesCut",
+    "expected": true,
+    "args": [],
+    "binding": "q"
+   },
+   {
+    "inspection": "UsesCut",
+    "expected": false,
+    "args": [],
+    "binding": "p"
+   }
+  ]
+ },
+ {
+  "id": 9504,
+  "guideId": 905,
+  "lesson": "atoms and logic variables (F10)",
+  "language": "prolog",
+  "solution": "g(X) :- X = 1.\nnamed(member).\nquoted('hello world').\ns(\"abc\").\n",
+  "extra": null,
+  "test": "test('an atom named like a predicate is an atom') :- X = member, X == member.\ntest('a predicate name as a fact argument') :- named(X), X == member.\ntest('call with an atom calls the predicate') :- call(g, Y), Y == 1.\ntest('a quoted atom is the same atom') :- X = 'abc', X == abc.\ntest('a quoted atom can have spaces') :- quoted(X), X == 'hello world'.\ntest('a string is not an atom', fail) :- s(X), X = abc.\ntest('a string keeps its text') :- s(X), X = \"abc\".\ntest('an atom is not a string', fail) :- abc = \"abc\".\n",
+  "expectations": []
+ },
+ {
+  "id": 9505,
+  "guideId": 905,
+  "lesson": "term construction and arithmetic terms (F7, F20)",
+  "language": "prolog",
+  "solution": "h(Y) :- Y = f(1).\norigin(point(0, 0)).\nx(point(X, _), X).\n",
+  "extra": null,
+  "test": "test('a compound term is built') :- h(Y), Y = f(A), A == 1.\ntest('a compound term in a list') :- X = [f(1), g(a)], X = [f(B), g(C)], B == 1, C == a.\ntest('a compound term is taken apart') :- origin(P), x(P, X), X == 0.\ntest('nested compound terms') :- X = point(f(1), g(h(2))), X = point(f(A), g(h(B))), A == 1, B == 2.\ntest('arithmetic in a term position is a term') :- X = 1+2, X = A+B, A == 1, B == 2.\ntest('is evaluates an arithmetic term') :- X = 1+2, Y is X * 2, Y =:= 6.\ntest('a comparison evaluates an arithmetic term') :- X = 2*3, X > 5.\ntest('an arithmetic term is not its value', fail) :- 1+2 = 3.\ntest('a negative number is a number') :- X = -1, Y is X + 1, Y =:= 0.\n",
+  "expectations": []
+ },
+ {
+  "id": 9506,
+  "guideId": 905,
+  "lesson": "logic comparisons (F11)",
+  "language": "prolog",
+  "solution": "distinto(X, Y) :- X \\= Y.\n",
+  "extra": null,
+  "test": "test('different atoms do not unify') :- a \\= b.\ntest('equal atoms unify', fail) :- a \\= a.\ntest('an unbound variable unifies with anything', fail) :- X \\= 1.\ntest('not unifying binds nothing') :- f(X, b) \\= f(a, c), X = z.\ntest('identical lists') :- X = [a], X == [a].\ntest('different lists are not identical', fail) :- X = [a], X == [b].\ntest('an unbound variable is not identical to an atom', fail) :- X == a.\ntest('a variable is identical to itself') :- X == X.\ntest('two unbound variables are not identical') :- X \\== Y.\ntest('identity binds nothing') :- \\+ X == a, X = b.\ntest('a list and a cons are identical') :- T = [b], [a|T] == [a, b].\ntest('variants up to renaming') :- f(X, Y, X) =@= f(A, B, A).\ntest('not variants when sharing differs', fail) :- f(X, Y, X) =@= f(A, B, B).\ntest('a rule with distinct') :- distinto(a, b).\n",
+  "expectations": [
+   {
+    "inspection": "UsesNot",
+    "expected": true,
+    "args": [],
+    "binding": "distinto"
+   },
+   {
+    "inspection": "UsesUnificationOperator",
+    "expected": false,
+    "args": [],
+    "binding": "distinto"
+   }
+  ]
+ },
+ {
+  "id": 9507,
+  "guideId": 905,
+  "lesson": "native predicates (F5)",
+  "language": "prolog",
+  "solution": "largo(A, N) :- atom_length(A, N).\n",
+  "extra": null,
+  "test": "test('atom_length counts the characters') :- atom_length(abc, N), N =:= 3.\ntest('atom_length in a rule') :- largo(hola, N), N =:= 4.\ntest('atom_length checks a given length', fail) :- atom_length(abc, 2).\ntest('atom_chars splits an atom') :- atom_chars(abc, L), L == [a, b, c].\ntest('atom_chars joins characters') :- atom_chars(A, [h, i]), A == hi.\ntest('atom_concat joins two atoms') :- atom_concat(ab, cd, A), A == abcd.\ntest('atom_concat splits an atom every way') :- findall(X-Y, atom_concat(X, Y, ab), L), length(L, 3).\ntest('atom_number reads a number') :- atom_number('12', N), N =:= 12.\ntest('atom_number fails on a word', fail) :- atom_number(abc, _).\ntest('var of an unbound variable') :- var(X), X = 1, nonvar(X).\ntest('var of an atom', fail) :- var(a).\ntest('atom of an atom') :- atom(abc).\ntest('atom of a number', fail) :- atom(1).\ntest('number of a number') :- number(1), \\+ number(a).\ntest('is_list of a list') :- is_list([1, 2]), \\+ is_list(a).\n",
+  "expectations": []
+ },
+ {
+  "id": 9508,
+  "guideId": 905,
+  "lesson": "SWI's logic policies (F12)",
+  "language": "prolog",
+  "solution": "q(X) :- undefined_predicate(X).\n",
+  "extra": null,
+  "test": "test('the occurs check is off') :- X = f(X).\ntest('an unknown predicate is an error') :- \\+ q(1).\n",
+  "failingTests": [
+   "an unknown predicate is an error"
+  ],
+  "expectations": []
+ }
+]

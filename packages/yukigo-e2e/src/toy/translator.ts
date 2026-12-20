@@ -13,6 +13,8 @@ import {
   Sequence,
   StringPrimitive,
   SymbolPrimitive,
+  LogicVariable,
+  WildcardPattern,
   type AST,
   type ASTNode,
   type Expression,
@@ -44,9 +46,20 @@ const ATOMS: Partial<Record<string, () => ASTNode>> = {
   super: () => new Super([]),
 };
 
+/** How many logic forms the symbol being translated is inside. */
+let logicDepth = 0;
+
 const context: FormContext = {
   expression: (expr) => translate(expr),
   sequence: (exprs) => new Sequence(exprs.map(translate)),
+  logic: (translateLogic) => {
+    logicDepth++;
+    try {
+      return translateLogic();
+    } finally {
+      logicDepth--;
+    }
+  },
 };
 
 function translateList(expr: ListExpr): ASTNode {
@@ -61,9 +74,20 @@ function translateList(expr: ListExpr): ASTNode {
     : form(args, expr, context);
 }
 
+/** In logic code, `_` and a name that starts with an uppercase letter or `_` are variables. */
+function logicSymbol(name: string): ASTNode | undefined {
+  if (logicDepth === 0) {
+    return undefined;
+  }
+  if (name === "_") {
+    return new WildcardPattern();
+  }
+  return /^[A-Z_]/.test(name) ? new LogicVariable(new SymbolPrimitive(name)) : undefined;
+}
+
 function translateSymbol(name: string): ASTNode {
   const atom = ATOMS[name];
-  return atom === undefined ? new SymbolPrimitive(name) : atom();
+  return atom?.() ?? logicSymbol(name) ?? new SymbolPrimitive(name);
 }
 
 function translate(expr: SExpr): ASTNode {

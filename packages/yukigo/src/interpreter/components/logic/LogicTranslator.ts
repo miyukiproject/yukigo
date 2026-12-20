@@ -1,23 +1,27 @@
-import {
+import type {
   Expression,
   Variable,
   ListPrimitive,
   ConsExpression,
-  SymbolPrimitive,
-  isPattern,
+  LogicVariable,
+  FunctorExpression,
   Pattern,
   LiteralPattern,
   VariablePattern,
   ListPattern,
   TuplePattern,
-  ConsPattern,
   FunctorPattern,
   WildcardPattern,
   ConstructorPattern,
   ASTNode,
   PatternVisitor,
   Visitor,
+  TypePattern,
+  AsPattern,
+  UnionPattern,
+  ApplicationPattern,
 } from "yukigo-ast";
+import { AtomPrimitive, ConsPattern, isPattern } from "yukigo-ast";
 import {
   VariableTerm,
   ConstantTerm,
@@ -27,53 +31,70 @@ import {
 } from "./LogicTerm.js";
 import { error, raise } from "../../utils.js";
 import { InterpreterError } from "../../errors.js";
-import { RuntimeContext } from "../RuntimeContext.js";
+import type { RuntimeContext } from "../RuntimeContext.js";
 import {
-  ExecutionCommand,
+  type ExecutionCommand,
   StepCommand,
   BindCommand,
 } from "../kernel/commands.js";
-import { YuValue } from "../../primitives/YuValue.js";
+import type { YuValue } from "../../primitives/YuValue.js";
 import {
-  LogicTerm,
   YuNumber,
   YuString,
   YuBoolean,
   YuNil,
+  YuAtom,
   isLogicTerm,
   isRuntimeObject,
-  Substitution,
+  type LogicTerm,
+  type Substitution,
 } from "../../primitives/index.js";
-import { Evaluator } from "../evaluators/BaseEvaluator.js";
+import type { Evaluator } from "../evaluators/BaseEvaluator.js";
+
+type RuntimeLiteral = YuNumber | YuString | YuBoolean | YuNil;
+
+const resolveLiteral = (
+  raw: string | number | boolean | null | undefined,
+): RuntimeLiteral => {
+  if (typeof raw === "number") {
+    return new YuNumber(raw);
+  }
+  if (typeof raw === "string") {
+    return new YuString(raw);
+  }
+  if (typeof raw === "boolean") {
+    return new YuBoolean(raw);
+  }
+  return YuNil.getInstance();
+};
 
 /**
  * Sync visitor to convert Patterns to LogicTerms.
  */
 class PatternToTermVisitor implements PatternVisitor<LogicTerm> {
   constructor(
-    private translator: LogicTranslator,
-    private scope?: Map<string, VariableTerm>,
+    private readonly translator: LogicTranslator,
+    private readonly scope?: Map<string, VariableTerm>,
   ) {}
 
   visitVariablePattern(node: VariablePattern): LogicTerm {
     const name = node.name.value;
-    if (this.scope) {
+    if (this.scope != null) {
       let term = this.scope.get(name);
-      if (!term) {
-        term = new VariableTerm(this.translator.getNextId(name), name);
+      if (term == null) {
+        term = this.translator.newVariable(name);
         this.scope.set(name, term);
       }
       return term;
     }
-    return new VariableTerm(this.translator.getNextId(name), name);
+    return this.translator.newVariable(name);
   }
   visitLiteralPattern(node: LiteralPattern): LogicTerm {
+    if (node.name instanceof AtomPrimitive) {
+      return new ConstantTerm(new YuAtom(node.name.value));
+    }
     const raw = node.name.value;
-    let wrapped: YuNumber | YuString | YuBoolean | YuNil;
-    if (typeof raw === "number") wrapped = new YuNumber(raw);
-    else if (typeof raw === "string") wrapped = new YuString(raw);
-    else if (typeof raw === "boolean") wrapped = new YuBoolean(raw);
-    else wrapped = YuNil.getInstance();
+    const wrapped = resolveLiteral(raw)
 
     return new ConstantTerm(wrapped);
   }
@@ -101,7 +122,7 @@ class PatternToTermVisitor implements PatternVisitor<LogicTerm> {
    * bound once, like any variable, but never shares a value with another `_`.
    */
   visitWildcardPattern(_node: WildcardPattern): LogicTerm {
-    return new VariableTerm(this.translator.getNextId("_"), "_");
+    return this.translator.newVariable("_");
   }
   visitFunctorPattern(node: FunctorPattern): LogicTerm {
     return new CompoundTerm(
@@ -115,16 +136,16 @@ class PatternToTermVisitor implements PatternVisitor<LogicTerm> {
       node.args.map((a) => a.accept(this)),
     );
   }
-  visitAsPattern(node: any): LogicTerm {
+  visitAsPattern(node: AsPattern): LogicTerm {
     return node.right.accept(this);
   }
-  visitUnionPattern(node: any): LogicTerm {
+  visitUnionPattern(node: UnionPattern): LogicTerm {
     throw new InterpreterError(
       "Logic",
       "UnionPattern not supported in logic engine yet",
     );
   }
-  visitTypePattern(node: any): LogicTerm {
+  visitTypePattern(_: TypePattern): LogicTerm {
     throw new InterpreterError(
       "Logic",
       "TypePattern not supported in logic engine yet",
@@ -136,10 +157,10 @@ class PatternToTermVisitor implements PatternVisitor<LogicTerm> {
   visitDefaultPattern(): LogicTerm {
     throw new InterpreterError("Logic", "DefaultPattern is not a logic term");
   }
-  visitApplicationPattern(node: any): LogicTerm {
+  visitApplicationPattern(node: ApplicationPattern): LogicTerm {
     return new CompoundTerm(
       node.identifier.value,
-      node.args.map((a: any) => a.accept(this)),
+      node.args.map((arg) => arg.accept(this)),
     );
   }
 
@@ -165,22 +186,24 @@ class ExpressionToTermVisitor implements Visitor<ExecutionCommand> {
   visitListPrimitive(node: ListPrimitive): ExecutionCommand {
     const terms: LogicTerm[] = [];
     const next = (index: number): ExecutionCommand => {
-      if (index >= node.value.length)
+      if (index >= node.value.length) {
         return new StepCommand(new ListTerm(terms));
+      }
 
       return new BindCommand(
         this.translator.expressionToTerm(
-          node.value[index] as Expression,
+          node.value[index],
           this.scope,
         ),
         (t) => {
-          if (!isLogicTerm(t))
+          if (!isLogicTerm(t)) {
             return raise(
               error(
                 "ExpressionToTermVisitor",
                 "expected LogicTerm in visitListPrimitive",
               ),
             );
+          }
           terms.push(t);
           return next(index + 1);
         },
@@ -193,13 +216,14 @@ class ExpressionToTermVisitor implements Visitor<ExecutionCommand> {
     return new BindCommand(
       this.translator.expressionToTerm(node.head, this.scope),
       (head) => {
-        if (!isLogicTerm(head))
+        if (!isLogicTerm(head)) {
           return raise(
             error(
               "ExpressionToTermVisitor",
               "expected LogicTerm in visitConsExpr",
             ),
           );
+        }
 
         return new BindCommand(
           this.translator.expressionToTerm(node.tail, this.scope),
@@ -228,38 +252,41 @@ class ExpressionToTermVisitor implements Visitor<ExecutionCommand> {
     if (this.scope) {
       let term = this.scope.get(name);
       if (!term) {
-        term = new VariableTerm(this.translator.getNextId(name), name);
+        term = this.translator.newVariable(name);
         this.scope.set(name, term);
       }
       return new StepCommand(term);
     }
     return new StepCommand(
-      new VariableTerm(this.translator.getNextId(name), name),
+      this.translator.newVariable(name),
     );
   }
 
-  visitSymbolPrimitive(node: SymbolPrimitive): ExecutionCommand {
-    const name = node.value;
-    if (this.ctx.isDefined(name)) {
-      return new BindCommand(this.evaluator.evaluate(node), (val) => {
-        return new StepCommand(this.translator.primitiveToTerm(val));
-      });
-    }
-    const isVariable = /^[A-Z_]/.test(name);
-    if (!isVariable) {
-      return new StepCommand(new ConstantTerm(new YuString(name)));
-    }
-    if (this.scope) {
-      let term = this.scope.get(name);
-      if (!term) {
-        term = new VariableTerm(this.translator.getNextId(name), name);
-        this.scope.set(name, term);
+  /** A logic variable is this activation's variable of that name. */
+  visitLogicVariable(node: LogicVariable): ExecutionCommand {
+    return new StepCommand(this.translator.variableNamed(node.identifier.value, this.scope));
+  }
+
+  visitAtomPrimitive(node: AtomPrimitive): ExecutionCommand {
+    return new StepCommand(new ConstantTerm(new YuAtom(node.value)));
+  }
+
+  /** `f(a, X)` in a term position: the compound term, its arguments terms too. */
+  visitFunctorExpression(node: FunctorExpression): ExecutionCommand {
+    const args: LogicTerm[] = [];
+    const next = (index: number): ExecutionCommand => {
+      if (index >= node.args.length) {
+        return new StepCommand(new CompoundTerm(node.identifier.value, args));
       }
-      return new StepCommand(term);
-    }
-    return new StepCommand(
-      new VariableTerm(this.translator.getNextId(name), name),
-    );
+      return new BindCommand(this.translator.expressionToTerm(node.args[index], this.scope), (term) => {
+        if (!isLogicTerm(term)) {
+          return raise(error("ExpressionToTermVisitor", "expected LogicTerm in visitFunctorExpression"));
+        }
+        args.push(term);
+        return next(index + 1);
+      });
+    };
+    return next(0);
   }
 
   public fallback(node: ASTNode): ExecutionCommand {
@@ -287,6 +314,22 @@ export class LogicTranslator {
     return id;
   }
 
+  /** A fresh variable named `name`, with the language's occurs check policy. */
+  public newVariable(name: string): VariableTerm {
+    return new VariableTerm(this.getNextId(name), name, this.ctx.config.logic?.occursCheck ?? true);
+  }
+
+  /** The variable named `name` in `scope`, created there on first use; a fresh one with no scope. */
+  public variableNamed(name: string, scope?: Map<string, VariableTerm>): VariableTerm {
+    const existing = scope?.get(name);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const term = this.newVariable(name);
+    scope?.set(name, term);
+    return term;
+  }
+
   public getName(id: number): string | undefined {
     return this.ctx.logicState!.idToName.get(id);
   }
@@ -310,7 +353,8 @@ export class LogicTranslator {
       val.asNumeric ||
       val.asSummable instanceof YuString ||
       val.asLogic ||
-      val instanceof YuNil
+      val instanceof YuNil ||
+      val instanceof YuAtom
     ) {
       return new ConstantTerm(val as any);
     }

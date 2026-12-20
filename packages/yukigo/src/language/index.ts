@@ -12,6 +12,7 @@ import type {
   Display,
   InterpreterConfig,
   LogicSearchMode,
+  LogicSemantics,
   RedefinableOperator,
 } from "../utils/helpers.js";
 
@@ -42,7 +43,7 @@ export interface LanguageSemantics {
    * The language's unit value: what a function or method body that ends
    * without `return` answers (Python `None`, Wollok `void`). Default: nil.
    */
-  unit?: (ctx: RuntimeContext) => YuValue;
+  unit?(ctx: RuntimeContext): YuValue;
   /**
    * Whether assigning a field an object does not declare creates it (Python,
    * JS). Default: false, it is an error.
@@ -59,6 +60,8 @@ export interface LanguageSemantics {
    * Haskell `True`). Default: the value's own `toString`.
    */
   display?: Display;
+  /** How the language's logic programs behave. Default: see `LogicSemantics`. */
+  logic?: LogicSemantics;
 }
 
 /** Everything the core needs to run programs of one language. */
@@ -142,6 +145,7 @@ const semanticsConfig = (
   openObjects: semantics.openObjects,
   implicitSelf: semantics.implicitSelf,
   display: semantics.display,
+  logic: semantics.logic,
 });
 
 const runConfig = (

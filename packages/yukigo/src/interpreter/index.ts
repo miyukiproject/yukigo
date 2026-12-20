@@ -26,6 +26,13 @@ export {
 } from "./components/RuntimeContext.js";
 export type { YukigoHook } from "./components/hooks/YukigoHook.js";
 export { EqualityComparer } from "./components/EqualityComparer.js";
+export {
+  VariableTerm,
+  ConstantTerm,
+  CompoundTerm,
+  ListTerm,
+  ConsTerm,
+} from "./components/logic/LogicTerm.js";
 export { raise, error, type NativeExtension } from "./utils.js";
 export {
   nativeResolver,

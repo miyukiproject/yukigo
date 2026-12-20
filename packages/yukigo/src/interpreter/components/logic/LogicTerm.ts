@@ -41,8 +41,15 @@ export class VariableTerm extends LogicTerm {
   constructor(
     public readonly id: number,
     public readonly name: string,
+    /** Whether binding it checks that the term does not contain it (`X = f(X)` fails). */
+    public readonly occursCheck: boolean = true,
   ) {
     super();
+  }
+
+  /** Whether it can be bound to `term`: always, unless the occurs check finds it in `term`. */
+  public canBind(term: LogicTerm, env: Substitution): boolean {
+    return !this.occursCheck || !term.occurs(this, env);
   }
 
   public toJSON(): unknown {
@@ -70,13 +77,13 @@ export class VariableTerm extends LogicTerm {
     if (r1 === r2) return boolean(true);
     if (r1.logicTermType === "Variable") {
       const v1 = r1 as VariableTerm;
-      if (r2.occurs(v1, env)) return boolean(false);
+      if (!v1.canBind(r2, env)) return boolean(false);
       env.set(v1.id, r2);
       return boolean(true);
     }
     if (r2.logicTermType === "Variable") {
       const v2 = r2 as VariableTerm;
-      if (r1.occurs(v2, env)) return boolean(false);
+      if (!v2.canBind(r1, env)) return boolean(false);
       env.set(v2.id, r1);
       return boolean(true);
     }
@@ -207,7 +214,7 @@ export class CompoundTerm extends LogicTerm {
     const r2 = other.resolve(env);
     if (r2.logicTermType === "Variable") {
       const v2 = r2 as VariableTerm;
-      if (this.occurs(v2, env)) return boolean(false);
+      if (!v2.canBind(this, env)) return boolean(false);
       env.set(v2.id, this);
       return boolean(true);
     }
@@ -269,7 +276,7 @@ export class ListTerm extends LogicTerm {
     const r2 = other.resolve(env);
     if (r2.logicTermType === "Variable") {
       const v2 = r2 as VariableTerm;
-      if (this.occurs(v2, env)) return boolean(false);
+      if (!v2.canBind(this, env)) return boolean(false);
       env.set(v2.id, this);
       return boolean(true);
     }
@@ -337,7 +344,7 @@ export class ConsTerm extends LogicTerm {
         const c1 = r1 as ConsTerm;
         if (r2.logicTermType === "Variable") {
           const v2 = r2 as VariableTerm;
-          if (c1.occurs(v2, env)) return boolean(false);
+          if (!v2.canBind(c1, env)) return boolean(false);
           env.set(v2.id, c1);
           return boolean(true);
         }

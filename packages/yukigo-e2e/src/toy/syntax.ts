@@ -26,6 +26,11 @@ export type ListExpr = Extract<SExpr, { kind: "list" }>;
 export interface FormContext {
   expression(expr: SExpr): Expression;
   sequence(exprs: SExpr[]): Sequence;
+  /**
+   * Translates with `translate` as logic code: a symbol that starts with an
+   * uppercase letter or `_` is a logic variable there, as in Prolog.
+   */
+  logic<T>(translate: () => T): T;
 }
 
 /** Builds the AST node of `(name args...)`. `form` is the whole list. */

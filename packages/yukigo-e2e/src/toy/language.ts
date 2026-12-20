@@ -4,6 +4,7 @@
  */
 import {
   type LanguageDefinition,
+  type LogicSemantics,
   type MethodResolver,
   type NativeExtension,
   classResolver,
@@ -12,6 +13,7 @@ import {
   nativeResolver,
   StepCommand,
   YuNil,
+  YuArray,
   YuNumber,
   YuString,
 } from "yukigo";
@@ -32,6 +34,15 @@ const NATIVES: ReadonlyMap<string, NativeExtension> = new Map<string, NativeExte
   ["Box.label", () => new StepCommand(new YuString("any arity"))],
   ["triple/1", (_self, args) => new StepCommand(new YuNumber(Number(args[0].toJSON()) * 3))],
   ["Number.negated", (self) => new StepCommand(new YuNumber(-Number(self.toJSON())))],
+  // Native predicates: the solutions, each a list of the arguments' values.
+  ["half/2", (_self, [n]) => new StepCommand(new YuArray([new YuArray([n, new YuNumber(Number(n.toJSON()) / 2)])]))],
+  [
+    "digit/1",
+    (_self, [d]) =>
+      new StepCommand(
+        new YuArray([0, 1, 2].filter((i) => d.kind === "Variable" || Number(d.toJSON()) === i).map((i) => new YuArray([new YuNumber(i)]))),
+      ),
+  ],
 ]);
 
 /**
@@ -68,9 +79,11 @@ export interface ToyOptions {
   unit?: string;
   /** The modules an `import` can name, each with the prelude names it exports. */
   modules?: Record<string, string[]>;
+  /** The logic policies. Unset leaves the core's defaults. */
+  logic?: Pick<LogicSemantics, "occursCheck" | "unknownPredicate">;
 }
 
-export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classOf = {}, unit, modules }: ToyOptions = {}): LanguageDefinition {
+export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classOf = {}, unit, modules, logic }: ToyOptions = {}): LanguageDefinition {
   const parser = new ToyParser();
   return {
     contract: 1,
@@ -89,6 +102,7 @@ export function toyLanguage({ prelude = "", mapErrors = false, resolvers, classO
       mutability: true,
       ...(resolvers && { methodResolvers: resolvers.map((name) => RESOLVERS[name](classOf)) }),
       ...(unit !== undefined && { unit: () => new YuString(unit) }),
+      ...(logic !== undefined && { logic }),
     },
     ...(mapErrors && {
       errors: { toLanguageValue: (error) => new YuString(`toy error: ${error.context}`) },

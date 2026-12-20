@@ -7,6 +7,8 @@ import {
   type RecordUpdate,
   Exist,
   ExpressionVisitor,
+  type FunctorExpression,
+  type LogicVariable,
   Findall,
   Forall,
   Goal,
@@ -296,6 +298,16 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
 
     visitGoal(node: Goal): ExecutionCommand {
       return getLogicEngine(this, this.context).solveGoalLike(node);
+    }
+    /** A logic variable read by an evaluated expression: its value in this activation. */
+    visitLogicVariable(node: LogicVariable): ExecutionCommand {
+      return new StepCommand(this.context.lookup(node.identifier.value));
+    }
+    /** A compound term is data, not something to evaluate. */
+    visitFunctorExpression(node: FunctorExpression): ExecutionCommand {
+      return raise(
+        error("FunctorExpression", `${node.identifier.value}/${node.args.length} is not a function`),
+      );
     }
     visitFieldAccess(node: FieldAccess): ExecutionCommand {
       return new BindCommand(this.evaluate(node.receiver), (receiver) =>

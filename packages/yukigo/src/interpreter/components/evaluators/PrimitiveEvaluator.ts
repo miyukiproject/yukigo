@@ -1,4 +1,5 @@
 import {
+  AtomPrimitive,
   BooleanPrimitive,
   CharPrimitive,
   ListPrimitive,
@@ -16,6 +17,7 @@ import {
 import { Constructor, EvaluatorBase } from "./BaseEvaluator.js";
 import {
   YuArray,
+  YuAtom,
   YuBoolean,
   YuNil,
   YuNumber,
@@ -50,12 +52,10 @@ export function PrimitiveEvaluator<TBase extends Constructor<EvaluatorBase>>(
       return new StepCommand(YuNil.getInstance());
     }
     visitSymbolPrimitive(node: SymbolPrimitive): ExecutionCommand {
-      const isLogic = !!this.context.logicState;
-      const isVar = /^[A-Z_]/.test(node.value);
-      if (isLogic && !isVar && !this.context.isDefined(node.value)) {
-        return new StepCommand(new YuString(node.value));
-      }
       return new StepCommand(this.context.lookup(node.value));
+    }
+    visitAtomPrimitive(node: AtomPrimitive): ExecutionCommand {
+      return new StepCommand(new YuAtom(node.value));
     }
     visitCharPrimitive(node: CharPrimitive): ExecutionCommand {
       return new StepCommand(new YuString(node.value));

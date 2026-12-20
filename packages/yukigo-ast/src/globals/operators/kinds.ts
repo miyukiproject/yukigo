@@ -58,7 +58,7 @@ export type ListBinaryOperator =
 
 export type ListUnaryOperator = "Size" | "DetectMax" | "DetectMin" | "Flatten";
 
-export type UnifyOperator = "Unify";
+export type UnifyOperator = "Unify" | "NotUnify";
 
 export type AssignOperator = "Assign";
 

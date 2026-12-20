@@ -7,6 +7,7 @@ export { YuNumber } from "./scalars/YuNumber.js";
 
 export { YuArray } from "./sequences/YuArray.js";
 export { YuChar } from "./scalars/YuChar.js";
+export { YuAtom } from "./scalars/YuAtom.js";
 export { YuString } from "./sequences/YuString.js";
 
 export * from "./entities/LazyList.js";

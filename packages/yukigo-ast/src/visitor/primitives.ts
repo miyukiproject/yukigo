@@ -1,4 +1,5 @@
 import type {
+  AtomPrimitive,
   BooleanPrimitive,
   CharPrimitive,
   ListPrimitive,
@@ -17,6 +18,7 @@ export interface PrimitiveVisitor<TReturn> {
   visitNilPrimitive(node: NilPrimitive): TReturn;
   visitSymbolPrimitive(node: SymbolPrimitive): TReturn;
   visitCharPrimitive(node: CharPrimitive): TReturn;
+  visitAtomPrimitive(node: AtomPrimitive): TReturn;
 }
 
 export function PrimitiveTraverser<TBase extends VisitorConstructor>(
@@ -26,6 +28,9 @@ export function PrimitiveTraverser<TBase extends VisitorConstructor>(
     extends Base
     implements PrimitiveVisitor<void>
   {
+    visitAtomPrimitive(_: AtomPrimitive): void {
+      // Leaf node: nothing to traverse.
+    }
     visitNumberPrimitive(_: NumberPrimitive): void {
       // Leaf node: nothing to traverse.
     }

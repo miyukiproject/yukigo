@@ -48,6 +48,10 @@ export const ExerciseFixtureSchema = z.object({
   unit: z.string().optional(),
   /** Toy only: the modules an `import` can name, each with the prelude names it exports. */
   modules: z.record(z.string(), z.array(z.string())).optional(),
+  /** Toy only: the logic policies the language runs with. */
+  logic: z
+    .object({ occursCheck: z.boolean().optional(), unknownPredicate: z.enum(["fail", "error"]).optional() })
+    .optional(),
   /**
    * Interpreter options this fixture runs with, over its language's defaults.
    * Lets one program be checked under different semantic policies.

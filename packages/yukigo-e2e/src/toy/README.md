@@ -6,7 +6,7 @@ Fixtures live in `fixtures/toy/`, one file per area. Each fixture can set `confi
 
 ## Syntax
 
-S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`"text"`, with `\n`, `\t`, `\"`, `\\`), `true`, `false`, `nil`, `self`, and any other symbol, which becomes a `SymbolPrimitive`.
+S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`"text"`, with `\n`, `\t`, `\"`, `\\`), `true`, `false`, `nil`, `self`, and any other symbol, which becomes a `SymbolPrimitive`. Inside a logic form (`rule` bodies, `unify`, `is`, `findall`, `either` and `term`), a symbol that starts with an uppercase letter or `_` is a `LogicVariable`, as in Prolog, and `_` alone a `WildcardPattern`.
 
 ## Forms
 
@@ -62,8 +62,15 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(range start [end])` | `RangeExpression` (no end: infinite) |
 | `(fact name args...)` | `Fact` (a symbol is a `VariablePattern`, anything else a `LiteralPattern`) |
 | `(rule name (params...) goals...)` | `Rule` with one `Equation` |
+| `(native-rule name (params...))` | `Rule` whose `Equation` has a `NativeBody` named `name/arity` (natives `half/2`, `digit/1`) |
 | `(exist name args...)` | `Exist` (a goal; arguments as in `fact`, plus `(list p...)` for a `ListPattern`) |
 | `(unify a b)` | `LogicConstraint` + `UnifyOperation` |
+| `(disunify a b)` | `LogicConstraint` + `UnifyOperation("NotUnify")` |
+| `(identical a b)` `(variant a b)` | `LogicConstraint` + `ComparisonOperation` (`Same`, `Similar`): compares terms |
+| `(either goal...)` | `Disjunction` (an alternative of several goals is a `(seq ...)`) |
+| `(cut)` | `Cut` |
+| `(atom name)` | `AtomPrimitive` (also as a `fact` or `exist` argument) |
+| `(term f args...)` | `FunctorExpression`; as a `fact` or `exist` argument, a `FunctorPattern` |
 | `(is a e)` | `LogicConstraint` + `AssignOperation` |
 | `(findall template goal bag)` | `Findall` (template and bag as `fact` arguments) |
 | `(+ a b)` `-` `*` `/` `%` `**` | `ArithmeticBinaryOperation` |

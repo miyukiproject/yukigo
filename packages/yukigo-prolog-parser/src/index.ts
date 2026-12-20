@@ -2,8 +2,9 @@ import { AST, Expression, Rule, YukigoParser } from "yukigo-ast";
 import { lowerTests } from "./plunit.js";
 import nearley from "nearley";
 import grammar from "./parser/grammar.cjs";
-import { Token } from "moo";
+import type { Token } from "moo";
 import { stdCode } from "./std.js";
+import { nativeRules } from "./natives.js";
 
 interface NearleyError {
   token?: any;
@@ -38,7 +39,7 @@ export class YukigoPrologParser implements YukigoParser {
 
   /** The std library, parsed on first use. */
   public get prelude(): AST {
-    this.std ??= groupRuleDeclarations(this.feedParser(stdCode));
+    this.std ??= [...nativeRules(), ...groupRuleDeclarations(this.feedParser(stdCode))];
     return this.std;
   }
   public parseExpression(code: string): Expression {
@@ -67,18 +68,15 @@ export class YukigoPrologParser implements YukigoParser {
 }
 
 /**
- * Merges consecutive rules of one predicate into a single `Rule`. Every node
- * stays where it was written, so the clauses keep Prolog's search order.
+ * Merges consecutive rules of one predicate, its name and arity, into a single
+ * `Rule`. Every node stays where it was written, so the clauses keep Prolog's
+ * search order.
  */
 export function groupRuleDeclarations(ast: AST): AST {
   const grouped: AST = [];
   for (const node of ast) {
     const previous = grouped.at(-1);
-    if (
-      node instanceof Rule &&
-      previous instanceof Rule &&
-      previous.identifier.value === node.identifier.value
-    ) {
+    if (node instanceof Rule && previous instanceof Rule && samePredicate(previous, node)) {
       grouped[grouped.length - 1] = new Rule(
         previous.identifier,
         [...previous.equations, ...node.equations],
@@ -90,5 +88,11 @@ export function groupRuleDeclarations(ast: AST): AST {
   }
   return grouped;
 }
+
+const ruleArity = (rule: Rule): number => rule.equations[0]?.patterns.length ?? 0;
+
+/** Whether two rules are clauses of one predicate: the same name and arity. */
+const samePredicate = (a: Rule, b: Rule): boolean =>
+  a.identifier.value === b.identifier.value && ruleArity(a) === ruleArity(b);
 
 export { prolog } from "./language.js";

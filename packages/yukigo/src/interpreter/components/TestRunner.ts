@@ -9,6 +9,8 @@ import {
   Visitor,
   Sequence,
   Exist,
+  Disjunction,
+  Cut,
   LogicConstraint,
   Not,
   Findall,
@@ -35,7 +37,7 @@ import { LogicResult } from "../primitives/entities/LogicResult.js";
 import { Evaluator } from "./evaluators/BaseEvaluator.js";
 import { InterpreterVisitor } from "./evaluators/index.js";
 
-const LOGIC_NODES = [Exist, LogicConstraint, Not, Findall, Forall];
+const LOGIC_NODES = [Exist, LogicConstraint, Not, Findall, Forall, Disjunction, Cut];
 
 const isGoal = (stmt: ASTNode): boolean =>
   LOGIC_NODES.some((node) => stmt instanceof node);
@@ -196,10 +198,7 @@ export class TestRunner implements Visitor<ExecutionCommand> {
           this.interpreter,
           this.interpreter.getContext(),
         );
-        const scope = new Map();
-        return new SolveTestGoalCommand(
-          engine.solveConjunction(node.body.statements, new Map(), scope),
-        );
+        return new SolveTestGoalCommand(engine.solveBody(node.body.statements));
       }
     }
     return this.interpreter.evaluate(node.body);

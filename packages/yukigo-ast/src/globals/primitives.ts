@@ -10,7 +10,8 @@ export type YukigoPrimitive =
   | "YuString"
   | "YuChar"
   | "YuNil"
-  | "YuBoolean";
+  | "YuBoolean"
+  | "YuAtom";
 
 /**
  * Abstract base class for all Primitives to reduce boilerplate.
@@ -113,6 +114,21 @@ export class NilPrimitive extends BasePrimitive<undefined | null> {
 }
 
 /**
+ * An atom: a constant that is only its name, equal only to an atom of the
+ * same name and never to a string (Prolog's `foo` and `'foo'`, Ruby's and
+ * Smalltalk's symbols, Erlang's atoms).
+ * @category Literals
+ */
+export class AtomPrimitive extends BasePrimitive<string> {
+  protected get jsonType(): YukigoPrimitive {
+    return "YuAtom";
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitAtomPrimitive);
+  }
+}
+
+/**
  * Generic symbol primitive
  * @category Literals
  */
@@ -160,6 +176,7 @@ export type Primitive =
   | StringPrimitive
   | NilPrimitive
   | SymbolPrimitive
+  | AtomPrimitive
   | ListPrimitive;
 
 /**

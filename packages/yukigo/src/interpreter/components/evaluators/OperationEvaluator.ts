@@ -70,6 +70,12 @@ const ORDER_TESTS: Readonly<Partial<Record<string, (order: number) => boolean>>>
 };
 
 /** An ordering operator on two data values: by constructor, then fields. */
+/** `Similar` and `NotSimilar` compare logic terms, which only a logic constraint has: on values, an error. */
+const termsOnly = (operator: string): ExecutionCommand | undefined =>
+  operator === "Similar" || operator === "NotSimilar"
+    ? raise(error("ComparisonOperation", `${operator} compares logic terms only`))
+    : undefined;
+
 const dataOrder = (
   operator: string,
   left: YuValue,
@@ -320,7 +326,7 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
               (right) => {
                 const message =
                   this.context.objRuntime.sendOperatorMessage(node.operator, left, right) ??
-                  dataOrder(node.operator, left, right, this.context);
+                  dataOrder(node.operator, left, right, this.context) ?? termsOnly(node.operator);
                 if (message !== undefined) {
               return message;
             }

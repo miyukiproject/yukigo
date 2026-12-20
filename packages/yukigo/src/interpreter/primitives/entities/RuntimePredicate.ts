@@ -1,73 +1,83 @@
-import { Fact, Rule, Visitor } from "yukigo-ast";
+import { Fact, type Rule, type Visitor } from "yukigo-ast";
 import { InterpreterError } from "../../errors.js";
 import { YuValue } from "../YuValue.js";
-import { ExecutionCommand } from "../../components/kernel/commands.js";
+import type { ExecutionCommand } from "../../components/kernel/commands.js";
 import { boolean, error, raise } from "../../utils.js";
 
+type Clause = Fact | Rule;
+
+/**
+ * The predicates of one name. A predicate is its name and its arity, so
+ * `f/2` and `f/3` are two predicates; the environment looks values up by
+ * name, so one value holds the clauses of each arity, in written order.
+ */
 export class RuntimePredicate extends YuValue {
   public readonly kind = "RuntimePredicate";
-  public readonly arity: number;
+  private readonly clausesByArity = new Map<number, Clause[]>();
   constructor(
     public identifier: string,
-    public equations: (Fact | Rule)[],
+    clauses: Clause[],
   ) {
     super();
-    if (equations.length === 0) {
+    if (clauses.length === 0) {
       throw new InterpreterError(
         "RuntimePredicate",
         `Predicate "${identifier}" must have at least one clause.`,
       );
     }
-    this.arity = this.getArityFromClause(equations[0]);
+    clauses.forEach((clause) => this.addClause(clause));
+  }
+
+  /** Every clause, arity by arity, each arity's in written order. */
+  public get equations(): Clause[] {
+    return [...this.clausesByArity.values()].flat();
+  }
+
+  /** The arities the name has a predicate for. */
+  public get arities(): number[] {
+    return [...this.clausesByArity.keys()];
   }
 
   public equals(other: YuValue): ExecutionCommand {
     return boolean(other === this);
   }
-  public compare(other: YuValue): ExecutionCommand {
+  public compare(_other: YuValue): ExecutionCommand {
     return raise(
       error("RuntimePredicate.compare", "Predicates are not comparable"),
     );
   }
 
-  public apply<T>(visitor: Visitor<T>): T[] {
-    return this.equations.map((clause) => clause.accept(visitor));
+  /** Visits the clauses of the predicate of `arity`, in order. */
+  public apply<T>(visitor: Visitor<T>, arity: number): T[] {
+    return (this.clausesByArity.get(arity) ?? []).map((clause) => clause.accept(visitor));
   }
-  public addClause(clause: Fact | Rule) {
-    const clauseArity = this.getArityFromClause(clause);
-    if (!this.validateClause(clause)) {
-      throw new InterpreterError(
-        "RuntimePredicate",
-        `Arity mismatch for "${this.identifier}": expected ${this.arity}, got ${clauseArity}.`,
-      );
-    }
-    this.equations.push(clause);
+  public addClause(clause: Clause): void {
+    const arity = arityOf(clause);
+    this.clausesByArity.set(arity, [...(this.clausesByArity.get(arity) ?? []), clause]);
   }
-  private validateClause(clause: Fact | Rule): boolean {
-    const clauseArity = this.getArityFromClause(clause);
-    return this.validateArity(clauseArity);
-  }
-  public validateArity(args: number): boolean {
-    return this.arity === args;
-  }
-  private getArityFromClause(clause: Fact | Rule): number {
-    if (clause.is(Fact)) return clause.patterns.length;
-    const patterns =
-      clause.equations.length > 0 ? clause.equations[0].patterns : [];
-    return patterns.length;
+  /** Whether the name has a predicate of `arity`. */
+  public hasArity(arity: number): boolean {
+    return this.clausesByArity.has(arity);
   }
 
   public toJSON(): unknown {
     return {
       identifier: this.identifier,
-      arity: this.arity,
+      arities: this.arities,
     };
   }
 
-  public toString() {
-    return `[Predicate: ${this.identifier}/${this.arity}]`;
+  public toString(): string {
+    return `[Predicate: ${this.arities.map((arity) => `${this.identifier}/${arity}`).join(", ")}]`;
   }
 }
+
+const arityOf = (clause: Clause): number => {
+  if (clause.is(Fact)) {
+    return clause.patterns.length;
+  }
+  return clause.equations.length > 0 ? clause.equations[0].patterns.length : 0;
+};
 
 export const isRuntimePredicate = (prim: unknown): prim is RuntimePredicate => {
   return prim instanceof RuntimePredicate;

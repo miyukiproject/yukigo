@@ -146,12 +146,16 @@ describe("EnvBuilderVisitor", () => {
       );
     });
 
-    it("should throw error if arity mismatch in Fact", () => {
+    it("keeps facts of another arity as another predicate of the name", () => {
       const f1 = makeFact("parent", 2);
       const f2 = makeFact("parent", 1);
 
       visitor.visitFact(f1);
-      expect(() => visitor.visitFact(f2)).to.throw(/Arity mismatch/);
+      visitor.visitFact(f2);
+      const entry = ctx.lookup("parent") as RuntimePredicate;
+      expect(entry.arities).to.deep.equal([2, 1]);
+      expect(entry.hasArity(1)).to.be.true;
+      expect(entry.hasArity(3)).to.be.false;
     });
   });
 
@@ -180,12 +184,14 @@ describe("EnvBuilderVisitor", () => {
       expect(entry.equations[1]).to.equal(r2);
     });
 
-    it("should throw error if arity mismatch in Rule", () => {
+    it("keeps rules of another arity as another predicate of the name", () => {
       const r1 = makeRule("sibling", 2);
       const r2 = makeRule("sibling", 3);
 
       visitor.visitRule(r1);
-      expect(() => visitor.visitRule(r2)).to.throw(/Arity mismatch/);
+      visitor.visitRule(r2);
+      const entry = ctx.lookup("sibling") as RuntimePredicate;
+      expect(entry.arities).to.deep.equal([2, 3]);
     });
   });
 
