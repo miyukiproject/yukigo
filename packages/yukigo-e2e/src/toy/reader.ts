@@ -9,7 +9,7 @@ export interface Position {
 }
 
 export type SExpr =
-  | { kind: "number"; value: number; at: Position }
+  | { kind: "number"; value: number; text: string; at: Position }
   | { kind: "string"; value: string; at: Position }
   | { kind: "symbol"; name: string; at: Position }
   | { kind: "list"; items: SExpr[]; at: Position };
@@ -112,7 +112,7 @@ class Reader {
       text += this.advance();
     }
     return NUMBER.test(text)
-      ? { kind: "number", value: Number(text), at }
+      ? { kind: "number", value: Number(text), text, at }
       : { kind: "symbol", name: text, at };
   }
 

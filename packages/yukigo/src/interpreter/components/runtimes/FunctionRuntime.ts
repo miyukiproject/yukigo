@@ -1,3 +1,4 @@
+import { adopt } from "../values/numbers.js";
 import { type Assignment, arityError, assignArguments } from "./arity.js";
 import {
   Sequence,
@@ -150,9 +151,10 @@ export class FunctionRuntime {
 
               if (nativeImpl) {
                 const capturedContext = this.context.clone();
+                // A number the native made without its context becomes one of the language's.
                 return new BindCommand(
                   nativeImpl(this.nativeSelf(), args, capturedContext),
-                  nextWithEnvRestore,
+                  (result) => nextWithEnvRestore(adopt(result, this.context)),
                 );
               }
 

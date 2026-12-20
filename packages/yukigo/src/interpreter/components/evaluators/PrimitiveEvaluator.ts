@@ -16,12 +16,12 @@ import {
 } from "../kernel/commands.js";
 import { Constructor, EvaluatorBase } from "./BaseEvaluator.js";
 import { stringLiteral } from "../strings.js";
+import { literalNumber } from "../values/numbers.js";
 import {
   YuArray,
   YuAtom,
   YuBoolean,
   YuNil,
-  YuNumber,
   YuChar,
   YuValue,
 } from "../../primitives/index.js";
@@ -61,8 +61,9 @@ export function PrimitiveEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitCharPrimitive(node: CharPrimitive): ExecutionCommand {
       return new StepCommand(new YuChar(node.value));
     }
+    /** A literal of the type it names, else of the language's integer or real literal type (values.md §3.1). */
     visitNumberPrimitive(node: NumberPrimitive): ExecutionCommand {
-      return new StepCommand(this.context.withPrecision(new YuNumber(node.value)));
+      return new StepCommand(literalNumber(node, this.context));
     }
 
     visitBooleanPrimitive(node: BooleanPrimitive): ExecutionCommand {

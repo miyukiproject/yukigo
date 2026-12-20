@@ -52,6 +52,7 @@ import { YukigoKernel } from "../kernel/index.js";
 import { EqualityComparer } from "../EqualityComparer.js";
 import { assign } from "./assignment.js";
 import { concatText, plusAcrossKinds } from "../values/crossKind.js";
+import { adopt } from "../values/numbers.js";
 import {
   boolean,
   compareResult,
@@ -223,27 +224,15 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitArithmeticUnaryOperation(
       node: ArithmeticUnaryOperation,
     ): ExecutionCommand {
-      return this.rounded(
-        processUnary(
-          this,
-          node,
-          ArithmeticUnaryTable,
-          (a) => !!a.asNumeric,
-          "ArithmeticUnaryOperation",
-        ),
+      return processUnary(
+        this,
+        node,
+        ArithmeticUnaryTable,
+        (a) => !!a.asNumeric,
+        "ArithmeticUnaryOperation",
       );
     }
 
-    /** Rounds an arithmetic result as the language asks, if it does. */
-    rounded(command: ExecutionCommand): ExecutionCommand {
-      if (this.context.config.numericPrecision === undefined) {
-        return command;
-      }
-      return new BindCommand(
-        command,
-        (result) => new StepCommand(this.context.withPrecision(result)),
-      );
-    }
     visitListUnaryOperation(node: ListUnaryOperation): ExecutionCommand {
       return new BindCommand(this.evaluate(node.operand), (rawOperand) => {
         return new BindCommand(
@@ -276,7 +265,8 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
                       `Unknown operator: ${node.operator}`,
                     ),
                   );
-                return fn(seq);
+                // A size or a maximum is a number of the language.
+                return new BindCommand(fn(seq), (result) => new StepCommand(adopt(result, this.context)));
               },
             );
           },
@@ -502,15 +492,13 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
       const numericPair = (a: YuValue, b: YuValue) =>
         !!a.asNumeric && !!b.asNumeric;
 
-      return this.rounded(
-        processBinary(this, node, {
-          table: ArithmeticBinaryTable,
-          accepts: isPlus ? summablePair : numericPair,
-          name: "ArithmeticBinaryOperation",
-          // `+` with a string on one side follows `values.stringPlus` (C3).
-          override: isPlus ? plusAcrossKinds : undefined,
-        }),
-      );
+      return processBinary(this, node, {
+        table: ArithmeticBinaryTable,
+        accepts: isPlus ? summablePair : numericPair,
+        name: "ArithmeticBinaryOperation",
+        // `+` with a string on one side follows `values.stringPlus` (C3).
+        override: isPlus ? plusAcrossKinds : undefined,
+      });
     }
   };
 }

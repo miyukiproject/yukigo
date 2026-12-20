@@ -17,6 +17,7 @@ export type YuSummable = YuValue & Summable
 */
 export interface Numeric extends Summable {
   readonly value: number;
+  readonly raw: number | bigint;
   minus(other: YuValue): ExecutionCommand;
   multiply(other: YuValue): ExecutionCommand;
   divide(other: YuValue): ExecutionCommand;
@@ -32,13 +33,6 @@ export interface Numeric extends Summable {
   negation(): ExecutionCommand
   sqrt(): ExecutionCommand
 
-  minusWithNumber(left: YuValue): ExecutionCommand;
-  multiplyWithNumber(left: YuValue): ExecutionCommand;
-  divideWithNumber(left: YuValue): ExecutionCommand;
-  moduloWithNumber(left: YuValue): ExecutionCommand;
-  powerWithNumber(left: YuValue): ExecutionCommand;
-  minWithNumber(left: YuValue): ExecutionCommand;
-  maxWithNumber(left: YuValue): ExecutionCommand;
 }
 
 export type YuNumeric = YuValue & Numeric

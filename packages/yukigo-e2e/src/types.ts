@@ -69,6 +69,12 @@ export const ExerciseFixtureSchema = z.object({
       sequenceEquality: z.enum(["structural", "by-kind"]),
       stringIdentity: z.enum(["value", "reference"]),
       stringPlus: z.enum(["concat", "error"]),
+      /** Numeric types by factory call (`"bounded(32)"`, `"bounded(16, unsigned)"`, `"unbounded()"`, `"real(single)"`, `"decimal(2)"`). */
+      numbers: z.object({
+        types: z.record(z.string(), z.string()),
+        literals: z.object({ integer: z.string(), real: z.string() }),
+        promotion: z.array(z.string()).optional(),
+      }),
     })
     .partial()
     .optional(),

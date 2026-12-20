@@ -46,13 +46,43 @@ abstract class BasePrimitive<T> extends ASTNode {
   }
 }
 
+/** What a number literal says besides its value (`NumberPrimitive`). */
+export interface NumberLiteralOptions {
+  numericType?: string;
+  real?: boolean;
+  text?: string;
+}
+
 /**
  * Generic number primitive
  * @category Literals
  */
 export class NumberPrimitive extends BasePrimitive<number> {
+  /** The declared numeric type the source spells (Java's `3L`, `2.5f`); unset, the language's literal type. */
+  public numericType?: string;
+  /** Whether the source writes a real literal (`3.0`): it takes the language's real literal type. */
+  public real: boolean;
+  /** The literal's digits, kept for integers past 2^53, which `value` cannot hold exactly. */
+  public text?: string;
+
+  constructor(value: number, loc?: SourceLocation, options: NumberLiteralOptions = {}) {
+    super(value, loc);
+    this.numericType = options.numericType;
+    this.real = options.real ?? !Number.isInteger(value);
+    this.text = options.text;
+  }
+
   protected get jsonType(): YukigoPrimitive {
     return "YuNumber";
+  }
+
+  public override toJSON(): SerializeNode {
+    const extra = {
+      ...(this.numericType === undefined ? {} : { numericType: this.numericType }),
+      ...(this.real && Number.isInteger(this.value) ? { real: true } : {}),
+      ...(this.text === undefined ? {} : { text: this.text }),
+    };
+    return { ...super.toJSON(), ...extra };
   }
 
   public accept<R>(visitor: Visitor<R>): R {

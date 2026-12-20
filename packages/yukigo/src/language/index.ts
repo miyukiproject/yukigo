@@ -31,8 +31,6 @@ export interface LanguageSemantics {
   mutability: boolean;
   /** Operators an object can redefine, mapped to the selector of its method. */
   operatorSelectors?: Partial<Record<RedefinableOperator, string>>;
-  /** Decimal digits numbers keep. Unset keeps full double precision. */
-  numericPrecision?: number;
   /**
    * Resolvers asked, in order, for messages sent to values that are not
    * objects, and for those an object does not understand by itself. Default:
@@ -154,7 +152,6 @@ const semanticsConfig = (
   lazyLoading: semantics.evaluation === "lazy",
   mutability: semantics.mutability,
   operatorSelectors: semantics.operatorSelectors,
-  numericPrecision: semantics.numericPrecision,
   methodResolvers: semantics.methodResolvers,
   unit: semantics.unit,
   openObjects: semantics.openObjects,

@@ -18,6 +18,7 @@ import {
   If,
   Lambda,
   ListPrimitive,
+  ListUnaryOperation,
   TupleExpression,
   CharPrimitive,
   LogicalBinaryOperation,
@@ -46,6 +47,7 @@ import {
   type ListExpr,
   optional,
   nativeEquation,
+  numberLiteral,
   parameters,
   symbol,
   symbolName,
@@ -268,6 +270,18 @@ export const CORE_FORMS: Record<string, Form> = {
     return new Try(ctx.expression(args[0]), clauses.catches, clauses.ensure);
   },
   list: (args, _form, ctx) => new ListPrimitive(args.map((a) => ctx.expression(a))),
+  size: (args, form, ctx) => {
+    checkArity(args, form, 1);
+    return new ListUnaryOperation("Size", ctx.expression(args[0]));
+  },
+  num: (args, form) => {
+    checkArity(args, form, 2);
+    const [type, value] = args;
+    if (value.kind !== "number") {
+      return fail("Expected a number literal", form);
+    }
+    return numberLiteral(value, symbol(type, "a numeric type").value);
+  },
   tuple: (args, _form, ctx) => new TupleExpression(args.map((a) => ctx.expression(a))),
   char: (args, form) => {
     checkArity(args, form, 1);

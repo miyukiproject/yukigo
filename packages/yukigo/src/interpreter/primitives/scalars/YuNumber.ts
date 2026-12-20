@@ -2,8 +2,10 @@ import {
   ExecutionCommand,
   StepCommand,
 } from "../../components/kernel/commands.js";
+import type { NumericDomain, Raw } from "../../components/values/domains.js";
+import { DEFAULT_TYPES, NumericTypes } from "../../components/values/numericTypes.js";
 import { UnsupportedOperation } from "../../errors.js";
-import { boolean, number, raise } from "../../utils.js";
+import { boolean, raise } from "../../utils.js";
 import {
   Comparable,
   Numeric,
@@ -14,10 +16,33 @@ import {
 } from "../capabilities.js";
 import { YuValue } from "../YuValue.js";
 
+/** Two numbers read in their common domain: the domain and both raw values in it. */
+type Operands = [NumericDomain, Raw, Raw];
+
+/**
+ * A number: a raw value plus its numeric domain, which stores and computes it. 
+ * Without a domain, the default `Number` type, a double.
+ */
 export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
   public readonly kind = "Number";
-  constructor(public readonly value: number) {
+  public readonly raw: Raw;
+
+  constructor(
+    raw: Raw,
+    public readonly domain: NumericDomain = DEFAULT_TYPES.integer,
+  ) {
     super();
+    this.raw = domain.normalize(raw);
+  }
+
+  /** The value as a double: exact within 2^53. */
+  get value(): number {
+    return Number(this.raw);
+  }
+
+  /** The name of the number's type. */
+  public override getType(): string {
+    return this.domain.name;
   }
 
   get asSummable(): YuSummable {
@@ -30,118 +55,113 @@ export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
     return this;
   }
 
-  public round(): ExecutionCommand {
-    return number(Math.round(this.value));
+  /** Both numbers in the domain they promote to. */
+  private operands(other: YuNumber): Operands {
+    const mine = NumericTypes.resolve(this.domain, this.raw, other.domain);
+    const theirs = NumericTypes.resolve(other.domain, other.raw, this.domain);
+    const common = mine.types.common(mine, theirs);
+    const from = (n: YuNumber): Raw => (common.integral || typeof n.raw === "number" ? n.raw : Number(n.raw));
+    return [common, common.normalize(from(this)), common.normalize(from(other))];
   }
-  public abs(): ExecutionCommand {
-    return number(Math.abs(this.value));
+
+  /** A binary operation on two numbers, in their common domain; any other operand is unsupported. */
+  private binary(other: YuValue, name: string, run: (...operands: Operands) => YuNumber): ExecutionCommand {
+    if (!(other instanceof YuNumber)) return raise(new UnsupportedOperation(other, name));
+    return new StepCommand(run(...this.operands(other)));
+  }
+
+  /** A real result of an integral domain goes to the language's real type. */
+  private inReals(value: number): YuNumber {
+    return new YuNumber(value, this.domain.integral ? this.domain.types.real : this.domain);
+  }
+
+  private rounding(round: (n: number) => number): ExecutionCommand {
+    return new StepCommand(this.domain.integral ? this : new YuNumber(round(this.value), this.domain));
+  }
+
+  public round(): ExecutionCommand {
+    return this.rounding(Math.round);
   }
   public ceil(): ExecutionCommand {
-    return number(Math.ceil(this.value));
+    return this.rounding(Math.ceil);
   }
   public floor(): ExecutionCommand {
-    return number(Math.floor(this.value));
+    return this.rounding(Math.floor);
+  }
+  public abs(): ExecutionCommand {
+    return new StepCommand(new YuNumber(this.domain.abs(this.raw), this.domain));
   }
   public negation(): ExecutionCommand {
-    return number(this.value * -1);
+    return new StepCommand(new YuNumber(this.domain.negate(this.raw), this.domain));
   }
   public sqrt(): ExecutionCommand {
-    return number(Math.sqrt(this.value));
+    return new StepCommand(this.inReals(Math.sqrt(this.value)));
   }
 
   public plus(other: YuValue): ExecutionCommand {
-    if (!(other instanceof YuNumber)) return raise(new UnsupportedOperation(other, "plus"));
-    return number(this.value + other.value);
+    return this.binary(other, "plus", (d, a, b) => new YuNumber(d.plus(a, b), d));
+  }
+  public minus(other: YuValue): ExecutionCommand {
+    return this.binary(other, "minus", (d, a, b) => new YuNumber(d.minus(a, b), d));
+  }
+  public multiply(other: YuValue): ExecutionCommand {
+    return this.binary(other, "multiply", (d, a, b) => new YuNumber(d.multiply(a, b), d));
+  }
+  /** Real division: two integers divide into the language's real type. */
+  public divide(other: YuValue): ExecutionCommand {
+    return this.binary(other, "divide", (d, a, b) =>
+      new YuNumber(Number(a) / Number(b), d.integral ? d.types.real : d),
+    );
+  }
+  /** The remainder with the sign of the dividend. */
+  public modulo(other: YuValue): ExecutionCommand {
+    return this.binary(other, "modulo", (d, a, b) => new YuNumber(d.remainder(a, b), d));
+  }
+  /** An integral power stays exact; a negative exponent of an integer gives a real. */
+  public power(other: YuValue): ExecutionCommand {
+    return this.binary(other, "power", (d, a, b) =>
+      d.integral && b < 0
+        ? new YuNumber(Number(a) ** Number(b), d.types.real)
+        : new YuNumber(d.power(a, b), d),
+    );
+  }
+  public min(other: YuValue): ExecutionCommand {
+    return this.binary(other, "min", (d, a, b) => new YuNumber(d.compare(a, b) <= 0 ? a : b, d));
+  }
+  public max(other: YuValue): ExecutionCommand {
+    return this.binary(other, "max", (d, a, b) => new YuNumber(d.compare(a, b) >= 0 ? a : b, d));
   }
 
+  /** Equal by value, across numeric types; never equal to another kind. */
+  public equals(other: YuValue): ExecutionCommand {
+    if (!(other instanceof YuNumber)) return boolean(false);
+    const [d, a, b] = this.operands(other);
+    return boolean(d.compare(a, b) === 0);
+  }
 
+  /** The same number: the same type and value (Prolog's `1 == 1.0` is false). */
+  public override isSame(other: YuValue): ExecutionCommand {
+    if (!(other instanceof YuNumber)) return boolean(false);
+    const mine = NumericTypes.resolve(this.domain, this.raw, other.domain);
+    const theirs = NumericTypes.resolve(other.domain, other.raw, this.domain);
+    return mine === theirs ? this.equals(other) : boolean(false);
+  }
+
+  public compare(other: YuValue): ExecutionCommand {
+    if (!(other instanceof YuNumber)) return raise(new UnsupportedOperation(other, "compare"));
+    const [d, a, b] = this.operands(other);
+    return new StepCommand(new YuNumber(d.compare(a, b)));
+  }
 
   public realize(): ExecutionCommand {
     return new StepCommand(this);
   }
 
-  public minus(other: YuValue): ExecutionCommand {
-    const n = other.asNumeric;
-    if (!n) return raise(new UnsupportedOperation(other, "minus"));
-    return n.minusWithNumber(this);
-  }
-
-  public minusWithNumber(left: YuNumber): ExecutionCommand {
-    return number(left.value - this.value);
-  }
-
-  public multiply(other: YuValue): ExecutionCommand {
-    const n = other.asNumeric;
-    if (!n) return raise(new UnsupportedOperation(other, "multiply"));
-    return n.multiplyWithNumber(this);
-  }
-
-  public multiplyWithNumber(left: YuNumber): ExecutionCommand {
-    return number(left.value * this.value);
-  }
-
-  public divide(other: YuValue): ExecutionCommand {
-    const n = other.asNumeric;
-    if (!n) return raise(new UnsupportedOperation(other, "divide"));
-    return n.divideWithNumber(this);
-  }
-
-  public divideWithNumber(left: YuNumber): ExecutionCommand {
-    return number(left.value / this.value);
-  }
-
-  public modulo(other: YuValue): ExecutionCommand {
-    const n = other.asNumeric;
-    if (!n) return raise(new UnsupportedOperation(other, "modulo"));
-    return n.moduloWithNumber(this);
-  }
-
-  public moduloWithNumber(left: YuNumber): ExecutionCommand {
-    return number(left.value % this.value);
-  }
-  public power(other: YuValue): ExecutionCommand {
-    const n = other.asNumeric;
-    if (!n) return raise(new UnsupportedOperation(other, "power"));
-    return n.powerWithNumber(this);
-  }
-
-  public powerWithNumber(left: YuNumber): ExecutionCommand {
-    return number(left.value ** this.value);
-  }
-  public min(other: YuValue): ExecutionCommand {
-    const n = other.asNumeric;
-    if (!n) return raise(new UnsupportedOperation(other, "power"));
-    return n.minWithNumber(this);
-  }
-
-  public minWithNumber(left: YuNumber): ExecutionCommand {
-    return number(Math.min(left.value, this.value));
-  }
-  public max(other: YuValue): ExecutionCommand {
-    const n = other.asNumeric;
-    if (!n) return raise(new UnsupportedOperation(other, "power"));
-    return n.maxWithNumber(this);
-  }
-
-  public maxWithNumber(left: YuNumber): ExecutionCommand {
-    return number(Math.max(left.value, this.value));
-  }
-
-  public equals(other: YuValue): ExecutionCommand {
-    return boolean(other instanceof YuNumber && other.value === this.value);
-  }
-
-
-  public compare(other: YuValue): ExecutionCommand {
-    if (!(other instanceof YuNumber)) return raise(new UnsupportedOperation(other, "compare"));
-    return number(this.value - other.value);
-  }
-
-
   public toString(): string {
-    return this.value.toString();
+    return this.domain.display(this.raw);
   }
-  public toJSON(): number {
-    return this.value;
+  /** A double, or the digits of an integer past 2^53. */
+  public toJSON(): number | string {
+    return typeof this.raw === "bigint" ? this.raw.toString() : this.raw;
   }
 }

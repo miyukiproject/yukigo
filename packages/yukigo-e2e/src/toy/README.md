@@ -2,7 +2,7 @@
 
 A minimal language for **conformance fixtures of the interpreter core**. It has no semantics of its own: each form maps onto one yukigo AST node, so a toy fixture tests the core and never a parser's decisions. See `docs/design/language-agnostic-roadmap.md` §7.
 
-Fixtures live in `fixtures/toy/`, one file per area. Each fixture can set `config` (`lazyLoading`, `mutability`, `outputMode`, `numericPrecision`) over the toy defaults (`mutability: true`, `lazyLoading: false`), so the same program can be checked under different policies.
+Fixtures live in `fixtures/toy/`, one file per area. Each fixture can set `config` (`lazyLoading`, `mutability`, `outputMode`, `numericPrecision`, `numbers`) over the toy defaults (`mutability: true`, `lazyLoading: false`), so the same program can be checked under different policies.
 
 ## Syntax
 
@@ -68,6 +68,8 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(tuple e...)` | `TupleExpression` |
 | `(char "c")` | `CharPrimitive` |
 | `(++ a b)` | `StringOperation("Concat")`: string concatenation |
+| `(size e)` | `ListUnaryOperation("Size")` |
+| `(num T n)` | `NumberPrimitive` of the declared numeric type `T` |
 | `(cons head tail)` | `ConsExpression` |
 | `(range start [end])` | `RangeExpression` (no end: infinite) |
 | `(fact name args...)` | `Fact` (a symbol is a `VariablePattern`, anything else a `LiteralPattern`) |

@@ -7,7 +7,6 @@
 import {
   BooleanPrimitive,
   NilPrimitive,
-  NumberPrimitive,
   Self,
   Super,
   Sequence,
@@ -27,7 +26,7 @@ import { LOOP_FORMS } from "./forms/loops.js";
 import { OBJECT_FORMS } from "./forms/objects.js";
 import { TESTING_FORMS } from "./forms/testing.js";
 import { read, ToySyntaxError, type SExpr } from "./reader.js";
-import { fail, type Form, type FormContext, type ListExpr, symbolName } from "./syntax.js";
+import { fail, type Form, type FormContext, type ListExpr, numberLiteral, symbolName } from "./syntax.js";
 
 const FORMS: Partial<Record<string, Form>> = {
   ...CORE_FORMS,
@@ -93,7 +92,7 @@ function translateSymbol(name: string): ASTNode {
 function translate(expr: SExpr): ASTNode {
   switch (expr.kind) {
     case "number":
-      return new NumberPrimitive(expr.value);
+      return numberLiteral(expr);
     case "string":
       return new StringPrimitive(expr.value);
     case "symbol":

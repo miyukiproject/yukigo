@@ -1,4 +1,10 @@
 import {
+  bounded,
+  decimal,
+  type NumericDomainSpec,
+  real,
+  unbounded,
+  type ValueSemantics,
   type Analyzer,
   type AnalysisResult,
   type LanguageDefinition,
@@ -42,10 +48,43 @@ const evaluationOf = (config: FixtureConfig, semantics: Semantics): Semantics["e
 };
 
 /** The settings a fixture's `config` can set over the language's semantics, under the same name. */
-const OVERRIDABLE = ["mutability", "numericPrecision", "openObjects", "implicitSelf", "maxCallDepth", "linearization"] as const;
+const OVERRIDABLE = ["mutability", "openObjects", "implicitSelf", "maxCallDepth", "linearization"] as const;
 
 /** The settings a fixture's `config` can set over the language's `values` semantics, under the same name. */
 const VALUE_OVERRIDABLE = ["sequenceEquality", "stringIdentity", "stringPlus"] as const;
+
+/** A domain from its factory call, as a fixture writes it: `bounded(16, unsigned)`, `real(single)`. */
+function domainOf(call: string): NumericDomainSpec {
+  const match = /^(\w+)\(([^)]*)\)$/.exec(call.trim());
+  if (match === null) {
+    throw new Error(`Unknown numeric type ${call}`);
+  }
+  const [, factory, rawArgs] = match;
+  const args = rawArgs.split(",").map((a) => a.trim());
+  const factories: Record<string, () => NumericDomainSpec> = {
+    bounded: () => bounded(Number(args[0]), { unsigned: args[1] === "unsigned" }),
+    unbounded: () => unbounded(),
+    real: () => real({ single: args[0] === "single" }),
+    decimal: () => decimal(Number(args[0])),
+  };
+  const make = factories[factory] as (() => NumericDomainSpec) | undefined;
+  if (make === undefined) {
+    throw new Error(`Unknown numeric factory ${factory}`);
+  }
+  return make();
+}
+
+/** The fixture's numbers: `numbers` by factory calls, or `numericPrecision` as one `decimal` type. */
+function numbersOf(config: FixtureConfig): ValueSemantics["numbers"] {
+  if (config.numbers !== undefined) {
+    const { types, literals, promotion } = config.numbers;
+    return { types: Object.fromEntries(Object.entries(types).map(([name, call]) => [name, domainOf(call)])), literals, promotion };
+  }
+  if (config.numericPrecision !== undefined) {
+    return { types: { Number: decimal(config.numericPrecision) }, literals: { integer: "Number", real: "Number" } };
+  }
+  return undefined;
+}
 
 /** The fixture's `config` over the language's semantics. `outputMode` is a run option instead. */
 function withFixtureSemantics(
@@ -56,9 +95,11 @@ function withFixtureSemantics(
   const overrides = Object.fromEntries(
     OVERRIDABLE.filter((key) => config[key] !== undefined).map((key) => [key, config[key]]),
   );
-  const values = Object.fromEntries(
-    VALUE_OVERRIDABLE.filter((key) => config[key] !== undefined).map((key) => [key, config[key]]),
-  );
+  const numbers = numbersOf(config);
+  const values = {
+    ...Object.fromEntries(VALUE_OVERRIDABLE.filter((key) => config[key] !== undefined).map((key) => [key, config[key]])),
+    ...(numbers === undefined ? {} : { numbers }),
+  };
   return {
     ...language,
     semantics: {

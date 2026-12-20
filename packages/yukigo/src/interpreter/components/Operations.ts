@@ -117,5 +117,5 @@ export const ArithmeticUnaryTable: UnaryTable<YuNumeric> = {
   Floor: (a) => a.floor(),
   Negation: (a) => a.negation(),
   Sqrt: (a) => a.sqrt(),
-  ToString: (a) => new StepCommand(new YuString(String(a.toJSON()))),
+  ToString: (a) => new StepCommand(new YuString(a.toString())),
 };

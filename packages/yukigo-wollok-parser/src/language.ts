@@ -1,5 +1,6 @@
 import {
   classResolver,
+  decimal,
   isRuntimeClass,
   nativeResolver,
   type LanguageDefinition,
@@ -71,10 +72,13 @@ export const wollok: LanguageDefinition = {
   semantics: {
     evaluation: "strict",
     // `"a" + 1` is `"a1"`: wollok-ts's `String.+` concatenates the other side's `toString()`.
-    values: { stringPlus: "concat" },
+    values: {
+      stringPlus: "concat",
+      // One number type, rounded to 5 decimals after each operation and on literals (C1).
+      numbers: { types: { Number: decimal(numericPrecision) }, literals: { integer: "Number", real: "Number" } },
+    },
     mutability: true,
     operatorSelectors,
-    numericPrecision,
     methodResolvers,
     /** A method that ends without `return` answers the prelude's `void`. */
     unit: (ctx) => (ctx.isDefined("void") ? ctx.lookup("void") : YuNil.getInstance()),

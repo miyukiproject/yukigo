@@ -7,6 +7,7 @@ import {
   DefaultPattern,
   Equation,
   NativeBody,
+  NumberPrimitive,
   RestPattern,
   type Pattern,
   SimpleType,
@@ -150,3 +151,6 @@ export const nativeEquation = (args: SExpr[], form: ListExpr): Equation => {
   const name = args.length === 3 ? nativeKey(args[2]) : undefined;
   return new Equation(parameters(args[1]), new NativeBody(undefined, name));
 };
+/** A number atom: real when written with a point, and with its digits kept for integers past 2^53. */
+export const numberLiteral = (expr: { value: number; text: string }, numericType?: string): NumberPrimitive =>
+  new NumberPrimitive(expr.value, undefined, { numericType, real: expr.text.includes("."), text: expr.text });

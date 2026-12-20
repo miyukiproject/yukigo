@@ -88,11 +88,6 @@ export interface InterpreterConfig {
    */
   operatorSelectors?: Partial<Record<RedefinableOperator, string>>;
   /**
-   * Decimal digits numbers keep: number literals and arithmetic results are
-   * rounded to it (Wollok uses 5). Unset keeps full double precision.
-   */
-  numericPrecision?: number;
-  /**
    * Resolvers asked, in order, for messages sent to values that are not
    * objects, and for those an object does not understand by itself. Unset uses
    * `defaultMethodResolvers()`: the natives, and nil answering nil.
