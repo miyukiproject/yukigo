@@ -22,7 +22,7 @@ const arithmeticOperators: Readonly<Record<string, ArithmeticBinaryOperator>> = 
   "-": "Minus",
   "*": "Multiply",
   "/": "Divide",
-  "%": "Modulo",
+  "%": "Remainder",
 };
 
 const bitwiseOperators: Readonly<Record<string, BitwiseBinaryOperator>> = {

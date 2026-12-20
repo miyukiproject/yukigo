@@ -39,7 +39,7 @@ const ARITHMETIC_BINARY_OPS: Record<string, Yu.ArithmeticBinaryOperator> = {
   "-": "Minus",
   "*": "Multiply",
   "/": "Divide",
-  "%": "Modulo",
+  "%": "Remainder",
   "**": "Power",
 };
 

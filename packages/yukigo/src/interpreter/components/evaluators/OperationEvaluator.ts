@@ -31,6 +31,7 @@ import {
   ArithmeticUnaryTable,
   BinaryTable,
   BitwiseBinaryTable,
+  booleanBits,
   BitwiseUnaryTable,
   ComparisonOperationTable,
   ListBinaryTable,
@@ -447,6 +448,7 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
         table: BitwiseBinaryTable,
         accepts: (a, b) => !!a.asNumeric && !!b.asNumeric,
         name: "BitwiseBinaryOperation",
+        override: (left, right) => booleanBits(node.operator, left, right),
       });
     }
     visitBitwiseUnaryOperation(node: BitwiseUnaryOperation): ExecutionCommand {

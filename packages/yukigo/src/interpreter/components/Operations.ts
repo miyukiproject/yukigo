@@ -5,7 +5,7 @@ import {
   YuLogic,
   YuSequence,
 } from "../primitives/capabilities.js";
-import { YuValue, YuNumber, YuArray, YuString } from "../primitives/index.js";
+import { YuValue, YuArray, YuBoolean, YuString } from "../primitives/index.js";
 import { compareResult, not, number } from "../utils.js";
 import {
   ExecutionCommand,
@@ -29,6 +29,9 @@ export const ArithmeticBinaryTable: BinaryTable<YuNumeric> = {
   Minus: (a, b) => a.minus(b),
   Multiply: (a, b) => a.multiply(b),
   Divide: (a, b) => a.divide(b),
+  Quotient: (a, b) => a.quotient(b),
+  Remainder: (a, b) => a.remainder(b),
+  FloorDivide: (a, b) => a.floorDivide(b),
   Modulo: (a, b) => a.modulo(b),
   Power: (a, b) => a.power(b),
   Min: (a, b) => a.min(b),
@@ -54,19 +57,36 @@ export const LogicalBinaryTable: BinaryTable<YuLogic, () => ExecutionCommand> =
       left.value ? new StepCommand(left) : rightThunk(),
   };
 
+const BOOLEAN_BITS: Readonly<Record<string, (a: boolean, b: boolean) => boolean>> = {
+  BitwiseAnd: (a, b) => a && b,
+  BitwiseOr: (a, b) => a || b,
+  BitwiseXor: (a, b) => a !== b,
+};
+
+/**
+ * `&`, `|` and `^` on two booleans: a boolean, with both sides already
+ * evaluated (Java's and C++'s non-short-circuit operators, J8). Undefined for
+ * any other operands.
+ */
+export const booleanBits = (operator: string, left: YuValue, right: YuValue): ExecutionCommand | undefined => {
+  const apply = BOOLEAN_BITS[operator] as ((a: boolean, b: boolean) => boolean) | undefined;
+  return apply !== undefined && left instanceof YuBoolean && right instanceof YuBoolean
+    ? new StepCommand(new YuBoolean(apply(left.value, right.value)))
+    : undefined;
+};
+
+/** Each bitwise operator in the operands' common domain, at its width. */
 export const BitwiseBinaryTable: BinaryTable<YuNumeric> = {
-  BitwiseOr: (a, b) => new StepCommand(new YuNumber(a.value | b.value)),
-  BitwiseAnd: (a, b) => new StepCommand(new YuNumber(a.value & b.value)),
-  BitwiseLeftShift: (a, b) => new StepCommand(new YuNumber(a.value << b.value)),
-  BitwiseRightShift: (a, b) =>
-    new StepCommand(new YuNumber(a.value >> b.value)),
-  BitwiseUnsignedRightShift: (a, b) =>
-    new StepCommand(new YuNumber(a.value >>> b.value)),
-  BitwiseXor: (a, b) => new StepCommand(new YuNumber(a.value ^ b.value)),
+  BitwiseOr: (a, b) => a.bitwise("BitwiseOr", b),
+  BitwiseAnd: (a, b) => a.bitwise("BitwiseAnd", b),
+  BitwiseLeftShift: (a, b) => a.bitwise("BitwiseLeftShift", b),
+  BitwiseRightShift: (a, b) => a.bitwise("BitwiseRightShift", b),
+  BitwiseUnsignedRightShift: (a, b) => a.bitwise("BitwiseUnsignedRightShift", b),
+  BitwiseXor: (a, b) => a.bitwise("BitwiseXor", b),
 };
 
 export const BitwiseUnaryTable: UnaryTable<YuNumeric> = {
-  BitwiseNot: (a) => number(~a.value),
+  BitwiseNot: (a) => a.bitNot(),
 };
 
 export const LogicalUnaryTable: UnaryTable<YuLogic> = {

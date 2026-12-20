@@ -154,5 +154,65 @@
     }
    }
   }
+ },
+ {
+  "id": 99,
+  "guideId": 29,
+  "lesson": "integer division: quot, rem, div and mod (C2)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"quot rounds toward zero\" (assert-equals -3 (quot -7 2)))\n(test \"rem has the sign of the dividend\" (assert-equals -1 (rem -7 2)))\n(test \"percent is rem\" (assert-equals 1 (% 7 -2)))\n(test \"div rounds toward negative infinity\" (assert-equals -4 (div -7 2)))\n(test \"div with a negative divisor\" (assert-equals -4 (div 7 -2)))\n(test \"mod has the sign of the divisor\" (assert-equals 1 (mod -7 2)))\n(test \"mod with a negative divisor\" (assert-equals -1 (mod 7 -2)))\n(test \"exact divisions agree\" (assert-equals 0 (mod -8 2)))\n(test \"an integer quotient is an integer\" (assert-true (=== (quot 7 2) 3)))\n(test \"big integers divide exactly\" (assert-true (== (quot (** 2 64) 3) 6148914691236517205)))\n(test \"and take their modulo exactly\" (assert-equals 2 (mod (- 0 (** 2 64)) 3)))\n(test \"an int quotient wraps\" (assert-true (== (quot (num int -2147483648) (num int -1)) (num int -2147483648))))\n(test \"quot by zero is an error\" (assert-throws (quot 1 0)))\n(test \"rem by zero is an error\" (assert-throws (rem 1 0)))\n(test \"div by zero is an error\" (assert-throws (div 1 0)))\n(test \"mod by zero is an error\" (assert-throws (mod 1 0)))\n(test \"real division by zero is infinite\" (assert-true (> (/ 1 0) 1000000)))\n(test \"mod of reals has the sign of the divisor\" (assert-equals 0.5 (mod -5.5 2)))\n(test \"rem of reals has the sign of the dividend\" (assert-equals -1.5 (rem -5.5 2)))\n(test \"quot of reals truncates\" (assert-true (=== (quot 7.5 2) 3.0)))\n(test \"div of reals floors\" (assert-true (=== (div -7.5 2) -4.0)))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "long": "bounded(64)",
+     "byte": "bounded(8)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   }
+  }
+ },
+ {
+  "id": 100,
+  "guideId": 29,
+  "lesson": "bitwise operators by width and on booleans (J8)",
+  "language": "toy",
+  "solution": "(fun boom () (raise \"boom\"))\n",
+  "extra": null,
+  "test": "(test \"and on booleans is a boolean\" (assert-equals false (bit-and true false)))\n(test \"or on booleans is a boolean\" (assert-equals true (bit-or false true)))\n(test \"xor on booleans is a boolean\" (assert-equals false (bit-xor true true)))\n(test \"both sides are evaluated\" (assert-throws (bit-or true (call boom))))\n(test \"a long keeps 64 bits\" (assert-true (== (bit-and (num long 9223372036854775807) (num long -1)) (num long 9223372036854775807))))\n(test \"a long shifts past 32 bits\" (assert-true (== (<< (num long 1) (num long 40)) 1099511627776)))\n(test \"a long shifts right unsigned at 64 bits\" (assert-true (== (>>> (num long -1) (num long 60)) 15)))\n(test \"an int shifts right unsigned at 32 bits\" (assert-true (== (>>> (num int -1) (num int 28)) 15)))\n(test \"an int shifted into the sign bit is negative\" (assert-true (== (<< (num int 1) (num int 31)) -2147483648)))\n(test \"an int shift count is masked to 5 bits\" (assert-true (== (<< (num int 1) (num int 32)) 1)))\n(test \"an unbounded integer shifts without limit\" (assert-true (== (<< 1 70) 1180591620717411303424)))\n(test \"not of an int\" (assert-true (== (bit-not (num int 0)) -1)))\n(test \"a byte keeps 8 bits\" (assert-true (== (bit-xor (num byte 127) (num byte -1)) (num byte -128))))\n(test \"an unbounded and keeps big bits\" (assert-true (== (bit-and (** 2 64) (+ (** 2 64) 1)) (** 2 64))))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "long": "bounded(64)",
+     "byte": "bounded(8)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   }
+  }
+ },
+ {
+  "id": 101,
+  "guideId": 29,
+  "lesson": "division and bitwise operators on the default numbers (C2)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"percent keeps the dividend's sign\" (assert-equals -1 (% -7 2)))\n(test \"mod takes the divisor's sign\" (assert-equals 1 (mod -7 2)))\n(test \"quot of the default reals truncates\" (assert-equals 3 (quot 7 2)))\n(test \"bitwise operators work on 32 bits\" (assert-equals 1 (<< 1 32)))\n(test \"and on numbers\" (assert-equals 1 (bit-and 5 3)))\n",
+  "expectations": []
  }
 ]

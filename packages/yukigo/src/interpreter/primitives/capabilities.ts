@@ -1,5 +1,6 @@
 import { ExecutionCommand } from "../components/kernel/commands.js";
 import { YuValue } from "./YuValue.js";
+import type { BitwiseOperator } from "../components/values/domains.js";
 
 
 /**
@@ -21,7 +22,12 @@ export interface Numeric extends Summable {
   minus(other: YuValue): ExecutionCommand;
   multiply(other: YuValue): ExecutionCommand;
   divide(other: YuValue): ExecutionCommand;
+  quotient(other: YuValue): ExecutionCommand;
+  remainder(other: YuValue): ExecutionCommand;
+  floorDivide(other: YuValue): ExecutionCommand;
   modulo(other: YuValue): ExecutionCommand;
+  bitwise(op: BitwiseOperator, other: YuValue): ExecutionCommand;
+  bitNot(): ExecutionCommand;
   power(other: YuValue): ExecutionCommand;
   min(other: YuValue): ExecutionCommand;
   max(other: YuValue): ExecutionCommand;

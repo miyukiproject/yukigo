@@ -2,6 +2,9 @@
 import {
   ArithmeticBinaryOperation,
   AssignOperation,
+  BitwiseBinaryOperation,
+  type BitwiseBinaryOperator,
+  BitwiseUnaryOperation,
   type ArithmeticBinaryOperator,
   Assignment,
   Call,
@@ -155,7 +158,11 @@ const ARITHMETIC: Record<string, ArithmeticBinaryOperator> = {
   "-": "Minus",
   "*": "Multiply",
   "/": "Divide",
-  "%": "Modulo",
+  "%": "Remainder",
+  quot: "Quotient",
+  rem: "Remainder",
+  div: "FloorDivide",
+  mod: "Modulo",
   "**": "Power",
 };
 
@@ -171,6 +178,15 @@ const COMPARISON: Record<string, ComparisonOperatorType> = {
 };
 
 const LOGICAL: Record<string, LogicalBinaryOperator> = { and: "And", or: "Or" };
+
+const BITWISE: Record<string, BitwiseBinaryOperator> = {
+  "bit-and": "BitwiseAnd",
+  "bit-or": "BitwiseOr",
+  "bit-xor": "BitwiseXor",
+  "<<": "BitwiseLeftShift",
+  ">>": "BitwiseRightShift",
+  ">>>": "BitwiseUnsignedRightShift",
+};
 
 type BinaryNode = new (
   operator: never,
@@ -306,4 +322,9 @@ export const CORE_FORMS: Record<string, Form> = {
   ...binaryForms(ARITHMETIC, ArithmeticBinaryOperation),
   ...binaryForms(COMPARISON, ComparisonOperation),
   ...binaryForms(LOGICAL, LogicalBinaryOperation),
+  ...binaryForms(BITWISE, BitwiseBinaryOperation),
+  "bit-not": (args, form, ctx) => {
+    checkArity(args, form, 1);
+    return new BitwiseUnaryOperation("BitwiseNot", ctx.expression(args[0]));
+  },
 };

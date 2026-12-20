@@ -2,9 +2,9 @@ import {
   ExecutionCommand,
   StepCommand,
 } from "../../components/kernel/commands.js";
-import type { NumericDomain, Raw } from "../../components/values/domains.js";
+import type { BitwiseOperator, NumericDomain, Raw } from "../../components/values/domains.js";
 import { DEFAULT_TYPES, NumericTypes } from "../../components/values/numericTypes.js";
-import { UnsupportedOperation } from "../../errors.js";
+import { DivisionByZero, UnsupportedOperation } from "../../errors.js";
 import { boolean, raise } from "../../utils.js";
 import {
   Comparable,
@@ -66,8 +66,22 @@ export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
 
   /** A binary operation on two numbers, in their common domain; any other operand is unsupported. */
   private binary(other: YuValue, name: string, run: (...operands: Operands) => YuNumber): ExecutionCommand {
-    if (!(other instanceof YuNumber)) return raise(new UnsupportedOperation(other, name));
+    if (!(other instanceof YuNumber)) {
+      return raise(new UnsupportedOperation(other, name));
+    }
     return new StepCommand(run(...this.operands(other)));
+  }
+
+  /** An integer division: by zero, in an integral domain, a `DivisionByZero` error. */
+  private division(other: YuValue, name: string, run: (...operands: Operands) => Raw): ExecutionCommand {
+    if (!(other instanceof YuNumber)) {
+      return raise(new UnsupportedOperation(other, name));
+    }
+    const [d, a, b] = this.operands(other);
+    if (d.integral && d.compare(b, 0) === 0) {
+      return raise(new DivisionByZero(name));
+    }
+    return new StepCommand(new YuNumber(run(d, a, b), d));
   }
 
   /** A real result of an integral domain goes to the language's real type. */
@@ -113,9 +127,26 @@ export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
       new YuNumber(Number(a) / Number(b), d.integral ? d.types.real : d),
     );
   }
+  public quotient(other: YuValue): ExecutionCommand {
+    return this.division(other, "Quotient", (d, a, b) => d.quotient(a, b));
+  }
   /** The remainder with the sign of the dividend. */
+  public remainder(other: YuValue): ExecutionCommand {
+    return this.division(other, "Remainder", (d, a, b) => d.remainder(a, b));
+  }
+  public floorDivide(other: YuValue): ExecutionCommand {
+    return this.division(other, "FloorDivide", (d, a, b) => d.floorDivide(a, b));
+  }
+  /** The modulo with the sign of the divisor. */
   public modulo(other: YuValue): ExecutionCommand {
-    return this.binary(other, "modulo", (d, a, b) => new YuNumber(d.remainder(a, b), d));
+    return this.division(other, "Modulo", (d, a, b) => d.modulo(a, b));
+  }
+  /** A bitwise operator in the operands' common domain, at its width. */
+  public bitwise(op: BitwiseOperator, other: YuValue): ExecutionCommand {
+    return this.binary(other, op, (d, a, b) => new YuNumber(d.bitwise(op, a, b), d));
+  }
+  public bitNot(): ExecutionCommand {
+    return new StepCommand(new YuNumber(this.domain.bitNot(this.raw), this.domain));
   }
   /** An integral power stays exact; a negative exponent of an integer gives a real. */
   public power(other: YuValue): ExecutionCommand {
@@ -134,21 +165,27 @@ export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
 
   /** Equal by value, across numeric types; never equal to another kind. */
   public equals(other: YuValue): ExecutionCommand {
-    if (!(other instanceof YuNumber)) return boolean(false);
+    if (!(other instanceof YuNumber)) {
+      return boolean(false);
+    }
     const [d, a, b] = this.operands(other);
     return boolean(d.compare(a, b) === 0);
   }
 
   /** The same number: the same type and value (Prolog's `1 == 1.0` is false). */
   public override isSame(other: YuValue): ExecutionCommand {
-    if (!(other instanceof YuNumber)) return boolean(false);
+    if (!(other instanceof YuNumber)) {
+      return boolean(false);
+    }
     const mine = NumericTypes.resolve(this.domain, this.raw, other.domain);
     const theirs = NumericTypes.resolve(other.domain, other.raw, this.domain);
     return mine === theirs ? this.equals(other) : boolean(false);
   }
 
   public compare(other: YuValue): ExecutionCommand {
-    if (!(other instanceof YuNumber)) return raise(new UnsupportedOperation(other, "compare"));
+    if (!(other instanceof YuNumber)) {
+      return raise(new UnsupportedOperation(other, "compare"));
+    }
     const [d, a, b] = this.operands(other);
     return new StepCommand(new YuNumber(d.compare(a, b)));
   }

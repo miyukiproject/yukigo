@@ -70,6 +70,8 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(++ a b)` | `StringOperation("Concat")`: string concatenation |
 | `(size e)` | `ListUnaryOperation("Size")` |
 | `(num T n)` | `NumberPrimitive` of the declared numeric type `T` |
+| `(quot a b)`, `(rem a b)` or `(% a b)`, `(div a b)`, `(mod a b)` | `Quotient`, `Remainder`, `FloorDivide`, `Modulo` |
+| `(bit-and a b)`, `(bit-or a b)`, `(bit-xor a b)`, `(<< a b)`, `(>> a b)`, `(>>> a b)`, `(bit-not a)` | `BitwiseBinaryOperation`, `BitwiseUnaryOperation` |
 | `(cons head tail)` | `ConsExpression` |
 | `(range start [end])` | `RangeExpression` (no end: infinite) |
 | `(fact name args...)` | `Fact` (a symbol is a `VariablePattern`, anything else a `LiteralPattern`) |

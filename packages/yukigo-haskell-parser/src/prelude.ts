@@ -60,24 +60,16 @@ not True = False
 not False = True
 quot :: Integral a => a -> a -> a
 quot _ 0 = error "divide by zero"
-quot 0 _ = 0
-quot a b = let { absA = abs a; absB = abs b; result = quotPositive absA absB } in if (a < 0) == (b < 0) then result else -result
+quot a b = primQuot a b
 rem :: Integral a => a -> a -> a
 rem _ 0 = error "divide by zero"
-rem 0 _ = 0
-rem a b = let { absA = abs a; absB = abs b; remainder = remPositive absA absB } in if a < 0 then -remainder else remainder
-quotPositive :: Integral a => a -> a -> a
-quotPositive n d | n < d = 0 | otherwise = 1 + quotPositive (n - d) d
-remPositive :: Integral a => a -> a -> a
-remPositive n d | n < d = n | otherwise = remPositive (n - d) d
+rem a b = primRem a b
 div :: Integral a => a -> a -> a
 div _ 0 = error "divide by zero"
-div 0 _ = 0
-div a b = let { q = quot a b; r = rem a b } in if r == 0 || (a < 0) == (b < 0) then q else q - 1
+div a b = primDiv a b
 mod :: Integral a => a -> a -> a
 mod _ 0 = error "divide by zero"
-mod 0 _ = 0
-mod a b = a - (div a b) * b
+mod a b = primMod a b
 signum :: (Num a) => a -> a
 signum x | x == 0 = 0 | x > 0 = 1 | otherwise = -1
 abs :: (Num a) => a -> a

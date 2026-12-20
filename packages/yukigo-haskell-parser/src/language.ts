@@ -4,6 +4,9 @@ import {
   type ExecutionCommand,
   type LanguageDefinition,
   type NativeExtension,
+  raise,
+  UnsupportedOperation,
+  type YuNumeric,
   StepCommand,
   YuChar,
   YuNumber,
@@ -72,6 +75,14 @@ const readNumber = (text: string): ExecutionCommand => {
   return new StepCommand(new YuNumber(number));
 };
 
+/** A prim on two numbers. */
+const numeric =
+  (op: (a: YuNumeric, b: YuValue) => ExecutionCommand): NativeExtension =>
+  (_self, [a, b]) => {
+    const n = a.asNumeric;
+    return n === undefined ? raise(new UnsupportedOperation(a, "integer division")) : op(n, b);
+  };
+
 /** The natives of the prelude's prims, keyed by the prim's name. */
 export const haskellNatives: ReadonlyMap<string, NativeExtension> = new Map([
   ["primShow", text(showValue)],
@@ -81,6 +92,11 @@ export const haskellNatives: ReadonlyMap<string, NativeExtension> = new Map([
   ["primOrd", (_self, [value]) => new StepCommand(new YuNumber(charsOf(value).codePointAt(0) ?? 0))],
   ["primChr", (_self, [value]) => new StepCommand(new YuChar(String.fromCodePoint(Number(value.toJSON()))))],
   ["primEq", (_self, [left, right], ctx) => EqualityComparer.structural(left, right, ctx)],
+  // `quot`, `rem`, `div` and `mod` as the core's integer division operators.
+  ["primQuot", numeric((a, b) => a.quotient(b))],
+  ["primRem", numeric((a, b) => a.remainder(b))],
+  ["primDiv", numeric((a, b) => a.floorDivide(b))],
+  ["primMod", numeric((a, b) => a.modulo(b))],
   ["primConName", ofData((value) => new YuString(value.ctor.name))],
   ["primFields", ofData((value) => new YuArray([...value.fields]))],
   ["primNeedsParens", needsParens],

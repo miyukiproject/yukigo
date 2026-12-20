@@ -40,4 +40,23 @@ describe("Numeric domains", () => {
     expect(types.literal(10n ** 30n).name).to.equal("Integer");
     expect(types.literal(2.5).name).to.equal("Double");
   });
+
+  it("divides integers toward zero or toward negative infinity", () => {
+    const integer = types.get("Integer");
+    expect([integer.quotient(-7, 2), integer.remainder(-7, 2)]).to.deep.equal([-3, -1]);
+    expect([integer.floorDivide(-7, 2), integer.modulo(-7, 2)]).to.deep.equal([-4, 1]);
+    expect(integer.modulo(7, -2)).to.equal(-1);
+    expect(integer.quotient(18446744073709551616n, 3)).to.equal(6148914691236517205n);
+    expect(types.get("int").quotient(-2147483648, -1)).to.equal(-2147483648);
+    expect(types.get("Double").modulo(-5.5, 2)).to.equal(0.5);
+  });
+
+  it("applies bitwise operators at each type's width", () => {
+    expect(types.get("int").bitwise("BitwiseLeftShift", 1, 32)).to.equal(1);
+    expect(types.get("int").bitwise("BitwiseUnsignedRightShift", -1, 28)).to.equal(15);
+    expect(types.get("long").bitwise("BitwiseLeftShift", 1, 40)).to.equal(1099511627776);
+    expect(types.get("long").bitwise("BitwiseUnsignedRightShift", -1, 60)).to.equal(15);
+    expect(types.get("Integer").bitwise("BitwiseLeftShift", 1, 70)).to.equal(1180591620717411303424n);
+    expect(types.get("int").bitNot(0)).to.equal(-1);
+  });
 });
