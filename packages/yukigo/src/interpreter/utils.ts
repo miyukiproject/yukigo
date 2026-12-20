@@ -34,6 +34,9 @@ export function withPrecision(value: YuValue, precision?: number): YuValue {
   return new YuNumber(Number(value.value.toFixed(precision)));
 }
 
+/** Orders two texts by UTF-16 code unit, as JS's `<` does: negative, zero or positive (C5). */
+export const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 export const not = (command: ExecutionCommand): ExecutionCommand =>
   new BindCommand(command, (res) => res.asLogic?.not() || boolean(false));
 

@@ -1,7 +1,7 @@
-/** `Character`, `Number` and `Boolean`: chars are one-character strings, and boxed numbers are numbers. */
-import { YuBoolean, YuNumber } from "yukigo";
+/** `Character`, `Number` and `Boolean`: chars are core chars, and boxed numbers are numbers. */
+import { YuBoolean, YuChar, YuNumber } from "yukigo";
 import { valueOf } from "./format.js";
-import { type Natives, number, numberOf, step, text, textOf, truth } from "./support.js";
+import { char, type Natives, number, numberOf, step, text, textOf, truth } from "./support.js";
 
 const test = (pattern: RegExp): Natives[string] => (_self, [c]) => truth(pattern.test(textOf(c)));
 
@@ -15,10 +15,15 @@ export const characterNatives: Natives = {
   "Character.isUpperCase/1": test(/^\p{Lu}$/u),
   "Character.isLowerCase/1": test(/^\p{Ll}$/u),
   "Character.isWhitespace/1": test(/^\s$/),
-  "Character.toUpperCase/1": (_self, [c]) => text(textOf(c).toUpperCase()),
-  "Character.toLowerCase/1": (_self, [c]) => text(textOf(c).toLowerCase()),
+  "Character.toUpperCase/1": (_self, [c]) => char(textOf(c).toUpperCase()),
+  "Character.toLowerCase/1": (_self, [c]) => char(textOf(c).toLowerCase()),
   "Character.getNumericValue/1": (_self, [c]) => number(Number.parseInt(textOf(c), 36)),
   "Character.toString/1": (_self, [c]) => text(textOf(c)),
+  "Character.equals/1": (self, [other]) => truth(other instanceof YuChar && textOf(self) === other.value),
+  "Character.compareTo/1": (self, [other]) => number(textOf(self).charCodeAt(0) - textOf(other).charCodeAt(0)),
+  "Character.hashCode/0": (self) => number(textOf(self).charCodeAt(0)),
+  "Character.toString/0": (self) => text(textOf(self)),
+  "Character.charValue/0": (self) => step(self),
   "Number.equals/1": (self, [other]) => truth(sameNumber(self, other)),
   "Number.compareTo/1": (self, [other]) => number(Math.sign(numberOf(self) - numberOf(other))),
   "Number.intValue/0": (self) => number(Math.trunc(numberOf(self)) | 0),

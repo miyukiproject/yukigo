@@ -18,6 +18,8 @@ import {
   If,
   Lambda,
   ListPrimitive,
+  TupleExpression,
+  CharPrimitive,
   LogicalBinaryOperation,
   type LogicalBinaryOperator,
   LogicalUnaryOperation,
@@ -265,6 +267,15 @@ export const CORE_FORMS: Record<string, Form> = {
     return new Try(ctx.expression(args[0]), clauses.catches, clauses.ensure);
   },
   list: (args, _form, ctx) => new ListPrimitive(args.map((a) => ctx.expression(a))),
+  tuple: (args, _form, ctx) => new TupleExpression(args.map((a) => ctx.expression(a))),
+  char: (args, form) => {
+    checkArity(args, form, 1);
+    const [text] = args;
+    if (text.kind !== "string" || text.value.length !== 1) {
+      return fail("Expected a one-character string", form);
+    }
+    return new CharPrimitive(text.value);
+  },
   cons: (args, form, ctx) => {
     checkArity(args, form, 2);
     return new ConsExpression(ctx.expression(args[0]), ctx.expression(args[1]));

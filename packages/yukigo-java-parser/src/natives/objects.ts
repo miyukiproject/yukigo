@@ -10,7 +10,8 @@ import {
   type RuntimeContext,
   type RuntimeObject,
   YuArray,
-  YuBoolean,
+  YuBoolean, 
+  YuChar,
   YuNumber,
   YuString,
   type YuValue,
@@ -27,7 +28,8 @@ const typeNames = (value: YuValue, ctx: RuntimeContext): string[] => {
     return ctx.objRuntime.getResolutionChain(value).flatMap((e) => (isRuntimeClass(e) ? [e.identifier] : []));
   }
   const primitives: Array<[(v: YuValue) => boolean, string[]]> = [
-    [(v) => v instanceof YuString, ["String", "Character", "CharSequence", "Comparable"]],
+    [(v) => v instanceof YuString, ["String", "CharSequence", "Comparable"]],
+    [(v) => v instanceof YuChar, ["Character", "Comparable"]],
     [(v) => v instanceof YuNumber, ["Integer", "Long", "Double", "Float", "Short", "Byte", "Number", "Comparable"]],
     [(v) => v instanceof YuBoolean, ["Boolean"]],
     [(v) => v instanceof YuArray, []],

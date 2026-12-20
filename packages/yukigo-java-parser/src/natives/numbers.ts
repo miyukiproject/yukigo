@@ -5,7 +5,7 @@
  */
 import { type NativeExtension, YuNil } from "yukigo";
 import { formatDouble, valueOf } from "./format.js";
-import { javaThrow, type Natives, number, numberOf, numeric, step, text, textOf, truth } from "./support.js";
+import { char, javaThrow, type Natives, number, numberOf, numeric, step, text, textOf, truth } from "./support.js";
 
 const i32 = (n: number): number => n | 0;
 
@@ -44,7 +44,7 @@ export const numberIntrinsics: Natives = {
   "#d2l": numeric(toInt(Number.MAX_SAFE_INTEGER)),
   "#i2s": numeric((n) => (n << 16) >> 16),
   "#i2b": numeric((n) => (n << 24) >> 24),
-  "#i2c": (_self, [n]) => text(String.fromCharCode(numberOf(n) & 0xffff)),
+  "#i2c": (_self, [n]) => char(String.fromCharCode(numberOf(n) & 0xffff)),
   "#c2i": (_self, [c]) => number(textOf(c).charCodeAt(0)),
   "#band": (_self, [a, b]) => truth(booleanOf(a) && booleanOf(b)),
   "#bor": (_self, [a, b]) => truth(booleanOf(a) || booleanOf(b)),

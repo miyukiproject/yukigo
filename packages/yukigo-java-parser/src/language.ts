@@ -36,7 +36,7 @@ const nullPointerResolver = (): MethodResolver => ({
  * static methods, as Java allows; and null throws.
  */
 const methodResolvers: MethodResolver[] = [
-  classResolver({ String: "String", Number: "Number", Boolean: "Boolean" }),
+  classResolver({ String: "String", Char: "Character", Number: "Number", Boolean: "Boolean" }),
   classSideResolver(),
   nullPointerResolver(),
 ];
@@ -79,6 +79,8 @@ export const java: LanguageDefinition = {
     operatorSelectors: { Equal: "equals" },
     methodResolvers,
     maxCallDepth: MAX_CALL_DEPTH,
+    // `==` on strings compares references; equal literals share one (core J5).
+    values: { stringIdentity: "reference" },
     linearization: "superclass-first",
   },
   errors: { toLanguageValue: toJavaException },

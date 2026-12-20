@@ -17,7 +17,7 @@ import {
   YuSummable,
 } from "../capabilities.js";
 import { LazyStepResult, YuBoolean } from "../index.js";
-import { boolean, number, raise } from "../../utils.js";
+import { boolean, number, raise, compareText } from "../../utils.js";
 
 export class YuString
   extends YuValue
@@ -145,9 +145,7 @@ export class YuString
     return raise(new UnsupportedOperation(this, "compare"));
   }
   public compareWithString(left: YuString): ExecutionCommand {
-    return new StepCommand(
-      new YuNumber(left.toJSON().localeCompare(this.toJSON())),
-    );
+    return number(compareText(left.toJSON(), this.toJSON()));
   }
   public compareWithArray(): ExecutionCommand {
     return raise(new UnsupportedOperation(this, "compare"));

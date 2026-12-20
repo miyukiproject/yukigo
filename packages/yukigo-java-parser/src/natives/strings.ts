@@ -1,6 +1,6 @@
 /** The methods of `String`: a string receives them through the `String` class of the prelude. */
-import { isRuntimeObject, type NativeExtension, YuArray, YuString } from "yukigo";
-import { javaThrow, type Natives, number, numberOf, step, text, textOf, truth } from "./support.js";
+import { isRuntimeObject, type NativeExtension, YuArray, YuChar, YuString } from "yukigo";
+import { char, javaThrow, type Natives, number, numberOf, step, text, textOf, truth } from "./support.js";
 
 type StringOp = (self: string, ...args: string[]) => string | number | boolean;
 
@@ -27,7 +27,7 @@ const charAt: NativeExtension = (self, [index], ctx) => {
   const [source, i] = [textOf(self), numberOf(index)];
   return i < 0 || i >= source.length
     ? javaThrow(ctx, "StringIndexOutOfBoundsException", `Index ${i} out of bounds for length ${source.length}`)
-    : text(source.charAt(i));
+    : char(source.charAt(i));
 };
 
 /** Java's `String.hashCode`: s[0]*31^(n-1) + ... + s[n-1], in 32 bits. */
@@ -76,6 +76,6 @@ export const stringNatives: Natives = {
   "String.repeat/1": (self, [n]) => text(textOf(self).repeat(numberOf(n))),
   "String.hashCode/0": over(hashCode),
   "String.toString/0": (self) => step(self),
-  "String.toCharArray/0": (self) => step(strings(codeUnits(textOf(self)))),
+  "String.toCharArray/0": (self) => step(new YuArray(codeUnits(textOf(self)).map((c) => new YuChar(c)))),
   "String.split/1": (self, [regex]) => step(strings(textOf(self).split(new RegExp(textOf(regex))))),
 };

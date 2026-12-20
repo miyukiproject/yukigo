@@ -65,6 +65,8 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(make C (field e)...)` | `DataExpression` |
 | `(update e (field e)...)` | `RecordUpdate` |
 | `(list e...)` | `ListPrimitive` |
+| `(tuple e...)` | `TupleExpression` |
+| `(char "c")` | `CharPrimitive` |
 | `(cons head tail)` | `ConsExpression` |
 | `(range start [end])` | `RangeExpression` (no end: infinite) |
 | `(fact name args...)` | `Fact` (a symbol is a `VariablePattern`, anything else a `LiteralPattern`) |

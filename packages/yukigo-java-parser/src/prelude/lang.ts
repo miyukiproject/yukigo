@@ -100,6 +100,11 @@ public final class Character {
   public static native char toLowerCase(char c);
   public static native int getNumericValue(char c);
   public static native String toString(char c);
+  public native boolean equals(Object other);
+  public native int compareTo(Character other);
+  public native int hashCode();
+  public native String toString();
+  public native char charValue();
 }
 
 public final class Math {

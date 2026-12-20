@@ -79,6 +79,13 @@ const filter = d => {
 const loc = (token) => new SourceLocation(token.line, token.col);
 const HSLexer = new HaskellLayoutLexer();
 
+
+// The char a Haskell char literal's body denotes: its escapes decoded.
+const CHAR_ESCAPES = { "'": "'", "\\": "\\", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", "0": "\0" };
+function unescapeChar(body) {
+  if (body.startsWith("\\u")) return String.fromCharCode(parseInt(body.slice(2), 16));
+  return body.startsWith("\\") ? CHAR_ESCAPES[body[1]] ?? body : body;
+}
 %}
 @lexer HSLexer
 
@@ -557,7 +564,7 @@ comparison_operator ->
 
 primitive -> 
     %number {% ([n]) => new NumberPrimitive(Number(n.value), loc(n)) %}
-    | %char {% ([c]) => new CharPrimitive(c.value.slice(1, -1), loc(c)) %}
+    | %char {% ([c]) => new CharPrimitive(unescapeChar(c.value.slice(1, -1)), loc(c)) %}
     | %string {% ([s]) => {
         let val = s.value.slice(1, -1);
         // Haskell multiline string continuation: \ whitespace \

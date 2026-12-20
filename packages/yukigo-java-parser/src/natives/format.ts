@@ -4,7 +4,8 @@ import {
   isRuntimeObject,
   type RuntimeContext,
   YuArray,
-  YuBoolean,
+  YuBoolean, 
+  YuChar,
   YuNumber,
   YuString,
   type YuValue,
@@ -59,11 +60,15 @@ const arrayText = (value: YuArray): string => `[Ljava.lang.Object;@${identityHas
 export const valueOf = (value: YuValue, ctx: RuntimeContext): ExecutionCommand =>
   isRuntimeObject(value) ? ctx.objRuntime.dispatch(value, "toString", []) : text(scalarText(value));
 
+/** A value that writes as its own `value`: a string, a char or a boolean. */
+const isPlainText = (value: YuValue): value is YuString | YuChar | YuBoolean =>
+  value instanceof YuString || value instanceof YuChar || value instanceof YuBoolean;
+
 const scalarText = (value: YuValue): string => {
   if (value instanceof YuNumber) {
     return Number.isInteger(value.value) ? String(value.value) : formatDouble(value.value);
   }
-  if (value instanceof YuString || value instanceof YuBoolean) {
+  if (isPlainText(value)) {
     return String(value.value);
   }
   return otherText(value);

@@ -75,10 +75,17 @@ const fallsThrough = (groups: Group[]): boolean =>
 
 const withoutBreak = (body: Stmt[]): Stmt[] => (body.at(-1)?.kind === "Break" ? body.slice(0, -1) : body);
 
-const matches = (selector: Typed, labels: CaseLabel[], ctx: LoweringContext): Expression =>
-  labels
-    .map((label): Expression => new ComparisonOperation("Same", asNumber(selector), asNumber(lowerExpr(label.expression, ctx))))
+/**
+ * Whether the selector matches one of the labels: by value for numbers and
+ * chars, and with `equals` for strings, which Java compares by content in a
+ * `switch` though `==` compares their references.
+ */
+const matches = (selector: Typed, labels: CaseLabel[], ctx: LoweringContext): Expression => {
+  const test = selector.type.name === "String" ? "Equal" : "Same";
+  return labels
+    .map((label): Expression => new ComparisonOperation(test, asNumber(selector), asNumber(lowerExpr(label.expression, ctx))))
     .reduce((a, b) => new LogicalBinaryOperation("Or", a, b));
+};
 
 const caseLabels = (group: Group): CaseLabel[] => group.labels.filter((l): l is CaseLabel => l.kind === "Case");
 

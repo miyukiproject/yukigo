@@ -45,12 +45,12 @@ import {
 import { Constructor, EvaluatorBase } from "./BaseEvaluator.js";
 import { InterpreterError } from "../../errors.js";
 import {
-  YuArray,
   YuValue,
   EquationRuntime,
   RuntimeClass,
   RuntimeFunction,
   RuntimeObject,
+  YuTuple,
 } from "../../primitives/index.js";
 import { boolean, EnvStack, error, isTrue, raise } from "../../utils.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
@@ -78,7 +78,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       const results: YuValue[] = [];
       const evaluateNext = (index: number): ExecutionCommand => {
         if (index >= node.elements.length)
-          return new StepCommand(new YuArray(results));
+          return new StepCommand(new YuTuple(results));
         return new BindCommand(this.evaluate(node.elements[index]), (val) => {
           results.push(val);
           return evaluateNext(index + 1);

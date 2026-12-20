@@ -300,6 +300,13 @@ describe("Parser Tests", () => {
     assert.instanceOf(stringExpr, StringPrimitive);
     assert.instanceOf(charExpr, CharPrimitive);
   });
+  it("decodes the escapes of char literals", () => {
+    const valueOf = (code: string): string => (parser.parse(code) as any)[0].equations[0].returnExpr.body.value;
+    assert.deepEqual(
+      ["x = '\\n'", "x = '\\t'", "x = '\\''", "x = '\\\\'", "x = '\\u0041'"].map(valueOf),
+      ["\n", "\t", "'", "\\", "A"],
+    );
+  });
   it("parses chars as YuChars", () => {
     const returnExpression = new Return(new CharPrimitive("a"));
     assert.deepEqual(parser.parse("x = 'a'"), [

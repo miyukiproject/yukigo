@@ -1,0 +1,58 @@
+[
+ {
+  "id": 88,
+  "guideId": 29,
+  "lesson": "strings order by code unit (C5)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"an upper-case letter comes before every lower-case one\" (assert-true (< \"Z\" \"a\")))\n(test \"B comes before a\" (assert-true (< \"B\" \"a\")))\n(test \"a comes before b\" (assert-true (< \"a\" \"b\")))\n(test \"a prefix comes first\" (assert-true (< \"ab\" \"abc\")))\n(test \"the empty string comes first\" (assert-true (< \"\" \"a\")))\n(test \"the first different char decides\" (assert-true (> \"abd\" \"abc\")))\n(test \"chars order by code unit too\" (assert-true (< (char \"Z\") (char \"a\"))))\n",
+  "expectations": []
+ },
+ {
+  "id": 89,
+  "guideId": 29,
+  "lesson": "chars as values of their own (C4)",
+  "language": "toy",
+  "solution": "(fun countA (s) (var n 0) (for ((in c s)) (if (== c (char \"a\")) (set n (+ n 1)))) n)\n",
+  "extra": null,
+  "test": "(test \"a char equals the same char\" (assert-equals true (== (char \"a\") (char \"a\"))))\n(test \"a char differs from another char\" (assert-equals false (== (char \"a\") (char \"b\"))))\n(test \"a char is not a one-character string\" (assert-equals false (== (char \"a\") \"a\")))\n(test \"a one-character string is not a char\" (assert-equals false (== \"a\" (char \"a\"))))\n(test \"the elements of a string are chars\" (assert-equals 4 (call countA \"banana!a\")))\n(test \"ordering a char against a string is an error\" (assert-throws (< (char \"a\") \"b\")))\n(test \"a string equals the list of its chars\" (assert-equals true (== \"ab\" (list (char \"a\") (char \"b\")))))\n(test \"but not a list of one-character strings\" (assert-equals false (== \"ab\" (list \"a\" \"b\"))))\n",
+  "expectations": []
+ },
+ {
+  "id": 90,
+  "guideId": 29,
+  "lesson": "structural sequence equality by default (C6)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a tuple equals a list with the same elements\" (assert-equals true (== (tuple 1 2) (list 1 2))))\n(test \"a list equals a range with the same elements\" (assert-equals true (== (list 1 2 3) (range 1 3))))\n(test \"strings built at run time are the same as equal literals\" (assert-equals true (=== (+ \"a\" \"b\") \"ab\")))\n",
+  "expectations": []
+ },
+ {
+  "id": 91,
+  "guideId": 29,
+  "lesson": "sequences kept apart by kind (C6)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a tuple differs from a list with the same elements\" (assert-equals false (== (tuple 1 2) (list 1 2))))\n(test \"a string differs from the list of its chars\" (assert-equals false (== \"ab\" (list (char \"a\") (char \"b\")))))\n(test \"tuples with the same elements are equal\" (assert-equals true (== (tuple 1 (char \"x\")) (tuple 1 (char \"x\")))))\n(test \"tuples with different elements are not\" (assert-equals false (== (tuple 1 2) (tuple 2 1))))\n(test \"a list still equals a range with the same elements\" (assert-equals true (== (list 1 2 3) (range 1 3))))\n(test \"strings are still compared by text\" (assert-equals true (== (+ \"a\" \"b\") \"ab\")))\n",
+  "expectations": [],
+  "config": {
+   "sequenceEquality": "by-kind"
+  }
+ },
+ {
+  "id": 92,
+  "guideId": 29,
+  "lesson": "strings compared by reference (J5)",
+  "language": "toy",
+  "solution": "(fun built () (+ \"a\" \"b\"))\n(fun same (s) (=== s s))\n",
+  "extra": null,
+  "test": "(test \"equal literals are the same string\" (assert-equals true (=== \"ab\" \"ab\")))\n(test \"a string built at run time is not the same as an equal literal\" (assert-equals false (=== (call built) \"ab\")))\n(test \"two strings built apart are not the same\" (assert-equals false (=== (call built) (call built))))\n(test \"a string is the same as itself\" (assert-equals true (call same (call built))))\n(test \"equality still compares the text\" (assert-equals true (== (call built) \"ab\")))\n(test \"chars are still compared by value\" (assert-equals true (=== (char \"a\") (char \"a\"))))\n",
+  "expectations": [],
+  "config": {
+   "stringIdentity": "reference"
+  }
+ }
+]

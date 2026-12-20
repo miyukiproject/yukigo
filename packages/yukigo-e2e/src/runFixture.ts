@@ -44,6 +44,9 @@ const evaluationOf = (config: FixtureConfig, semantics: Semantics): Semantics["e
 /** The settings a fixture's `config` can set over the language's semantics, under the same name. */
 const OVERRIDABLE = ["mutability", "numericPrecision", "openObjects", "implicitSelf", "maxCallDepth", "linearization"] as const;
 
+/** The settings a fixture's `config` can set over the language's `values` semantics, under the same name. */
+const VALUE_OVERRIDABLE = ["sequenceEquality", "stringIdentity"] as const;
+
 /** The fixture's `config` over the language's semantics. `outputMode` is a run option instead. */
 function withFixtureSemantics(
   language: LanguageDefinition,
@@ -53,9 +56,17 @@ function withFixtureSemantics(
   const overrides = Object.fromEntries(
     OVERRIDABLE.filter((key) => config[key] !== undefined).map((key) => [key, config[key]]),
   );
+  const values = Object.fromEntries(
+    VALUE_OVERRIDABLE.filter((key) => config[key] !== undefined).map((key) => [key, config[key]]),
+  );
   return {
     ...language,
-    semantics: { ...semantics, ...overrides, evaluation: evaluationOf(config, semantics) },
+    semantics: {
+      ...semantics,
+      ...overrides,
+      values: { ...semantics.values, ...values },
+      evaluation: evaluationOf(config, semantics),
+    },
   };
 }
 

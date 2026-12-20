@@ -66,6 +66,8 @@ export const ExerciseFixtureSchema = z.object({
       implicitSelf: z.boolean(),
       maxCallDepth: z.number().int().positive(),
       linearization: z.enum(["mixins-first", "superclass-first"]),
+      sequenceEquality: z.enum(["structural", "by-kind"]),
+      stringIdentity: z.enum(["value", "reference"]),
     })
     .partial()
     .optional(),

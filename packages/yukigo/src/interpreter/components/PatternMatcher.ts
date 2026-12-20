@@ -272,7 +272,7 @@ export class PatternMatcher {
       const isLazy = this.ctx.config.lazyLoading;
       if (!isLazy)
         return new StepCommand(
-          new YuArray([new YuString(s[0]), new YuString(s.slice(1))]),
+          new YuArray([new YuChar(s[0]), new YuString(s.slice(1))]),
         );
       const tail = new LazyList(() => {
         const next = (str: string, idx: number): ExecutionCommand => {

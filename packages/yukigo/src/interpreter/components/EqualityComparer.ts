@@ -9,6 +9,10 @@ import { RuntimeFunction } from "../primitives/entities/RuntimeFunction.js";
 import { compareData, equalData, YuData } from "../primitives/entities/YuData.js";
 import { RuntimeContext } from "./RuntimeContext.js";
 
+/** The kind of sequence a value is, for `sequenceEquality: "by-kind"`: arrays and lazy lists are both lists. */
+const sequenceKind = (value: YuValue): "string" | "tuple" | "list" =>
+  value.kind === "String" ? "string" : value.kind === "Tuple" ? "tuple" : "list";
+
 /**
  * Utility to perform deep equality checks between YuValues,
  * including lazy sequences, using polymorphic capabilities.
@@ -61,6 +65,9 @@ export class EqualityComparer {
     const seqB = b.asSequence;
 
     if (seqA && seqB) {
+      if (ctx?.config.values?.sequenceEquality === "by-kind" && sequenceKind(a) !== sequenceKind(b)) {
+        return boolean(false);
+      }
       return this.compareSequences(seqA, seqB, ctx);
     }
 

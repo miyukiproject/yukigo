@@ -46,6 +46,7 @@ import {
   LazyList,
   YuBoolean,
   YuData,
+  YuString,
   YuValue,
 } from "../../primitives/index.js";
 import { YukigoKernel } from "../kernel/index.js";
@@ -69,13 +70,44 @@ const ORDER_TESTS: Readonly<Partial<Record<string, (order: number) => boolean>>>
   GreaterOrEqualThan: (order) => order >= 0,
 };
 
-/** An ordering operator on two data values: by constructor, then fields. */
+/** Whether `Same` on two values compares string references: both are strings and the language asks for it. */
+const comparesReferences = (left: YuValue, right: YuValue, ctx: RuntimeContext): boolean =>
+  ctx.config.values?.stringIdentity === "reference" && left instanceof YuString && right instanceof YuString;
+
+/** `Same` and `NotSame` on two strings, when the language compares strings by reference. */
+const stringReference = (
+  operator: string,
+  left: YuValue,
+  right: YuValue,
+  ctx: RuntimeContext,
+): ExecutionCommand | undefined =>
+  (operator === "Same" || operator === "NotSame") && comparesReferences(left, right, ctx)
+    ? boolean((left === right) === (operator === "Same"))
+    : undefined;
+
+/**
+ * What decides a comparison before the values' own rules: an object's
+ * redefined operator, the order of data values, string references, or the
+ * logic-only operators.
+ */
+const comparisonOverride = (
+  operator: string,
+  left: YuValue,
+  right: YuValue,
+  ctx: RuntimeContext,
+): ExecutionCommand | undefined =>
+  ctx.objRuntime.sendOperatorMessage(operator, left, right) ??
+  dataOrder(operator, left, right, ctx) ??
+  stringReference(operator, left, right, ctx) ??
+  termsOnly(operator);
+
 /** `Similar` and `NotSimilar` compare logic terms, which only a logic constraint has: on values, an error. */
 const termsOnly = (operator: string): ExecutionCommand | undefined =>
   operator === "Similar" || operator === "NotSimilar"
     ? raise(error("ComparisonOperation", `${operator} compares logic terms only`))
     : undefined;
 
+/** An ordering operator on two data values: by constructor, then fields. */
 const dataOrder = (
   operator: string,
   left: YuValue,
@@ -324,9 +356,7 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
             return new BindCommand(
               this.context.forceValue(rawRight),
               (right) => {
-                const message =
-                  this.context.objRuntime.sendOperatorMessage(node.operator, left, right) ??
-                  dataOrder(node.operator, left, right, this.context) ?? termsOnly(node.operator);
+                const message = comparisonOverride(node.operator, left, right, this.context);
                 if (message !== undefined) {
               return message;
             }

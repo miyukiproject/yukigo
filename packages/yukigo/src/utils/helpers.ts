@@ -1,10 +1,8 @@
 import type { RuntimeContext } from "../interpreter/components/RuntimeContext.js";
 import type { YuValue } from "../interpreter/primitives/index.js";
 import { parseDocument } from "yaml";
-import type {
-  InspectionRule,
-  TargetSuffix,
-} from "../analyzer/index.js";
+import type { InspectionRule, TargetSuffix } from "../analyzer/index.js";
+import type { ValueSemantics } from "./values.js";
 import type {
   ArithmeticBinaryOperator,
   ComparisonOperatorType,
@@ -125,6 +123,8 @@ export interface InterpreterConfig {
    * over an interface's default method).
    */
   linearization?: "mixins-first" | "superclass-first";
+  /** How values behave where languages differ: see `ValueSemantics`. */
+  values?: ValueSemantics;
   /**
    * How a value is written as text, as `Print` writes it (Python `None`,
    * Haskell `True`). Default: the value's own `toString`.

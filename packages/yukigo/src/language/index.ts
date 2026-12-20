@@ -75,6 +75,8 @@ export interface LanguageSemantics {
    * over an interface's default method).
    */
   linearization?: InterpreterConfig["linearization"];
+  /** How the language's values behave where languages differ (docs/design/values.md). */
+  values?: InterpreterConfig["values"];
 }
 
 /** Everything the core needs to run programs of one language. */
@@ -161,6 +163,7 @@ const semanticsConfig = (
   logic: semantics.logic,
   maxCallDepth: semantics.maxCallDepth,
   linearization: semantics.linearization,
+  values: semantics.values,
 });
 
 const runConfig = (

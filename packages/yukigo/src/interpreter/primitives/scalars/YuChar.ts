@@ -3,7 +3,7 @@ import {
   StepCommand,
 } from "../../components/kernel/commands.js";
 import { UnsupportedOperation } from "../../errors.js";
-import { boolean, raise } from "../../utils.js";
+import { boolean, compareText, raise } from "../../utils.js";
 import {
   Comparable,
   Summable,
@@ -29,10 +29,9 @@ export class YuChar extends YuValue implements Comparable, Summable {
     return this;
   }
 
+  /** A char equals only the same char: never a one-character string (C4). */
   public equals(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return boolean(false);
-    return c.equalsWithString(this);
+    return boolean(other instanceof YuChar && other.value === this.value);
   }
 
   public equalsWithNumber(): ExecutionCommand {
@@ -41,8 +40,8 @@ export class YuChar extends YuValue implements Comparable, Summable {
   public equalsWithBoolean(): ExecutionCommand {
     return boolean(false);
   }
-  public equalsWithString(left: YuString): ExecutionCommand {
-    return boolean(left.toJSON() === this.value);
+  public equalsWithString(): ExecutionCommand {
+    return boolean(false);
   }
   public equalsWithArray(): ExecutionCommand {
     return boolean(false);
@@ -51,10 +50,10 @@ export class YuChar extends YuValue implements Comparable, Summable {
     return boolean(false);
   }
 
+  /** Chars order by code unit, and only against chars. */
   public compare(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return raise(new UnsupportedOperation(other, "compare"));
-    return c.compareWithString(new YuString(this.value));
+    if (!(other instanceof YuChar)) return raise(new UnsupportedOperation(other, "compare"));
+    return new StepCommand(new YuNumber(compareText(this.value, other.value)));
   }
 
   public compareWithNumber(): ExecutionCommand {
@@ -63,10 +62,8 @@ export class YuChar extends YuValue implements Comparable, Summable {
   public compareWithBoolean(): ExecutionCommand {
     return raise(new UnsupportedOperation(this, "compare"));
   }
-  public compareWithString(left: YuString): ExecutionCommand {
-    return new StepCommand(
-      new YuNumber(left.toJSON().localeCompare(this.value)),
-    );
+  public compareWithString(): ExecutionCommand {
+    return raise(new UnsupportedOperation(this, "compare"));
   }
   public compareWithArray(): ExecutionCommand {
     return raise(new UnsupportedOperation(this, "compare"));

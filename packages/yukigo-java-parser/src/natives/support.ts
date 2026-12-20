@@ -9,6 +9,7 @@ import {
   RuntimeObject,
   StepCommand,
   YuBoolean,
+  YuChar,
   YuNil,
   YuNumber,
   YuString,
@@ -20,6 +21,8 @@ export type Natives = Record<string, NativeExtension>;
 export const step = (value: YuValue): ExecutionCommand => new StepCommand(value);
 export const number = (value: number): ExecutionCommand => step(new YuNumber(value));
 export const text = (value: string): ExecutionCommand => step(new YuString(value));
+/** A Java `char`: a char value of its own (core C4). */
+export const char = (value: string): ExecutionCommand => step(new YuChar(value));
 export const truth = (value: boolean): ExecutionCommand => step(new YuBoolean(value));
 export const nil = (): YuValue => YuNil.getInstance();
 
@@ -27,7 +30,8 @@ export const nil = (): YuValue => YuNil.getInstance();
 export const numberOf = (value: YuValue | undefined): number => (value instanceof YuNumber ? value.value : 0);
 
 /** A string argument, or a char, which the core represents as a one-character string. */
-export const textOf = (value: YuValue | undefined): string => (value instanceof YuString ? value.value : "");
+export const textOf = (value: YuValue | undefined): string =>
+  value instanceof YuString || value instanceof YuChar ? value.value : "";
 
 const globalClass = (ctx: RuntimeContext, name: string): RuntimeClass | undefined => {
   const value = ctx.globalEnv().head.get(name);

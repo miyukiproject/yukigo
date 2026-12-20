@@ -114,9 +114,15 @@ describe("engine limits (pending)", () => {
     assert.deepEqual(runTests("", tests), { wrongType: "failed", rightType: "passed", subclass: "passed" });
   });
 
-  // J5 (M): Same compares strings by value; Java's == compares references.
-  it.skip("compares strings built at run time by reference with ==", () => {
+  // J5, fixed: `stringIdentity: "reference"`.
+  it("compares strings built at run time by reference with ==", () => {
     assert.equal(evaluate(method("boolean", 'String a = "ab"; String b = new StringBuilder("a").append("b").toString(); return a == b;'), "M.f()"), false);
+    assert.equal(evaluate(method("boolean", 'String a = "ab"; String b = "ab"; return a == b && a.equals(b);'), "M.f()"), true);
+  });
+
+  it("switches on strings built at run time by content", () => {
+    const program = "class S { static int f(String s) { switch (s) { case \"ab\": return 1; default: return 0; } } }";
+    assert.equal(evaluate(program, 'S.f(new StringBuilder("a").append("b").toString())'), 1);
   });
 
   // Not an engine limit: the package's ArrayList and HashMap natives compare by value or identity, not with equals.

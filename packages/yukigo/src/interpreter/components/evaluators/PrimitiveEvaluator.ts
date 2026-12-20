@@ -15,13 +15,14 @@ import {
   StepCommand,
 } from "../kernel/commands.js";
 import { Constructor, EvaluatorBase } from "./BaseEvaluator.js";
+import { stringLiteral } from "../strings.js";
 import {
   YuArray,
   YuAtom,
   YuBoolean,
   YuNil,
   YuNumber,
-  YuString,
+  YuChar,
   YuValue,
 } from "../../primitives/index.js";
 
@@ -30,7 +31,7 @@ export function PrimitiveEvaluator<TBase extends Constructor<EvaluatorBase>>(
 ) {
   return class extends Base implements PrimitiveVisitor<ExecutionCommand> {
     visitStringPrimitive(node: StringPrimitive): ExecutionCommand {
-      return new StepCommand(new YuString(node.value));
+      return new StepCommand(stringLiteral(this.context, node.value));
     }
     visitListPrimitive(node: ListPrimitive): ExecutionCommand {
       if (node.value.length === 0) return new StepCommand(new YuArray([]));
@@ -58,7 +59,7 @@ export function PrimitiveEvaluator<TBase extends Constructor<EvaluatorBase>>(
       return new StepCommand(new YuAtom(node.value));
     }
     visitCharPrimitive(node: CharPrimitive): ExecutionCommand {
-      return new StepCommand(new YuString(node.value));
+      return new StepCommand(new YuChar(node.value));
     }
     visitNumberPrimitive(node: NumberPrimitive): ExecutionCommand {
       return new StepCommand(this.context.withPrecision(new YuNumber(node.value)));
