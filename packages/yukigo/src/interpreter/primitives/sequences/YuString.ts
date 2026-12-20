@@ -5,7 +5,6 @@ import {
   StepCommand,
 } from "../../components/kernel/commands.js";
 import { YuNil } from "../scalars/YuNil.js";
-import { YuNumber } from "../scalars/YuNumber.js";
 import { YuArray } from "./YuArray.js";
 import { UnsupportedOperation } from "../../errors.js";
 import {
@@ -16,7 +15,7 @@ import {
   YuSequence,
   YuSummable,
 } from "../capabilities.js";
-import { LazyStepResult, YuBoolean } from "../index.js";
+import { LazyStepResult } from "../index.js";
 import { boolean, number, raise, compareText } from "../../utils.js";
 
 export class YuString
@@ -62,20 +61,11 @@ export class YuString
 
 
   public plus(other: YuValue): ExecutionCommand {
-    const s = other.asSummable;
-    if (!s) return raise(new UnsupportedOperation(other, "plus"));
-    return s.plusWithString(this);
+    if (!(other instanceof YuString)) return raise(new UnsupportedOperation(other, "plus"));
+    return new StepCommand(new YuString(this.toJSON() + other.toJSON()));
   }
 
-  public plusWithNumber(left: YuNumber): ExecutionCommand {
-    return new StepCommand(
-      new YuString(left.toJSON().toString() + this.toJSON()),
-    );
-  }
 
-  public plusWithString(left: YuString): ExecutionCommand {
-    return new StepCommand(new YuString(left.toJSON() + this.toJSON()));
-  }
 
   public split(): ExecutionCommand {
     const items = this.toJSON()
@@ -102,9 +92,7 @@ export class YuString
   }
 
   public equals(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return boolean(false);
-    return c.equalsWithString(this);
+    return boolean(other instanceof YuString && other.toJSON() === this.toJSON());
   }
 
   public contains(other: YuValue): ExecutionCommand {
@@ -114,45 +102,13 @@ export class YuString
     return raise(new UnsupportedOperation(other, "contains"));
   }
 
-  public equalsWithNumber(left: YuNumber): ExecutionCommand {
-    return new StepCommand(
-      new YuBoolean(left.value.toString() === this.toJSON()),
-    );
-  }
-  public equalsWithBoolean(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithString(left: YuString): ExecutionCommand {
-    return boolean(left.toJSON() === this.toJSON());
-  }
-  public equalsWithArray(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithNil(): ExecutionCommand {
-    return boolean(false);
-  }
 
+  /** Strings order by UTF-16 code unit, and only against strings. */
   public compare(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return raise(new UnsupportedOperation(other, "compare"));
-    return c.compareWithString(this);
+    if (!(other instanceof YuString)) return raise(new UnsupportedOperation(other, "compare"));
+    return number(compareText(this.toJSON(), other.toJSON()));
   }
 
-  public compareWithNumber(left: YuNumber): ExecutionCommand {
-    return new StepCommand(new YuNumber(left.value - Number(this.toJSON())));
-  }
-  public compareWithBoolean(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithString(left: YuString): ExecutionCommand {
-    return number(compareText(left.toJSON(), this.toJSON()));
-  }
-  public compareWithArray(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithNil(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
 
   public toJSON(): string {
     return this.index === 0 ? this.value : this.value.slice(this.index);

@@ -45,7 +45,7 @@ const evaluationOf = (config: FixtureConfig, semantics: Semantics): Semantics["e
 const OVERRIDABLE = ["mutability", "numericPrecision", "openObjects", "implicitSelf", "maxCallDepth", "linearization"] as const;
 
 /** The settings a fixture's `config` can set over the language's `values` semantics, under the same name. */
-const VALUE_OVERRIDABLE = ["sequenceEquality", "stringIdentity"] as const;
+const VALUE_OVERRIDABLE = ["sequenceEquality", "stringIdentity", "stringPlus"] as const;
 
 /** The fixture's `config` over the language's semantics. `outputMode` is a run option instead. */
 function withFixtureSemantics(

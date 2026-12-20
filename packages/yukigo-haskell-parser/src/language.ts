@@ -105,5 +105,11 @@ export const haskell: LanguageDefinition = {
   },
   // A data value's `==` and `/=` are the prelude's functions, which an
   // instance extends (G7).
-  semantics: { evaluation: "lazy", mutability: false, operatorSelectors: { Equal: "==", NotEqual: "/=" } },
+  semantics: {
+    evaluation: "lazy",
+    mutability: false,
+    operatorSelectors: { Equal: "==", NotEqual: "/=" },
+    // Strings concatenate with `++` only; a String is a [Char], compared element by element.
+    values: { stringPlus: "error", sequenceEquality: "structural" },
+  },
 };

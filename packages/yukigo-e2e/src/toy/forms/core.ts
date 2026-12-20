@@ -28,6 +28,7 @@ import {
   Return,
   Sequence,
   SimpleType,
+  StringOperation,
   SymbolPrimitive,
   Try,
   TypePattern,
@@ -275,6 +276,10 @@ export const CORE_FORMS: Record<string, Form> = {
       return fail("Expected a one-character string", form);
     }
     return new CharPrimitive(text.value);
+  },
+  "++": (args, form, ctx) => {
+    checkArity(args, form, 2);
+    return new StringOperation("Concat", ctx.expression(args[0]), ctx.expression(args[1]));
   },
   cons: (args, form, ctx) => {
     checkArity(args, form, 2);

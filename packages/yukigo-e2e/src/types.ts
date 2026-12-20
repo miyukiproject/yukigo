@@ -68,6 +68,7 @@ export const ExerciseFixtureSchema = z.object({
       linearization: z.enum(["mixins-first", "superclass-first"]),
       sequenceEquality: z.enum(["structural", "by-kind"]),
       stringIdentity: z.enum(["value", "reference"]),
+      stringPlus: z.enum(["concat", "error"]),
     })
     .partial()
     .optional(),

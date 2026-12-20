@@ -70,6 +70,8 @@ export const wollok: LanguageDefinition = {
   },
   semantics: {
     evaluation: "strict",
+    // `"a" + 1` is `"a1"`: wollok-ts's `String.+` concatenates the other side's `toString()`.
+    values: { stringPlus: "concat" },
     mutability: true,
     operatorSelectors,
     numericPrecision,

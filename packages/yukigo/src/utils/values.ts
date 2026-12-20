@@ -5,6 +5,13 @@
  */
 export interface ValueSemantics {
   /**
+   * `+` with a string on one side and another kind on the other:
+   * `"concat"` (default) writes the other side with the language's `display`
+   * and concatenates (Wollok's `"a" + 1`); `"error"` refuses it, for
+   * languages that concatenate only strings, or only with `Concat`.
+   */
+  stringPlus?: "concat" | "error";
+  /**
    * Whether sequences of different kinds can be equal. `"structural"` (the
    * default) compares any two sequences element by element, so a string
    * equals the list of its chars, as Haskell's `String` is `[Char]`.

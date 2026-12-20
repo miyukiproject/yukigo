@@ -33,6 +33,7 @@ import {
 import { evaluateTry } from "./tryStatement.js";
 import { assign } from "./assignment.js";
 import { EqualityComparer } from "../EqualityComparer.js";
+import { displayText } from "../values/crossKind.js";
 import {
   evaluateBreak,
   evaluateContinue,
@@ -229,8 +230,7 @@ export function StatementEvaluator<
     /** Writes the value as the language displays it, and a newline. */
     visitPrint(node: Print): ExecutionCommand {
       return new BindCommand(this.evaluate(node.expression), (res) => {
-        const { display } = this.context.config;
-        console.log(display === undefined ? res.toString() : display(res, this.context));
+        console.log(displayText(res, this.context));
         return new StepCommand(YuNil.getInstance());
       });
     }

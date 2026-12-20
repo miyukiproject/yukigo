@@ -14,7 +14,7 @@ import {
 } from "../capabilities.js";
 import { LazyStepResult } from "../entities/LazyList.js";
 import { YuNumber, YuString } from "../index.js";
-import { boolean, compareResult, number, raise } from "../../utils.js";
+import { boolean, number, raise } from "../../utils.js";
 
 export class YuArray extends YuValue implements Sequence, Comparable {
   public readonly kind: string = "Array";
@@ -77,86 +77,36 @@ export class YuArray extends YuValue implements Sequence, Comparable {
     );
   }
 
+  /** Element by element, against another array; anything else is different. */
   public equals(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return boolean(false);
-    return c.equalsWithArray(this);
+    if (!(other instanceof YuArray)) return boolean(false);
+    const a = [...this];
+    const b = [...other];
+    if (a.length !== b.length) return boolean(false);
+    const compareNext = (index: number): ExecutionCommand =>
+      index >= a.length
+        ? boolean(true)
+        : new BindCommand(a[index].equals(b[index]), (eq) => (eq.toJSON() === true ? compareNext(index + 1) : boolean(false)));
+    return compareNext(0);
   }
 
-  public equalsWithNumber(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithBoolean(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithString(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithArray(left: YuArray): ExecutionCommand {
-    return new BindCommand(left.size(), (res) => {
-      const leftSize = res.asNumeric?.asComparable;
-      if (!leftSize || !leftSize.equals(new YuNumber(this.items.length)))
-        return boolean(false);
-      const compareNext = (index: number): ExecutionCommand => {
-        if (
-          compareResult(
-            leftSize.compare(new YuNumber(index)),
-            (res) => res >= 0,
-          )
-        ) {
-          return boolean(true);
-        }
-        return new BindCommand(left.at(index).equals(this.at(index)), (res) => {
-          if (!res.toJSON()) return boolean(false);
-          return compareNext(index + 1);
-        });
-      };
-
-      return compareNext(0);
-    });
-  }
-  public equalsWithNil(): ExecutionCommand {
-    return boolean(false);
-  }
-
+  /** Lexicographically, against another array; anything else is an error. */
   public compare(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return raise(new UnsupportedOperation(other, "compare"));
-    return c.compareWithArray(this);
-  }
-
-  public compareWithNumber(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithBoolean(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithString(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithArray(left: YuArray): ExecutionCommand {
-    const a = [...left];
-    const b = [...this];
+    if (!(other instanceof YuArray)) return raise(new UnsupportedOperation(other, "compare"));
+    const a = [...this];
+    const b = [...other];
     const minLen = Math.min(a.length, b.length);
-
     const compareNext = (index: number): ExecutionCommand => {
       if (index >= minLen) {
         return new StepCommand(new YuNumber(a.length - b.length));
       }
-      return new BindCommand(a[index].compare(b[index]), (res) => {
-        const cmp = res.toJSON() as number;
-        if (cmp !== 0) {
-          return new StepCommand(res);
-        }
-        return compareNext(index + 1);
-      });
+      return new BindCommand(a[index].compare(b[index]), (res) =>
+        (res.toJSON() as number) !== 0 ? new StepCommand(res) : compareNext(index + 1),
+      );
     };
-
     return compareNext(0);
   }
-  public compareWithNil(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
+
 
   public toJSON(keyOrSeen?: string | Set<YuValue>): unknown {
     const seen = keyOrSeen instanceof Set ? keyOrSeen : new Set<YuValue>();

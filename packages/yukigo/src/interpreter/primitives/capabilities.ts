@@ -3,12 +3,11 @@ import { YuValue } from "./YuValue.js";
 
 
 /**
- * Capability for addition and concatenation.
-*/
+ * Capability for addition and concatenation, with a value of the same kind:
+ * `+` across kinds is the core's (`components/values/crossKind.ts`).
+ */
 export interface Summable {
-  plus(other: YuValue): ExecutionCommand; 
-  plusWithNumber(left: YuValue): ExecutionCommand;
-  plusWithString(left: YuValue): ExecutionCommand;
+  plus(other: YuValue): ExecutionCommand;
 }
 export type YuSummable = YuValue & Summable
 
@@ -79,23 +78,12 @@ export type YuLogic = YuValue & Logic
 
 
 /**
- * Capability for comparisons.
+ * Capability for comparisons. Each value compares only with its own kind:
+ * `equals` is false for any other, and `compare` an error (C3).
  */
 export interface Comparable {
   equals(other: YuValue): ExecutionCommand;
   compare(other: YuValue): ExecutionCommand;
-
-  equalsWithNumber(left: YuValue): ExecutionCommand;
-  equalsWithBoolean(left: YuValue): ExecutionCommand;
-  equalsWithString(left: YuValue): ExecutionCommand;
-  equalsWithArray(left: YuValue): ExecutionCommand;
-  equalsWithNil(left: YuValue): ExecutionCommand;
-
-  compareWithNumber(left: YuValue): ExecutionCommand;
-  compareWithBoolean(left: YuValue): ExecutionCommand;
-  compareWithString(left: YuValue): ExecutionCommand;
-  compareWithArray(left: YuValue): ExecutionCommand;
-  compareWithNil(left: YuValue): ExecutionCommand;
 }
 
 export type YuComparable = YuValue & Comparable

@@ -4,7 +4,6 @@ import {
   ComparisonOperationTable,
   LogicalBinaryTable,
   BitwiseBinaryTable,
-  StringOperationTable,
   BitwiseUnaryTable,
   LogicalUnaryTable,
   ArithmeticUnaryTable,
@@ -74,8 +73,8 @@ describe("Operations Tables", () => {
 
     it("should handle equality and identity", () => {
       expect(runCmd(ops.Equal(number(5), string("5")))).to.deep.equal(
-        boolean(true),
-      ); // Coercion supported now
+        boolean(false),
+      ); // No equality across kinds
       expect(runCmd(ops.Equal(number(5), number(6)))).to.deep.equal(
         boolean(false),
       );
@@ -204,20 +203,6 @@ describe("Operations Tables", () => {
       expect(
         runCmd(ops.BitwiseUnsignedRightShift(number(-10), number(1))),
       ).to.deep.equal(number(2147483643)); // >>>
-    });
-  });
-
-  describe("StringOperationTable", () => {
-    it("should concatenate strings", () => {
-      expect(
-        runCmd(StringOperationTable.Concat(string("Hello"), string(" World"))),
-      ).to.deep.equal(string("Hello World"));
-    });
-
-    it("should coerce numbers to strings during concatenation", () => {
-      expect(
-        runCmd(StringOperationTable.Concat(string("Value: "), number(10))),
-      ).to.deep.equal(string("Value: 10"));
     });
   });
 

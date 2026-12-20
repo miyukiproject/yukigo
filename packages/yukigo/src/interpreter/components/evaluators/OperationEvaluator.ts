@@ -37,7 +37,6 @@ import {
   ListUnaryTable,
   LogicalBinaryTable,
   LogicalUnaryTable,
-  StringOperationTable,
   UnaryTable,
 } from "../Operations.js";
 import { InterpreterError } from "../../errors.js";
@@ -52,6 +51,7 @@ import {
 import { YukigoKernel } from "../kernel/index.js";
 import { EqualityComparer } from "../EqualityComparer.js";
 import { assign } from "./assignment.js";
+import { concatText, plusAcrossKinds } from "../values/crossKind.js";
 import {
   boolean,
   compareResult,
@@ -121,58 +121,65 @@ const dataOrder = (
   return compareResult(EqualityComparer.order(left, right, ctx), test);
 };
 
+/** Evaluates and forces both operands of a binary operation, then continues with them. */
+const operands = (
+  evaluator: EvaluatorBase,
+  node: BinaryOperation,
+  then: (left: YuValue, right: YuValue) => ExecutionCommand,
+): ExecutionCommand =>
+  new BindCommand(evaluator.evaluate(node.left), (rawLeft) =>
+    new BindCommand(evaluator.context.forceValue(rawLeft), (left) =>
+      new BindCommand(evaluator.evaluate(node.right), (rawRight) =>
+        new BindCommand(evaluator.context.forceValue(rawRight), (right) => then(left, right)),
+      ),
+    ),
+  );
+
+/** A rule that decides a pair of operands before the table, or leaves it to the table (undefined). */
+type Override = (left: YuValue, right: YuValue, ctx: RuntimeContext) => ExecutionCommand | undefined;
+
+/** How a family of binary operators evaluates: its table, the operands it accepts, and an optional rule first. */
+interface BinarySpec<T extends YuValue> {
+  table: BinaryTable<T>;
+  accepts(a: YuValue, b: YuValue): boolean;
+  name: string;
+  override?: Override;
+}
+
+const applyTable = <T extends YuValue>(
+  spec: BinarySpec<T>,
+  operator: string,
+  left: YuValue,
+  right: YuValue,
+): ExecutionCommand => {
+  const fn = spec.table[operator];
+  if (!fn) {
+    return new FailCommand(new InterpreterError(spec.name, `Unknown op: ${operator}`));
+  }
+  try {
+    return fn(left as T, right as T);
+  } catch (e) {
+    return new FailCommand(e as Error);
+  }
+};
+
 const processBinary = <T extends YuValue>(
   evaluator: EvaluatorBase,
   node: BinaryOperation,
-  table: BinaryTable<T>,
-  typeGuard: (a: YuValue, b: YuValue) => boolean,
-  contextName: string,
-): ExecutionCommand => {
-  return new BindCommand(evaluator.evaluate(node.left), (rawLeft) => {
-    return new BindCommand(evaluator.context.forceValue(rawLeft), (left) => {
-      return new BindCommand(evaluator.evaluate(node.right), (rawRight) => {
-        return new BindCommand(
-          evaluator.context.forceValue(rawRight),
-          (right) => {
-            const message = evaluator.context.objRuntime.sendOperatorMessage(
-              node.operator,
-              left,
-              right,
-            );
-            if (message !== undefined) {
-              return message;
-            }
-
-            if (!typeGuard(left, right)) {
-              return new FailCommand(
-                new InterpreterError(
-                  contextName,
-                  `Type mismatch: ${left.getType()}, ${right.getType()}`,
-                ),
-              );
-            }
-
-            const fn = table[node.operator];
-            if (!fn) {
-              return new FailCommand(
-                new InterpreterError(
-                  contextName,
-                  `Unknown op: ${node.operator}`,
-                ),
-              );
-            }
-
-            try {
-              return fn(left as T, right as T);
-            } catch (e) {
-              return new FailCommand(e as Error);
-            }
-          },
-        );
-      });
-    });
+  spec: BinarySpec<T>,
+): ExecutionCommand =>
+  operands(evaluator, node, (left, right) => {
+    const decided =
+      evaluator.context.objRuntime.sendOperatorMessage(node.operator, left, right) ??
+      spec.override?.(left, right, evaluator.context);
+    if (decided !== undefined) {
+      return decided;
+    }
+    if (!spec.accepts(left, right)) {
+      return new FailCommand(new InterpreterError(spec.name, `Type mismatch: ${left.getType()}, ${right.getType()}`));
+    }
+    return applyTable(spec, node.operator, left, right);
   });
-};
 
 const processUnary = <T extends YuValue>(
   evaluator: EvaluatorBase,
@@ -341,13 +348,11 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
         });
       }
 
-      return processBinary(
-        this,
-        node,
-        ListBinaryTable,
-        (a, b) => !!a.asSequence && !!b.asSequence,
-        "ListBinaryOperation",
-      );
+      return processBinary(this, node, {
+        table: ListBinaryTable,
+        accepts: (a, b) => !!a.asSequence && !!b.asSequence,
+        name: "ListBinaryOperation",
+      });
     }
     visitComparisonOperation(node: ComparisonOperation): ExecutionCommand {
       return new BindCommand(this.evaluate(node.left), (rawLeft) => {
@@ -448,13 +453,11 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitBitwiseBinaryOperation(
       node: BitwiseBinaryOperation,
     ): ExecutionCommand {
-      return processBinary(
-        this,
-        node,
-        BitwiseBinaryTable,
-        (a, b) => !!a.asNumeric && !!b.asNumeric,
-        "BitwiseBinaryOperation",
-      );
+      return processBinary(this, node, {
+        table: BitwiseBinaryTable,
+        accepts: (a, b) => !!a.asNumeric && !!b.asNumeric,
+        name: "BitwiseBinaryOperation",
+      });
     }
     visitBitwiseUnaryOperation(node: BitwiseUnaryOperation): ExecutionCommand {
       return processUnary(
@@ -466,12 +469,9 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
       );
     }
     visitStringOperation(node: StringOperation): ExecutionCommand {
-      return processBinary(
-        this,
-        node,
-        StringOperationTable,
-        (a, b) => !!a.asSummable && !!b.asSummable,
-        "StringOperation",
+      return operands(this, node, (left, right) =>
+        this.context.objRuntime.sendOperatorMessage(node.operator, left, right) ??
+        concatText(left, right, this.context),
       );
     }
     visitUnifyOperation(node: UnifyOperation): ExecutionCommand {
@@ -503,13 +503,13 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
         !!a.asNumeric && !!b.asNumeric;
 
       return this.rounded(
-        processBinary(
-          this,
-          node,
-          ArithmeticBinaryTable,
-          isPlus ? summablePair : numericPair,
-          "ArithmeticBinaryOperation",
-        ),
+        processBinary(this, node, {
+          table: ArithmeticBinaryTable,
+          accepts: isPlus ? summablePair : numericPair,
+          name: "ArithmeticBinaryOperation",
+          // `+` with a string on one side follows `values.stringPlus` (C3).
+          override: isPlus ? plusAcrossKinds : undefined,
+        }),
       );
     }
   };

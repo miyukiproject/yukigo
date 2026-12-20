@@ -247,7 +247,7 @@ describe("Interpreter Spec", () => {
             ),
           ) as YuValue
         ).toJSON(),
-        true,
+        false,
       );
       assert.equal(
         (
@@ -297,7 +297,7 @@ describe("Interpreter Spec", () => {
             ),
           ) as YuValue
         ).toJSON(),
-        false,
+        true,
       );
       assert.equal(
         (
@@ -443,7 +443,7 @@ describe("Interpreter Spec", () => {
             new ComparisonOperation(
               "GreaterOrEqualThan",
               new NumberPrimitive(3),
-              new StringPrimitive("3"),
+              new NumberPrimitive(3),
             ),
           ) as YuValue
         ).toJSON(),
@@ -455,7 +455,7 @@ describe("Interpreter Spec", () => {
             new ComparisonOperation(
               "GreaterOrEqualThan",
               new NumberPrimitive(3),
-              new StringPrimitive("4"),
+              new NumberPrimitive(4),
             ),
           ) as YuValue
         ).toJSON(),
@@ -493,7 +493,7 @@ describe("Interpreter Spec", () => {
             new ComparisonOperation(
               "GreaterThan",
               new NumberPrimitive(3),
-              new StringPrimitive("3"),
+              new NumberPrimitive(3),
             ),
           ) as YuValue
         ).toJSON(),
@@ -505,7 +505,7 @@ describe("Interpreter Spec", () => {
             new ComparisonOperation(
               "GreaterThan",
               new NumberPrimitive(3),
-              new StringPrimitive("4"),
+              new NumberPrimitive(4),
             ),
           ) as YuValue
         ).toJSON(),
@@ -543,7 +543,7 @@ describe("Interpreter Spec", () => {
             new ComparisonOperation(
               "LessOrEqualThan",
               new NumberPrimitive(3),
-              new StringPrimitive("3"),
+              new NumberPrimitive(3),
             ),
           ) as YuValue
         ).toJSON(),
@@ -555,7 +555,7 @@ describe("Interpreter Spec", () => {
             new ComparisonOperation(
               "LessOrEqualThan",
               new NumberPrimitive(3),
-              new StringPrimitive("4"),
+              new NumberPrimitive(4),
             ),
           ) as YuValue
         ).toJSON(),
@@ -593,7 +593,7 @@ describe("Interpreter Spec", () => {
             new ComparisonOperation(
               "LessThan",
               new NumberPrimitive(3),
-              new StringPrimitive("3"),
+              new NumberPrimitive(3),
             ),
           ) as YuValue
         ).toJSON(),
@@ -605,11 +605,16 @@ describe("Interpreter Spec", () => {
             new ComparisonOperation(
               "LessThan",
               new NumberPrimitive(3),
-              new StringPrimitive("4"),
+              new NumberPrimitive(4),
             ),
           ) as YuValue
         ).toJSON(),
         true,
+      );
+    });
+    it("refuses to order a number against a string", () => {
+      assert.throws(() =>
+        interpreter.evaluate(new ComparisonOperation("LessThan", new NumberPrimitive(3), new StringPrimitive("4"))),
       );
     });
   });

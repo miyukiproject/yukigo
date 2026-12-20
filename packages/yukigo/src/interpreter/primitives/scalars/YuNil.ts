@@ -28,48 +28,15 @@ export class YuNil extends YuValue implements Comparable {
   }
 
   public equals(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return boolean(false);
-    return c.equalsWithNil(this);
+    return boolean(other.isNil && other instanceof YuNil);
   }
 
-  public equalsWithNumber(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithBoolean(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithString(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithArray(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithNil(left: YuNil): ExecutionCommand {
-    return boolean(true);
-  }
 
   public compare(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return raise(new UnsupportedOperation(other, "compare"));
-    return c.compareWithNil(this);
-  }
-
-  public compareWithNumber(): ExecutionCommand {
-    return this.unsupportedCompare();
-  }
-  public compareWithBoolean(): ExecutionCommand {
-    return this.unsupportedCompare();
-  }
-  public compareWithString(): ExecutionCommand {
-    return this.unsupportedCompare();
-  }
-  public compareWithArray(): ExecutionCommand {
-    return this.unsupportedCompare();
-  }
-  public compareWithNil(): ExecutionCommand {
+    if (!(other instanceof YuNil)) return this.unsupportedCompare();
     return new StepCommand(new YuNumber(0));
   }
+
 
   private unsupportedCompare(): ExecutionCommand {
     return raise(new UnsupportedOperation(this, "compare"));

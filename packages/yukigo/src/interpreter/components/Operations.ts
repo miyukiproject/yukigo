@@ -3,7 +3,6 @@ import {
   YuNumeric,
   YuComparable,
   YuLogic,
-  YuSummable,
   YuSequence,
 } from "../primitives/capabilities.js";
 import { YuValue, YuNumber, YuArray, YuString } from "../primitives/index.js";
@@ -54,10 +53,6 @@ export const LogicalBinaryTable: BinaryTable<YuLogic, () => ExecutionCommand> =
     Or: (left, rightThunk) =>
       left.value ? new StepCommand(left) : rightThunk(),
   };
-
-export const StringOperationTable: BinaryTable<YuSummable> = {
-  Concat: (a, b) => a.plus(b),
-};
 
 export const BitwiseBinaryTable: BinaryTable<YuNumeric> = {
   BitwiseOr: (a, b) => new StepCommand(new YuNumber(a.value | b.value)),

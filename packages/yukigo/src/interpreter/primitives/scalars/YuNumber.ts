@@ -12,7 +12,6 @@ import {
   YuNumeric,
   YuSummable,
 } from "../capabilities.js";
-import { YuString } from "../sequences/YuString.js";
 import { YuValue } from "../YuValue.js";
 
 export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
@@ -51,18 +50,11 @@ export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
   }
 
   public plus(other: YuValue): ExecutionCommand {
-    const s = other.asSummable;
-    if (!s) return raise(new UnsupportedOperation(other, "plus"));
-    return s.plusWithNumber(this);
+    if (!(other instanceof YuNumber)) return raise(new UnsupportedOperation(other, "plus"));
+    return number(this.value + other.value);
   }
 
-  public plusWithNumber(left: YuNumber): ExecutionCommand {
-    return number(left.value + this.value);
-  }
 
-  public plusWithString(left: YuString): ExecutionCommand {
-    return new StepCommand(new YuString(left.toJSON() + this.value.toString()));
-  }
 
   public realize(): ExecutionCommand {
     return new StepCommand(this);
@@ -136,48 +128,15 @@ export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
   }
 
   public equals(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return boolean(false);
-    return c.equalsWithNumber(this);
+    return boolean(other instanceof YuNumber && other.value === this.value);
   }
 
-  public equalsWithNumber(left: YuNumber): ExecutionCommand {
-    return boolean(left.value === this.value);
-  }
-  public equalsWithBoolean(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithString(left: YuString): ExecutionCommand {
-    return boolean(left.toJSON() === this.value.toString());
-  }
-  public equalsWithArray(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithNil(): ExecutionCommand {
-    return boolean(false);
-  }
 
   public compare(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return raise(new UnsupportedOperation(other, "compare"));
-    return c.compareWithNumber(this);
+    if (!(other instanceof YuNumber)) return raise(new UnsupportedOperation(other, "compare"));
+    return number(this.value - other.value);
   }
 
-  public compareWithNumber(left: YuNumber): ExecutionCommand {
-    return number(left.value - this.value);
-  }
-  public compareWithBoolean(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithString(left: YuString): ExecutionCommand {
-    return number(Number(left.toJSON()) - this.value);
-  }
-  public compareWithArray(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithNil(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
 
   public toString(): string {
     return this.value.toString();

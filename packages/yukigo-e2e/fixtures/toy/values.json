@@ -54,5 +54,38 @@
   "config": {
    "stringIdentity": "reference"
   }
+ },
+ {
+  "id": 93,
+  "guideId": 29,
+  "lesson": "no equality or order across kinds (C3)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a number is not equal to a string\" (assert-equals false (== 1 \"1\")))\n(test \"a string is not equal to a number\" (assert-equals false (== \"1\" 1)))\n(test \"so they are different\" (assert-equals true (!= 1 \"1\")))\n(test \"a boolean is not equal to a number\" (assert-equals false (== true 1)))\n(test \"nil is not equal to false\" (assert-equals false (== nil false)))\n(test \"numbers are still equal to numbers\" (assert-equals true (== 2 2)))\n(test \"ordering a number against a string is an error\" (assert-throws (< 1 \"2\")))\n(test \"and the other way round\" (assert-throws (> \"2\" 1)))\n(test \"ordering a boolean against a number is an error\" (assert-throws (< true 1)))\n(test \"a function is equal only to itself\" (assert-equals false (== (lambda (x) x) 1)))\n",
+  "expectations": []
+ },
+ {
+  "id": 94,
+  "guideId": 29,
+  "lesson": "plus with a string concatenates by default (C3)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a string plus a number concatenates\" (assert-equals \"a1\" (+ \"a\" 1)))\n(test \"a number plus a string concatenates\" (assert-equals \"1a\" (+ 1 \"a\")))\n(test \"a string plus a boolean concatenates\" (assert-equals \"atrue\" (+ \"a\" true)))\n(test \"a string plus a char concatenates\" (assert-equals \"ab\" (+ \"a\" (char \"b\"))))\n(test \"a char plus a string concatenates\" (assert-equals \"ab\" (+ (char \"a\") \"b\")))\n(test \"two strings concatenate\" (assert-equals \"ab\" (+ \"a\" \"b\")))\n(test \"a number plus a boolean is an error\" (assert-throws (+ 1 true)))\n(test \"two chars do not add without a numeric char type\" (assert-throws (+ (char \"a\") (char \"b\"))))\n(test \"string concatenation writes the other side\" (assert-equals \"a1\" (++ \"a\" 1)))\n",
+  "expectations": []
+ },
+ {
+  "id": 95,
+  "guideId": 29,
+  "lesson": "plus with a string as an error (C3)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a string plus a number is an error\" (assert-throws (+ \"a\" 1)))\n(test \"a number plus a string is an error\" (assert-throws (+ 1 \"a\")))\n(test \"a string plus a char is an error\" (assert-throws (+ \"a\" (char \"b\"))))\n(test \"two strings still concatenate with plus\" (assert-equals \"ab\" (+ \"a\" \"b\")))\n(test \"string concatenation still writes the other side\" (assert-equals \"a1\" (++ \"a\" 1)))\n",
+  "expectations": [],
+  "config": {
+   "stringPlus": "error"
+  }
  }
 ]
