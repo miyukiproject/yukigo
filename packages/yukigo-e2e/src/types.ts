@@ -75,6 +75,8 @@ export const ExerciseFixtureSchema = z.object({
         literals: z.object({ integer: z.string(), real: z.string() }),
         promotion: z.array(z.string()).optional(),
       }),
+      /** `values.cast` as the core's `numericCast` with these options. */
+      casts: z.object({ saturate: z.boolean().optional(), charType: z.string().optional() }),
     })
     .partial()
     .optional(),

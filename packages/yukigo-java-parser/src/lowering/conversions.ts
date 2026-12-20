@@ -1,11 +1,12 @@
 /**
  * Java's conversions between static types, made explicit: chars become their
  * code when they take part in arithmetic, numbers become chars, doubles print
- * with their decimals, and so on. Numbers carry their Java type, so a conversion between numeric types is `#num`; chars are core chars,
- * converted with `#c2i` and `#i2c`.
+ * with their decimals, and so on. Numbers carry their Java type, and a
+ * conversion between numeric types, or between a number and a char, is a
+ * `TypeCast` that the language's `values.cast` carries out.
  */
 import type { Expression } from "yukigo-ast";
-import { NumberPrimitive, StringPrimitive } from "yukigo-ast";
+import { NumberPrimitive, SimpleType, StringPrimitive, TypeCast } from "yukigo-ast";
 import type { TypeRef } from "../parser/syntax.js";
 import { intrinsic, str, typedNum } from "./builders.js";
 import {
@@ -24,9 +25,17 @@ export interface Typed {
 
 export const typed = (node: Expression, type: TypeRef): Typed => ({ node, type });
 
+type Conversion = (node: Expression) => Expression;
+
+/** A `TypeCast` to the primitive type `name`, which Java's `values.cast` carries out. */
+const cast =
+  (name: string): Conversion =>
+  (node) =>
+    new TypeCast(node, new SimpleType(name, []));
+
 /** A numeric operand as a number: a char becomes its code. */
 export const asNumber = (value: Typed): Expression =>
-  isChar(value.type) ? intrinsic("c2i", value.node) : value.node;
+  isChar(value.type) ? cast("int")(value.node) : value.node;
 
 /** The text `String.valueOf` gives for the value. */
 export const asString = (value: Typed): Expression => {
@@ -36,23 +45,20 @@ export const asString = (value: Typed): Expression => {
   return isFloating(value.type) ? intrinsic("dstr", value.node) : intrinsic("str", value.node);
 };
 
-type Conversion = (node: Expression) => Expression;
 
 const identity: Conversion = (node) => node;
 
-/** A number in the numeric type `name`: wrapped to an integral type's width, or as a real. */
+/** A number in the numeric type `name`: an integer literal is written in it directly. */
 const inType =
   (name: string): Conversion =>
   (node) =>
-    node instanceof NumberPrimitive && !node.real ? typedNum(node.value, name, node.text) : intrinsic("num", node, str(name));
+    node instanceof NumberPrimitive && !node.real ? typedNum(node.value, name, node.text) : cast(name)(node);
 
-/** From a floating type to an integral one: truncated and saturated, then narrowed. */
-const fromFloating = (target: string): Conversion => {
-  if (target === "long") {
-    return (n) => intrinsic("d2l", n);
-  }
-  return target === "int" ? (n) => intrinsic("d2i", n) : (n) => inType(target)(intrinsic("d2i", n));
-};
+/** From a floating type to an integral one: saturated to `int` or `long`, then narrowed, as Java does. */
+const fromFloating = (target: string): Conversion =>
+  target === "int" || target === "long" ? cast(target) : (n) => cast(target)(cast("int")(n));
+
+const floatingTargets = new Set(["double", "float"]);
 
 /** To a numeric type other than `char`: a char's code, a floating value truncated, any other number converted. */
 const numericConversion =
@@ -61,17 +67,8 @@ const numericConversion =
     if (from.name === target) {
       return identity;
     }
-    if (isChar(from)) {
-      return fromCharCode(target);
-    }
     return isFloating(from) && !floatingTargets.has(target) ? fromFloating(target) : inType(target);
   };
-
-/** From a char: its code, an `int`, converted to `target`. */
-const fromCharCode = (target: string): Conversion =>
-  target === "int" ? (n) => intrinsic("c2i", n) : (n) => inType(target)(intrinsic("c2i", n));
-
-const floatingTargets = new Set(["double", "float"]);
 
 /** Narrowing and widening primitive conversions, as a cast does them. */
 const primitiveConversions: Readonly<Record<string, (from: TypeRef) => Conversion>> = {
@@ -79,7 +76,12 @@ const primitiveConversions: Readonly<Record<string, (from: TypeRef) => Conversio
   long: numericConversion("long"),
   short: numericConversion("short"),
   byte: numericConversion("byte"),
-  char: (from) => (isChar(from) ? identity : (n) => intrinsic("i2c", isFloating(from) ? intrinsic("d2i", n) : n)),
+  char: (from) => {
+    if (isChar(from)) {
+      return identity;
+    }
+    return isFloating(from) ? (n) => cast("char")(cast("int")(n)) : cast("char");
+  },
   double: numericConversion("double"),
   float: numericConversion("float"),
   boolean: () => identity,

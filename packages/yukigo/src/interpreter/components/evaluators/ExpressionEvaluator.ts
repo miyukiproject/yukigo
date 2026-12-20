@@ -406,8 +406,14 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitRangeExpression(node: RangeExpression): ExecutionCommand {
       return this.context.lazyRuntime.evaluateRange(node, this);
     }
+    /** The language's `values.cast` on the value, or the value itself without one. */
     visitTypeCast(node: TypeCast): ExecutionCommand {
-      return node.expression.accept(this);
+      const cast = this.context.config.values?.cast;
+      if (cast === undefined) {
+        return node.expression.accept(this);
+      }
+      return new BindCommand(node.expression.accept(this), (raw) =>
+        new BindCommand(this.context.forceValue(raw), (value) => cast(value, node.body, this.context)));
     }
   };
 }

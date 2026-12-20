@@ -14,6 +14,8 @@ export interface NumericDomain {
   /** The type's name, as the language declares it (`int`, `Integer`, `Number`). */
   readonly name: string;
   readonly integral: boolean;
+  /** A bounded type's least and greatest values; unset for unbounded and real types. */
+  readonly bounds?: readonly [Raw, Raw];
   /** How wide the type is, for promotion when the language gives no order: the wider one wins. */
   readonly rank: number;
   /** The language's numeric types, this one among them. */
@@ -154,12 +156,13 @@ const integral = (
   name: string,
   types: NumericTypes,
   rank: number,
-  { wrap, bits }: { wrap: Wrap; bits: IntegralBits },
+  { wrap, bits, bounds }: { wrap: Wrap; bits: IntegralBits; bounds?: readonly [Raw, Raw] },
 ): NumericDomain => ({
   name,
   types,
   rank,
   integral: true,
+  bounds,
   normalize: (raw) => wrap(typeof raw === "number" && !Number.isInteger(raw) && Number.isFinite(raw) ? Math.trunc(raw) : raw),
   plus: (a, b) => wrap(exact((x, y) => x + y, (x, y) => x + y)(a, b)),
   minus: (a, b) => wrap(exact((x, y) => x - y, (x, y) => x - y)(a, b)),
@@ -213,7 +216,14 @@ export const bounded =
     integral(name, types, 100 + bits + (unsigned ? 0.5 : 0), {
       wrap: (raw) => wrap(raw, bits, unsigned),
       bits: boundedBits(bits),
+      bounds: boundsOf(bits, unsigned),
     });
+
+/** The least and greatest values of `bits` bits. */
+function boundsOf(bits: number, unsigned: boolean): readonly [Raw, Raw] {
+  const size = 1n << BigInt(bits);
+  return unsigned ? [0, shrink(size - 1n)] : [shrink(-(size >> 1n)), shrink((size >> 1n) - 1n)];
+}
 
 /** JS's `%` moved to the divisor's sign. */
 const realModulo = (a: number, b: number): number => {

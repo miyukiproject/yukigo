@@ -40,12 +40,14 @@ const typeNames = (value: YuValue, ctx: RuntimeContext): string[] => {
 const isInstance = (value: YuValue, type: string, ctx: RuntimeContext): boolean =>
   !value.isNil && (type === "Object" || typeNames(value, ctx).includes(type) || (type.endsWith("[]") && value instanceof YuArray));
 
+/** A reference cast: the value, if it is null or an instance of `type`, else a `ClassCastException`. */
+export const checkCast = (value: YuValue, type: string, ctx: RuntimeContext): ExecutionCommand =>
+  value.isNil || isInstance(value, type, ctx) || !ctx.isDefined(type.replace("[]", ""))
+    ? step(value)
+    : javaThrow(ctx, "ClassCastException", `class ${isRuntimeObject(value) ? value.className : value.kind} cannot be cast to class ${type}`);
+
 export const objectIntrinsics: Natives = {
   "#instanceOf": (_self, [value, type], ctx) => truth(isInstance(value, textOf(type), ctx)),
-  "#checkcast": (_self, [value, type], ctx) =>
-    value.isNil || isInstance(value, textOf(type), ctx) || !ctx.isDefined(textOf(type).replace("[]", ""))
-      ? step(value)
-      : javaThrow(ctx, "ClassCastException", `class ${isRuntimeObject(value) ? value.className : value.kind} cannot be cast to class ${textOf(type)}`),
   "#refEq": (_self, [a, b]) => truth(a === b || (a.isNil && b.isNil)),
   "#println": (_self, [line]) => print(`${textOf(line)}\n`),
   "#print": (_self, [line]) => print(textOf(line)),

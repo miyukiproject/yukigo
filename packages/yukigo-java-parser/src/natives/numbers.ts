@@ -1,19 +1,11 @@
 /**
  * Number conversions and the `java.lang` number methods. Numbers carry their
  * Java type, so `int` and `long` arithmetic is the core's;
- * what is left here converts between types as casts do.
+ * casts are the language's `values.cast`.
  */
 import { type ExecutionCommand, type NativeExtension, YuNil, YuNumber } from "yukigo";
 import { formatDouble, valueOf } from "./format.js";
-import { char, doubles, type Natives, number, numberOf, numeric, step, text, textOf, truth, typedNumber, javaThrow } from "./support.js";
-
-/** `(int) d`: truncates, NaN is 0, and out-of-range values saturate. */
-const toInt = (limit: number) => (d: number): number => {
-  if (Number.isNaN(d)) {
-    return 0;
-  }
-  return Math.max(-limit - 1, Math.min(limit, Math.trunc(d)));
-};
+import { doubles, type Natives, number, numberOf, numeric, step, text, textOf, truth, typedNumber, javaThrow } from "./support.js";
 
 /** `/` of operands of unknown static type: integers divide as integers. */
 const dynamicDivision: NativeExtension = (_self, [a, b]): ExecutionCommand => {
@@ -23,19 +15,10 @@ const dynamicDivision: NativeExtension = (_self, [a, b]): ExecutionCommand => {
   return a.domain.integral && b.domain.integral ? a.quotient(b) : a.divide(b);
 };
 
-/** A number converted to the type named by the second argument, as a cast does. */
-const convert: NativeExtension = (_self, [n, type], ctx) =>
-  typedNumber(ctx, n instanceof YuNumber ? n.raw : 0, textOf(type));
-
 const booleanOf = (value: unknown): boolean => (value as { value?: unknown }).value === true;
 
 export const numberIntrinsics: Natives = {
-  "#num": convert,
   "#div": dynamicDivision,
-  "#d2i": (_self, [d], ctx) => typedNumber(ctx, toInt(2147483647)(numberOf(d)), "int"),
-  "#d2l": (_self, [d], ctx) => typedNumber(ctx, toInt(Number.MAX_SAFE_INTEGER)(numberOf(d)), "long"),
-  "#i2c": (_self, [n]) => char(String.fromCharCode(numberOf(n) & 0xffff)),
-  "#c2i": (_self, [c]) => number(textOf(c).charCodeAt(0)),
   "#not": (_self, [a]) => truth(!booleanOf(a)),
   "#str": (_self, args, ctx) => valueOf(args.at(0) ?? YuNil.getInstance(), ctx),
   "#dstr": (_self, [value]) => text(formatDouble(numberOf(value))),

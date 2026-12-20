@@ -214,5 +214,70 @@
   "extra": null,
   "test": "(test \"percent keeps the dividend's sign\" (assert-equals -1 (% -7 2)))\n(test \"mod takes the divisor's sign\" (assert-equals 1 (mod -7 2)))\n(test \"quot of the default reals truncates\" (assert-equals 3 (quot 7 2)))\n(test \"bitwise operators work on 32 bits\" (assert-equals 1 (<< 1 32)))\n(test \"and on numbers\" (assert-equals 1 (bit-and 5 3)))\n",
   "expectations": []
+ },
+ {
+  "id": 102,
+  "guideId": 29,
+  "lesson": "casts between numeric types and chars (C12)",
+  "language": "toy",
+  "solution": "(fun nan () (/ 0.0 0.0))\n",
+  "extra": null,
+  "test": "(test \"a real to an integral type truncates toward zero\" (assert-equals 3 (cast int 3.9)))\n(test \"and so does a negative one\" (assert-equals -3 (cast int -3.9)))\n(test \"the result has the target type\" (assert-true (=== (cast int 3.9) (num int 3))))\n(test \"an integer narrows by wrapping\" (assert-equals -56 (cast byte 200)))\n(test \"a narrowed value keeps the narrow type\" (assert-equals -2 (* (cast int 2147483647) (num int 2))))\n(test \"an integer widens to a real\" (assert-true (=== (cast Double 3) 3.0)))\n(test \"a real out of range saturates\" (assert-equals 2147483647 (cast int 100000000000000000000.0)))\n(test \"a negative one too\" (assert-equals -128 (cast byte -100000000000000000000.0)))\n(test \"NaN becomes zero\" (assert-equals 0 (cast int (call nan))))\n(test \"a number to the char type is a char\" (assert-equals (char \"a\") (cast Char 97)))\n(test \"a char to a numeric type is its code\" (assert-true (=== (cast int (char \"a\")) (num int 97))))\n(test \"a cast to a type that is not numeric leaves the value\" (assert-equals 3.5 (cast Foo 3.5)))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "long": "bounded(64)",
+     "byte": "bounded(8)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   },
+   "casts": {
+    "saturate": true,
+    "charType": "Char"
+   }
+  }
+ },
+ {
+  "id": 103,
+  "guideId": 29,
+  "lesson": "casts are the identity without a hook (C12)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"without a cast hook a cast leaves the value\" (assert-equals 3.9 (cast int 3.9)))\n(test \"a char too\" (assert-equals (char \"a\") (cast int (char \"a\"))))\n",
+  "expectations": []
+ },
+ {
+  "id": 104,
+  "guideId": 29,
+  "lesson": "casts that wrap instead of saturating (C12)",
+  "language": "toy",
+  "solution": "(fun nan () (/ 0.0 0.0))\n",
+  "extra": null,
+  "test": "(test \"a real out of range wraps instead\" (assert-equals 0 (cast int 4294967296.5)))\n(test \"NaN is zero\" (assert-equals 0 (cast int (call nan))))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "long": "bounded(64)",
+     "byte": "bounded(8)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   },
+   "casts": {}
+  }
  }
 ]

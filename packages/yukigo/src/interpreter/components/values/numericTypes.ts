@@ -50,6 +50,11 @@ export class NumericTypes {
     return this.config.promotion ?? [];
   }
 
+  /** The domain of a declared type, if the language declares it. */
+  public find(name: string): NumericDomain | undefined {
+    return this.domains.get(name);
+  }
+
   /** The domain of a declared type. */
   public get(name: string): NumericDomain {
     const domain = this.domains.get(name);

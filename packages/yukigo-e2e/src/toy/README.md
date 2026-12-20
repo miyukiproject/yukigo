@@ -70,6 +70,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(++ a b)` | `StringOperation("Concat")`: string concatenation |
 | `(size e)` | `ListUnaryOperation("Size")` |
 | `(num T n)` | `NumberPrimitive` of the declared numeric type `T` |
+| `(cast T e)` | `TypeCast` of `e` to the type `T`; the fixture option `casts` gives the core's `numericCast` |
 | `(quot a b)`, `(rem a b)` or `(% a b)`, `(div a b)`, `(mod a b)` | `Quotient`, `Remainder`, `FloorDivide`, `Modulo` |
 | `(bit-and a b)`, `(bit-or a b)`, `(bit-xor a b)`, `(<< a b)`, `(>> a b)`, `(>>> a b)`, `(bit-not a)` | `BitwiseBinaryOperation`, `BitwiseUnaryOperation` |
 | `(cons head tail)` | `ConsExpression` |

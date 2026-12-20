@@ -1,5 +1,6 @@
 import {
   bounded,
+  numericCast,
   decimal,
   type NumericDomainSpec,
   real,
@@ -99,6 +100,7 @@ function withFixtureSemantics(
   const values = {
     ...Object.fromEntries(VALUE_OVERRIDABLE.filter((key) => config[key] !== undefined).map((key) => [key, config[key]])),
     ...(numbers === undefined ? {} : { numbers }),
+    ...(config.casts === undefined ? {} : { cast: numericCast(config.casts) }),
   };
   return {
     ...language,

@@ -23,6 +23,7 @@ import {
   ListPrimitive,
   ListUnaryOperation,
   TupleExpression,
+  TypeCast,
   CharPrimitive,
   LogicalBinaryOperation,
   type LogicalBinaryOperator,
@@ -297,6 +298,10 @@ export const CORE_FORMS: Record<string, Form> = {
       return fail("Expected a number literal", form);
     }
     return numberLiteral(value, symbol(type, "a numeric type").value);
+  },
+  cast: (args, form, ctx) => {
+    checkArity(args, form, 2);
+    return new TypeCast(ctx.expression(args[1]), new SimpleType(symbol(args[0], "a type").value, []));
   },
   tuple: (args, _form, ctx) => new TupleExpression(args.map((a) => ctx.expression(a))),
   char: (args, form) => {

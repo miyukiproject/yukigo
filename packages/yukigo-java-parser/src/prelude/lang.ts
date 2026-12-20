@@ -61,8 +61,8 @@ public final class Integer extends Number {
 }
 
 public final class Long extends Number {
-  public static final long MAX_VALUE = 9007199254740991L;
-  public static final long MIN_VALUE = -9007199254740991L;
+  public static final long MAX_VALUE = 9223372036854775807L;
+  public static final long MIN_VALUE = -9223372036854775808L;
   public static native long parseLong(String s);
 }
 

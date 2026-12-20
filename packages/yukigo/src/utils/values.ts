@@ -1,3 +1,4 @@
+import type { CastHook } from "../interpreter/components/values/casts.js";
 import type { NumbersConfig } from "../interpreter/components/values/numericTypes.js";
 
 /**
@@ -34,4 +35,10 @@ export interface ValueSemantics {
    * object, while equal literals share one, as Java interns them.
    */
   stringIdentity?: "value" | "reference";
+  /**
+   * What `TypeCast` does: the value converted to the type, or an error
+   * `numericCast` is one made of the core's conversions.
+   * Unset: a cast leaves the value as it is.
+   */
+  cast?: CastHook;
 }

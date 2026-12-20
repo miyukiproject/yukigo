@@ -2,7 +2,9 @@ import {
   classResolver,
   classSideResolver,
   bounded,
+  type CastHook,
   DivisionByZero,
+  numericCast,
   real,
   type InterpreterError,
   type LanguageDefinition,
@@ -10,8 +12,10 @@ import {
   type RuntimeContext,
   type YuValue,
 } from "yukigo";
+import { SimpleType } from "yukigo-ast";
 import { YukigoJavaParser } from "./index.js";
 import { javaNatives } from "./natives/index.js";
+import { checkCast } from "./natives/objects.js";
 import { javaException, javaThrow } from "./natives/support.js";
 
 // Created on first use: index.ts re-exports this module, so the class is not
@@ -43,6 +47,17 @@ const methodResolvers: MethodResolver[] = [
   classSideResolver(),
   nullPointerResolver(),
 ];
+
+const PRIMITIVES = new Set(["int", "long", "short", "byte", "char", "float", "double", "boolean"]);
+
+/** Java's primitive casts: `(int) 1e20` saturates, and `(char)` makes a char. */
+const primitiveCast = numericCast({ saturate: true, charType: "char" });
+
+/** A cast to a primitive type converts the value; to a reference type, it checks it. */
+const javaCast: CastHook = (value, type, ctx) => {
+  const name = type instanceof SimpleType ? type.value : "Object";
+  return PRIMITIVES.has(name) ? primitiveCast(value, type, ctx) : checkCast(value, name, ctx);
+};
 
 /** The errors of the core with an exception of their own: when each applies, its class and its message. */
 const specificExceptions: Array<[(error: InterpreterError) => boolean, string, (error: InterpreterError) => string]> = [
@@ -91,6 +106,7 @@ export const java: LanguageDefinition = {
     // `==` on strings compares references; equal literals share one (core J5).
     values: {
       stringIdentity: "reference",
+      cast: javaCast,
       // Each primitive type is a domain; lowering widens operands, so `promotion` only orders mixed run-time values.
       numbers: {
         types: { byte: bounded(8), short: bounded(16), int: bounded(32), long: bounded(64), float: real({ single: true }), double: real() },
