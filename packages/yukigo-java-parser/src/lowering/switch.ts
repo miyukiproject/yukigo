@@ -20,6 +20,7 @@ import type { LoweringContext } from "./context.js";
 import { asNumber, typed, type Typed } from "./conversions.js";
 import { lowerExpr } from "./expression.js";
 import { lowerStatements } from "./statements.js";
+import { isNumeric, unbox } from "./types.js";
 
 interface Group {
   labels: Array<CaseLabel | DefaultLabel>;
@@ -76,12 +77,12 @@ const fallsThrough = (groups: Group[]): boolean =>
 const withoutBreak = (body: Stmt[]): Stmt[] => (body.at(-1)?.kind === "Break" ? body.slice(0, -1) : body);
 
 /**
- * Whether the selector matches one of the labels: by value for numbers and
- * chars, and with `equals` for strings, which Java compares by content in a
+ * Whether the selector matches one of the labels: by value (`Equal`, across
+ * numeric types) for numbers and chars, and with `equals` for strings, which Java compares by content in a
  * `switch` though `==` compares their references.
  */
 const matches = (selector: Typed, labels: CaseLabel[], ctx: LoweringContext): Expression => {
-  const test = selector.type.name === "String" ? "Equal" : "Same";
+  const test = selector.type.name === "String" || isNumeric(unbox(selector.type)) ? "Equal" : "Same";
   return labels
     .map((label): Expression => new ComparisonOperation(test, asNumber(selector), asNumber(lowerExpr(label.expression, ctx))))
     .reduce((a, b) => new LogicalBinaryOperation("Or", a, b));

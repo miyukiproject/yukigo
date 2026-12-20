@@ -3,6 +3,7 @@ import {
   type ExecutionCommand,
   isRuntimeClass,
   type NativeExtension,
+  type Raw,
   RaiseCommand,
   type RuntimeClass,
   type RuntimeContext,
@@ -64,6 +65,13 @@ export const javaException = (ctx: RuntimeContext, className: string, message: s
 
 export const javaThrow = (ctx: RuntimeContext, className: string, message: string): ExecutionCommand =>
   new RaiseCommand(javaException(ctx, className, message));
+
+/** A number of the Java type `type`, wrapped to its width. */
+export const typedNumber = (ctx: RuntimeContext, value: Raw, type: string): ExecutionCommand => step(ctx.number(value, type));
+
+/** A native that maps numbers to a `double`. */
+export const doubles = (f: (...values: number[]) => number): NativeExtension => (_self, args, ctx) =>
+  typedNumber(ctx, f(...args.map(numberOf)), "double");
 
 /** A native that maps numbers to a number. */
 export const numeric = (f: (...values: number[]) => number): NativeExtension => (_self, args) =>

@@ -16,6 +16,10 @@ import {
 } from "../capabilities.js";
 import { YuValue } from "../YuValue.js";
 
+/** Whether `a / b` stays an integer: an integral domain with `exactDivision`, and no remainder. */
+const exactly = (d: NumericDomain, a: Raw, b: Raw): boolean =>
+  d.integral && d.types.exactDivision && d.compare(b, 0) !== 0 && d.compare(d.remainder(a, b), 0) === 0;
+
 /** Two numbers read in their common domain: the domain and both raw values in it. */
 type Operands = [NumericDomain, Raw, Raw];
 
@@ -89,8 +93,13 @@ export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
     return new YuNumber(value, this.domain.integral ? this.domain.types.real : this.domain);
   }
 
+  /** A real rounded in its own type, or into the integer literal type under `roundToInteger`. */
   private rounding(round: (n: number) => number): ExecutionCommand {
-    return new StepCommand(this.domain.integral ? this : new YuNumber(round(this.value), this.domain));
+    if (this.domain.integral) {
+      return new StepCommand(this);
+    }
+    const { types } = this.domain;
+    return new StepCommand(new YuNumber(round(this.value), types.roundToInteger ? types.integer : this.domain));
   }
 
   public round(): ExecutionCommand {
@@ -121,10 +130,10 @@ export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
   public multiply(other: YuValue): ExecutionCommand {
     return this.binary(other, "multiply", (d, a, b) => new YuNumber(d.multiply(a, b), d));
   }
-  /** Real division: two integers divide into the language's real type. */
+  /** Real division: two integers divide into the language's real type, or into an integer under `exactDivision`. */
   public divide(other: YuValue): ExecutionCommand {
     return this.binary(other, "divide", (d, a, b) =>
-      new YuNumber(Number(a) / Number(b), d.integral ? d.types.real : d),
+      exactly(d, a, b) ? new YuNumber(d.quotient(a, b), d) : new YuNumber(Number(a) / Number(b), d.integral ? d.types.real : d),
     );
   }
   public quotient(other: YuValue): ExecutionCommand {

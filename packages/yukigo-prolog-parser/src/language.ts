@@ -1,4 +1,4 @@
-import type { LanguageDefinition } from "yukigo";
+import { type LanguageDefinition, real, unbounded } from "yukigo";
 import type { ArithmeticBinaryOperator, ArithmeticUnaryOperator } from "yukigo-ast";
 import { YukigoPrologParser } from "./index.js";
 import { NATIVE_PREDICATES } from "./natives.js";
@@ -14,6 +14,10 @@ const EVALUABLE: ReadonlyMap<string, ArithmeticBinaryOperator | ArithmeticUnaryO
   ["-/2", "Minus"],
   ["*/2", "Multiply"],
   ["//2", "Divide"],
+  ["///2", "Quotient"],
+  ["mod/2", "Modulo"],
+  ["rem/2", "Remainder"],
+  ["div/2", "FloorDivide"],
   ["-/1", "Negation"],
   ["abs/1", "Absolute"],
   ["sqrt/1", "Sqrt"],
@@ -40,5 +44,14 @@ export const prolog: LanguageDefinition = {
     mutability: true,
     // SWI-Prolog's policies: no occurs check, and an unknown predicate is an error.
     logic: { evaluable: EVALUABLE, occursCheck: false, unknownPredicate: "error" },
+    // Unbounded integers and double floats; `4 / 2` is the integer 2, as in SWI-Prolog.
+    values: {
+      numbers: {
+        types: { integer: unbounded(), float: real() },
+        literals: { integer: "integer", real: "float" },
+        exactDivision: true,
+        roundToInteger: true,
+      },
+    },
   },
 };

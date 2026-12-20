@@ -9,7 +9,7 @@ import type { Increment, Unary } from "../parser/syntax.js";
 import { arithmetic, negate } from "./arithmetic.js";
 import { num, sym } from "./builders.js";
 import type { LoweringContext } from "./context.js";
-import { asNumber, castPrimitive, typed, type Typed } from "./conversions.js";
+import { castPrimitive, typed, type Typed, widen } from "./conversions.js";
 import { lowerExpr } from "./expression.js";
 import { placeOf } from "./places.js";
 import { promoteUnary, T, unbox } from "./types.js";
@@ -20,11 +20,11 @@ export const lowerUnary = (node: Unary, ctx: LoweringContext): Typed => {
     case "-":
       return negate(value);
     case "+":
-      return typed(asNumber(value), promoteUnary(value.type));
+      return typed(widen(value, promoteUnary(value.type)), promoteUnary(value.type));
     case "!":
       return typed(new LogicalUnaryOperation("Negation", value.node), T.boolean);
     case "~":
-      return typed(new BitwiseUnaryOperation("BitwiseNot", asNumber(value)), promoteUnary(value.type));
+      return typed(new BitwiseUnaryOperation("BitwiseNot", widen(value, promoteUnary(value.type))), promoteUnary(value.type));
   }
 };
 

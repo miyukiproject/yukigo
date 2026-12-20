@@ -9,6 +9,7 @@ import {
   ListTerm,
   type LogicTerm,
   type NativeExtension,
+  type RuntimeContext,
   StepCommand,
   VariableTerm,
   YuArray,
@@ -21,7 +22,7 @@ import {
 import { Equation, NativeBody, Rule, SymbolPrimitive, VariablePattern } from "yukigo-ast";
 
 type Solution = YuValue[];
-type NativePredicate = (args: LogicTerm[]) => Solution[];
+type NativePredicate = (args: LogicTerm[], ctx: RuntimeContext) => Solution[];
 
 const atom = (name: string): YuAtom => new YuAtom(name);
 const list = (values: YuValue[]): YuArray => new YuArray(values);
@@ -61,7 +62,7 @@ const elementsOf = (term: LogicTerm): LogicTerm[] | undefined => {
 /** Holds once, binding nothing, if `holds`. */
 const test = (holds: boolean, args: LogicTerm[]): Solution[] => (holds ? [args] : []);
 
-const atomLength: NativePredicate = ([a]) => [[a, new YuNumber(needText(a, "atom_length/2").length)]];
+const atomLength: NativePredicate = ([a], ctx) => [[a, ctx.number(needText(a, "atom_length/2").length)]];
 
 const atomChars: NativePredicate = ([a, chars]) => {
   if (!isVariable(a)) {
@@ -83,23 +84,31 @@ const atomConcat: NativePredicate = ([a, b, whole]) => {
   return [...Array(text.length + 1).keys()].map((i) => [atom(text.slice(0, i)), atom(text.slice(i)), whole]);
 };
 
-const atomNumber: NativePredicate = ([a, n]) => {
+const atomNumber: NativePredicate = ([a, n], ctx) => {
   if (isVariable(a)) {
     return [[atom(needText(n, "atom_number/2")), n]];
   }
   const text = needText(a, "atom_number/2");
   const number = Number(text);
-  return text.trim() === "" || Number.isNaN(number) ? [] : [[a, new YuNumber(number)]];
+  const type = /[.eE]/.test(text) ? "float" : "integer";
+  return text.trim() === "" || Number.isNaN(number) ? [] : [[a, ctx.number(number, type)]];
 };
 
 const constantOf = (term: LogicTerm): YuValue | undefined =>
   term instanceof ConstantTerm ? term.value : undefined;
+
+const numberOf = (term: LogicTerm): YuNumber | undefined => {
+  const value = constantOf(term);
+  return value instanceof YuNumber ? value : undefined;
+};
 
 const PREDICATES: ReadonlyMap<string, NativePredicate> = new Map<string, NativePredicate>([
   ["var/1", (args) => test(isVariable(args[0]), args)],
   ["nonvar/1", (args) => test(!isVariable(args[0]), args)],
   ["atom/1", (args) => test(constantOf(args[0]) instanceof YuAtom, args)],
   ["number/1", (args) => test(constantOf(args[0]) instanceof YuNumber, args)],
+  ["integer/1", (args) => test(numberOf(args[0])?.domain.integral === true, args)],
+  ["float/1", (args) => test(numberOf(args[0])?.domain.integral === false, args)],
   ["is_list/1", (args) => test(elementsOf(args[0]) !== undefined, args)],
   ["atom_length/2", atomLength],
   ["atom_chars/2", atomChars],
@@ -110,9 +119,9 @@ const PREDICATES: ReadonlyMap<string, NativePredicate> = new Map<string, NativeP
 /** A native predicate as a `NativeExtension`: an error it throws is raised as a Prolog error. */
 const asNative =
   (predicate: NativePredicate): NativeExtension =>
-  (_self, args) => {
+  (_self, args, ctx) => {
     try {
-      return new StepCommand(list(predicate(args as LogicTerm[]).map(list)));
+      return new StepCommand(list(predicate(args as LogicTerm[], ctx).map(list)));
     } catch (thrown) {
       return raise(error("Prolog", (thrown as Error).message));
     }

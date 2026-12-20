@@ -215,9 +215,9 @@ snd (_,y) = y
 between :: Ord a => a -> a -> a -> Bool
 between m n p | n >= m && n <= p = True | otherwise = False
 truncate :: (Num a, Integral b) => a -> b
-truncate x = quot x 1
+truncate x = primTruncate x
 floor :: (Num a, Integral b) => a -> b
-floor x = div x 1
+floor x = primFloor x
 negate :: Num a => a -> a
 negate n = 0 - n
 ceiling :: (Num a, Integral b) => a -> b

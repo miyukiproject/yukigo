@@ -30,7 +30,7 @@ export const PrologLexerConfig = {
   queryOp: "?-",
   cut: "!",
   comparisonOp: /@<|@=<|@>=|@>|<|=<|>=|>|=@=|\\=@=|=:=|=\\=|==|\\==|\\=|=/,
-  op: /\+|-|\*|\/|\/\/|~|\^|\?|\$|''|\.\./,
+  op: /\/\/|\+|-|\*|\/|~|\^|\?|\$|''|\.\./,
   variable: /[A-Z][a-zA-Z0-9_\u00C0-\u00FF]*/,
   atom: {
     match: /[a-z][a-zA-Z0-9_\u00C0-\u00FF]*/,

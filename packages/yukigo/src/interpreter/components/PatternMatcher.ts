@@ -230,7 +230,9 @@ export class PatternMatcher {
     if (targetType instanceof ListType) {
       return LIST_KINDS.has(actualType);
     }
-    return targetType instanceof SimpleType && (targetType.value === actualType || this.belongsTo(targetType.value));
+    // A type pattern names the value's type or its kind: `Number` matches a number of any numeric type.
+    const named = (name: string): boolean => name === actualType || name === this.value.kind || this.belongsTo(name);
+    return targetType instanceof SimpleType && named(targetType.value);
   }
 
   private resolveCons(val: YuValue): ExecutionCommand {

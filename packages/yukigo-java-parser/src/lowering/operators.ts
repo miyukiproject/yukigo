@@ -13,9 +13,9 @@ import type { Binary } from "../parser/syntax.js";
 import { arithmetic, bitwise, isArithmetic, isBitwise } from "./arithmetic.js";
 import { intrinsic } from "./builders.js";
 import { JavaUnsupported, type LoweringContext } from "./context.js";
-import { asNumber, asString, typed, type Typed } from "./conversions.js";
+import { asNumber, asString, typed, type Typed, widen } from "./conversions.js";
 import { lowerExpr } from "./expression.js";
-import { isArray, isNumeric, isString, T } from "./types.js";
+import { isArray, isNumeric, isString, promote, T } from "./types.js";
 
 const comparisons: Readonly<Record<string, ComparisonOperatorType>> = {
   "<": "LessThan",
@@ -31,9 +31,9 @@ const plus = (left: Typed, right: Typed): Typed =>
     : arithmetic("+", left, right);
 
 /**
- * `==` and `!=`: numbers (and chars) by value, other values by identity. The
- * core's `Same` compares strings by value, which Java does only for interned
- * strings, and arrays by contents, so arrays use an intrinsic.
+ * `==` and `!=`: numbers (and chars) by value, in their promoted type, with
+ * the core's `Equal`; other values by identity with `Same`, and arrays, which
+ * `Same` compares by contents, with an intrinsic.
  */
 const identity = (op: string, left: Typed, right: Typed): Typed => {
   const same = sameness(left, right);
@@ -41,12 +41,18 @@ const identity = (op: string, left: Typed, right: Typed): Typed => {
 };
 
 const sameness = (left: Typed, right: Typed): Expression => {
-  const [l, r] = isNumeric(left.type) && isNumeric(right.type) ? [asNumber(left), asNumber(right)] : [left.node, right.node];
-  return isArray(left.type) || isArray(right.type) ? intrinsic("refEq", l, r) : new ComparisonOperation("Same", l, r);
+  if (isNumeric(left.type) && isNumeric(right.type)) {
+    const type = promote(left.type, right.type);
+    return new ComparisonOperation("Equal", widen(left, type), widen(right, type));
+  }
+  return isArray(left.type) || isArray(right.type) ? intrinsic("refEq", left.node, right.node) : new ComparisonOperation("Same", left.node, right.node);
 };
 
-const relational = (op: string, left: Typed, right: Typed): Typed =>
-  typed(new ComparisonOperation(comparisons[op], asNumber(left), asNumber(right)), T.boolean);
+const relational = (op: string, left: Typed, right: Typed): Typed => {
+  const type = isNumeric(left.type) && isNumeric(right.type) ? promote(left.type, right.type) : undefined;
+  const [l, r] = type === undefined ? [asNumber(left), asNumber(right)] : [widen(left, type), widen(right, type)];
+  return typed(new ComparisonOperation(comparisons[op], l, r), T.boolean);
+};
 
 const logical = (op: string, left: Typed, right: Typed): Typed =>
   typed(new LogicalBinaryOperation(op === "&&" ? "And" : "Or", left.node, right.node), T.boolean);

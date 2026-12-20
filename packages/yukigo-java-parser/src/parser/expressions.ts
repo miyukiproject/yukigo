@@ -7,6 +7,8 @@ export interface Literal extends Located {
   kind: "Literal";
   type: LiteralType;
   value: number | string | boolean | null;
+  /** An integer literal's exact digits, for `long`s past 2^53. */
+  text?: string;
 }
 export interface Name extends Located {
   kind: "Name";

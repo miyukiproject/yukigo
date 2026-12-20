@@ -49,6 +49,15 @@ const asSequence = (d) => {
     return new Sequence([d]);
 };
 
+// A number literal: a float when written with a point or an exponent, an
+// integer otherwise, with its digits kept for integers past 2^53.
+const numberLiteral = (text, negative = false) => {
+    const signed = negative ? "-" + text : text;
+    const real = /^[0-9]+[.eE]/.test(text);
+    const big = /^-?[0-9]+$/.test(signed) && !Number.isSafeInteger(Number(signed));
+    return new NumberPrimitive(Number(signed), undefined, big ? { real, text: signed } : { real });
+};
+
 // A term built by an operator: `1 + 2` in a term position is the term +(1, 2).
 const operatorTerm = (name, args) => new FunctorExpression(new SymbolPrimitive(name), args);
 
@@ -159,15 +168,19 @@ term_add ->
 term_mul ->
     term_mul _ "*" _ term_primary {% (d) => operatorTerm("*", [d[0], d[4]]) %}
     | term_mul _ "/" _ term_primary {% (d) => operatorTerm("/", [d[0], d[4]]) %}
+    | term_mul _ "//" _ term_primary {% (d) => operatorTerm("//", [d[0], d[4]]) %}
+    | term_mul _ "mod" _ term_primary {% (d) => operatorTerm("mod", [d[0], d[4]]) %}
+    | term_mul _ "rem" _ term_primary {% (d) => operatorTerm("rem", [d[0], d[4]]) %}
+    | term_mul _ "div" _ term_primary {% (d) => operatorTerm("div", [d[0], d[4]]) %}
     | term_primary {% id %}
 
 term_primary ->
     variable {% id %}
     | %wildcard {% () => new WildcardPattern() %}
     | atom_literal {% id %}
-    | %number {% (d) => new NumberPrimitive(Number(d[0].value)) %}
+    | %number {% (d) => numberLiteral(d[0].value) %}
     | %string {% (d) => new StringPrimitive(d[0].value) %}
-    | "-" _ %number {% (d) => new NumberPrimitive(-Number(d[2].value)) %}
+    | "-" _ %number {% (d) => numberLiteral(d[2].value, true) %}
     | "-" _ term_primary {% (d, l, reject) => d[2] instanceof NumberPrimitive ? reject : operatorTerm("-", [d[2]]) %}
     | strict_atom term_arguments {% (d) => new FunctorExpression(d[0], d[1]) %}
     | "[" _ term_list:? _ "]" {% (d) => new ListPrimitive(d[2] || []) %}
@@ -186,6 +199,10 @@ addition ->
 multiplication ->
     multiplication _ "*" _ primary {% (d) => new ArithmeticBinaryOperation("Multiply", d[0], d[4]) %}
     | multiplication _ "/" _ primary {% (d) => new ArithmeticBinaryOperation("Divide", d[0], d[4]) %}
+    | multiplication _ "//" _ primary {% (d) => new ArithmeticBinaryOperation("Quotient", d[0], d[4]) %}
+    | multiplication _ "mod" _ primary {% (d) => new ArithmeticBinaryOperation("Modulo", d[0], d[4]) %}
+    | multiplication _ "rem" _ primary {% (d) => new ArithmeticBinaryOperation("Remainder", d[0], d[4]) %}
+    | multiplication _ "div" _ primary {% (d) => new ArithmeticBinaryOperation("FloorDivide", d[0], d[4]) %}
     | primary {% id %}
 
 primary -> 
@@ -268,14 +285,14 @@ any_atom -> strict_atom {% id %}
 
 arithmetic_literal -> 
     atom_literal {% id %}
-    | %number {% (d) => new NumberPrimitive(Number(d[0].value)) %}
+    | %number {% (d) => numberLiteral(d[0].value) %}
     | %string {% (d) => new StringPrimitive(d[0].value) %}
 
 structural_literal -> 
     atom_literal {% id %}
     | %primitiveOperator {% (d) => new AtomPrimitive(d[0].value) %}
     | (%op | %comparisonOp) {% (d) => new AtomPrimitive(d[0][0].value) %}
-    | %number {% (d) => new NumberPrimitive(Number(d[0].value)) %}
+    | %number {% (d) => numberLiteral(d[0].value) %}
     | %string {% (d) => new StringPrimitive(d[0].value) %}
 
 arithmetic_comparison_op ->

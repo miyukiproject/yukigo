@@ -12,6 +12,10 @@ export interface NumbersConfig {
   literals: { integer: string; real: string };
   /** Widest first: two operands of different types become the earlier one. Unset: the wider by kind. */
   promotion?: string[];
+  /** `/` on two integers that divide exactly answers an integer (Prolog's `4 / 2` is `2`). */
+  exactDivision?: boolean;
+  /** `Round`, `Floor` and `Ceil` of a real answer the integer literal type (Prolog's `round/1`, Haskell's `round`). */
+  roundToInteger?: boolean;
 }
 
 /** Without `values.numbers`: one real type, `Number`, as before domains. */
@@ -23,15 +27,27 @@ export class NumericTypes {
   private readonly domains = new Map<string, NumericDomain>();
   public readonly integer: NumericDomain;
   public readonly real: NumericDomain;
-  private readonly promotion: readonly string[];
 
-  constructor(config: NumbersConfig = DEFAULT_CONFIG) {
+  constructor(private readonly config: NumbersConfig = DEFAULT_CONFIG) {
     for (const [name, spec] of Object.entries(config.types)) {
       this.domains.set(name, spec(name, this));
     }
     this.integer = this.get(config.literals.integer);
     this.real = this.get(config.literals.real);
-    this.promotion = config.promotion ?? [];
+  }
+
+  /** Whether `/` on two integers that divide exactly answers an integer. */
+  get exactDivision(): boolean {
+    return this.config.exactDivision ?? false;
+  }
+
+  /** Whether rounding a real answers an integer. */
+  get roundToInteger(): boolean {
+    return this.config.roundToInteger ?? false;
+  }
+
+  private get promotion(): readonly string[] {
+    return this.config.promotion ?? [];
   }
 
   /** The domain of a declared type. */

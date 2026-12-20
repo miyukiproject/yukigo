@@ -21,7 +21,8 @@ import type {
   UnionPattern,
   ApplicationPattern,
 } from "yukigo-ast";
-import { AtomPrimitive, ConsPattern, isPattern } from "yukigo-ast";
+import { AtomPrimitive, ConsPattern, isPattern, NumberPrimitive } from "yukigo-ast";
+import { literalNumber } from "../values/numbers.js";
 import {
   VariableTerm,
   ConstantTerm,
@@ -94,7 +95,7 @@ class PatternToTermVisitor implements PatternVisitor<LogicTerm> {
       return new ConstantTerm(new YuAtom(node.name.value));
     }
     const raw = node.name.value;
-    const wrapped = resolveLiteral(raw)
+    const wrapped = node.name instanceof NumberPrimitive ? this.translator.number(node.name) : resolveLiteral(raw);
 
     return new ConstantTerm(wrapped);
   }
@@ -312,6 +313,11 @@ export class LogicTranslator {
     const id = ++this.ctx.logicState!.variableCounter;
     this.ctx.logicState!.idToName.set(id, name);
     return id;
+  }
+
+  /** A number literal of the language's numeric types. */
+  public number(node: NumberPrimitive): YuNumber {
+    return literalNumber(node, this.ctx);
   }
 
   /** A fresh variable named `name`, with the language's occurs check policy. */

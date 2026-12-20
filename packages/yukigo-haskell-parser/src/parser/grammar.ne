@@ -86,6 +86,15 @@ function unescapeChar(body) {
   if (body.startsWith("\\u")) return String.fromCharCode(parseInt(body.slice(2), 16));
   return body.startsWith("\\") ? CHAR_ESCAPES[body[1]] ?? body : body;
 }
+
+// A number literal: a Double when written with a point or an exponent, an
+// Integer otherwise, with its digits kept past 2^53.
+const numberLiteral = (n) => {
+  const value = Number(n.value);
+  const real = /[.eE]/.test(n.value) && !/^0[xXoObB]/.test(n.value);
+  const big = !real && /^[0-9]+$/.test(n.value) && !Number.isSafeInteger(value);
+  return new NumberPrimitive(value, loc(n), big ? { real, text: n.value } : { real });
+};
 %}
 @lexer HSLexer
 
@@ -563,7 +572,7 @@ comparison_operator ->
     | ">=" {% (d) => "GreaterOrEqualThan" %}
 
 primitive -> 
-    %number {% ([n]) => new NumberPrimitive(Number(n.value), loc(n)) %}
+    %number {% ([n]) => numberLiteral(n) %}
     | %char {% ([c]) => new CharPrimitive(unescapeChar(c.value.slice(1, -1)), loc(c)) %}
     | %string {% ([s]) => {
         let val = s.value.slice(1, -1);

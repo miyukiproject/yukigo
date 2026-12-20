@@ -19,9 +19,9 @@ const shape = (term: LogicTerm): { functor: string; args: LogicTerm[] } | undefi
   return undefined;
 };
 
-/** Whether two constants are the same value: same kind and same text. */
+/** Whether two constants are the same value: same type (an integer is not a float) and same text. */
 const sameConstant = (a: ConstantTerm, b: ConstantTerm): boolean =>
-  a.value.kind === b.value.kind && a.value.toString() === b.value.toString();
+  a.value.getType() === b.value.getType() && a.value.toString() === b.value.toString();
 
 type Pairing = (x: VariableTerm, y: VariableTerm) => boolean;
 

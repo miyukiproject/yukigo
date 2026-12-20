@@ -1,6 +1,9 @@
 import {
   classResolver,
   classSideResolver,
+  bounded,
+  DivisionByZero,
+  real,
   type InterpreterError,
   type LanguageDefinition,
   type MethodResolver,
@@ -41,17 +44,23 @@ const methodResolvers: MethodResolver[] = [
   nullPointerResolver(),
 ];
 
+/** The errors of the core with an exception of their own: when each applies, its class and its message. */
+const specificExceptions: Array<[(error: InterpreterError) => boolean, string, (error: InterpreterError) => string]> = [
+  [(e) => e.context === "FieldAccess" && e.description === "Target is not an object", "NullPointerException", () => "Cannot read a field because the value is null"],
+  [(e) => e instanceof DivisionByZero, "ArithmeticException", () => "/ by zero"],
+  [(e) => e.context === "StackOverflow", "StackOverflowError", (e) => e.description],
+];
+
 /**
  * An error of the core is a `RuntimeException` with its message, so `catch`
  * handles it. A field of something that is not an object (`null.x`) is a
- * `NullPointerException`, and a call past `MAX_CALL_DEPTH` a `StackOverflowError`.
+ * `NullPointerException`, an integer division by zero an `ArithmeticException`,
+ * and a call past `MAX_CALL_DEPTH` a `StackOverflowError`.
  */
 const toJavaException = (error: InterpreterError, ctx: RuntimeContext): YuValue => {
-  if (error.context === "FieldAccess" && error.description === "Target is not an object") {
-    return javaException(ctx, "NullPointerException", "Cannot read a field because the value is null");
-  }
-  if (error.context === "StackOverflow") {
-    return javaException(ctx, "StackOverflowError", error.description);
+  const specific = specificExceptions.find(([applies]) => applies(error));
+  if (specific !== undefined) {
+    return javaException(ctx, specific[1], specific[2](error));
   }
   return javaException(ctx, "RuntimeException", error.message === "" ? String(error) : error.message);
 };
@@ -80,7 +89,15 @@ export const java: LanguageDefinition = {
     methodResolvers,
     maxCallDepth: MAX_CALL_DEPTH,
     // `==` on strings compares references; equal literals share one (core J5).
-    values: { stringIdentity: "reference" },
+    values: {
+      stringIdentity: "reference",
+      // Each primitive type is a domain; lowering widens operands, so `promotion` only orders mixed run-time values.
+      numbers: {
+        types: { byte: bounded(8), short: bounded(16), int: bounded(32), long: bounded(64), float: real({ single: true }), double: real() },
+        literals: { integer: "int", real: "double" },
+        promotion: ["double", "float", "long", "int", "short", "byte"],
+      },
+    },
     linearization: "superclass-first",
   },
   errors: { toLanguageValue: toJavaException },

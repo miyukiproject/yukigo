@@ -66,7 +66,8 @@ const isPlainText = (value: YuValue): value is YuString | YuChar | YuBoolean =>
 
 const scalarText = (value: YuValue): string => {
   if (value instanceof YuNumber) {
-    return Number.isInteger(value.value) ? String(value.value) : formatDouble(value.value);
+    // An integral type writes its exact digits; a `double` or `float` writes as Java does (`2.0`).
+    return value.domain.integral ? String(value.raw) : formatDouble(value.value);
   }
   if (isPlainText(value)) {
     return String(value.value);

@@ -1,6 +1,6 @@
 import { CharPrimitive, Self } from "yukigo-ast";
 import type { ClassLiteral, Lambda, Literal, This } from "../parser/syntax.js";
-import { bool, loc, nil, num, str } from "./builders.js";
+import { bool, loc, nil, str, typedNum } from "./builders.js";
 import { JavaUnsupported, type LoweringContext } from "./context.js";
 import { typed, type Typed } from "./conversions.js";
 import { T, typeRef } from "./types.js";
@@ -8,7 +8,7 @@ import { T, typeRef } from "./types.js";
 export const lowerLiteral = (literal: Literal): Typed => {
   const { value } = literal;
   if (typeof value === "number") {
-    return typed(num(value), typeRef(literal.type));
+    return typed(typedNum(value, literal.type, literal.text), typeRef(literal.type));
   }
   if (typeof value === "boolean") {
     return typed(bool(value), T.boolean);

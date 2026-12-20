@@ -61,7 +61,8 @@ const numberLiteral = (token, radix, prefix) => {
   const text = token.value.replace(/_/g, "");
   const isLong = /[lL]$/.test(text);
   const digits = text.replace(/[lL]$/, "").slice(prefix);
-  return { kind: "Literal", line: token.line, type: isLong ? "long" : "int", value: parseInt(digits, radix) };
+  const exact = BigInt((["", "0x", "0b"][[10, 16, 2].indexOf(radix)] ?? "") + digits).toString();
+  return { kind: "Literal", line: token.line, type: isLong ? "long" : "int", value: parseInt(digits, radix), text: exact };
 };
 const floatLiteral = (token) => {
   const text = token.value.replace(/_/g, "");

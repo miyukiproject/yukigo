@@ -135,9 +135,10 @@ export class ConstantTerm extends LogicTerm {
     super();
   }
 
+  /** Term identity (`==`): the same value, so `1 == 1.0` is false. */
   equals(other: YuValue): ExecutionCommand {
     if (!(other instanceof ConstantTerm)) return boolean(false);
-    return this.value.equals(other.value);
+    return this.value.isSame(other.value);
   }
   compare(other: YuValue): ExecutionCommand {
     if (!(other instanceof ConstantTerm))
@@ -162,8 +163,9 @@ export class ConstantTerm extends LogicTerm {
       env.set((r2 as VariableTerm).id, this);
       return boolean(true);
     }
+    // Constants unify when they are the same value: `1 = 1.0` fails, as `1 == 1.0` does.
     if (r2.logicTermType === "Constant") {
-      return this.value.equals((r2 as ConstantTerm).value);
+      return this.value.isSame((r2 as ConstantTerm).value);
     }
     return boolean(false);
   }

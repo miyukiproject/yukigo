@@ -1,7 +1,7 @@
 /** `Character`, `Number` and `Boolean`: chars are core chars, and boxed numbers are numbers. */
 import { YuBoolean, YuChar, YuNumber } from "yukigo";
 import { valueOf } from "./format.js";
-import { char, type Natives, number, numberOf, step, text, textOf, truth } from "./support.js";
+import { char, type Natives, number, numberOf, step, text, textOf, truth, typedNumber } from "./support.js";
 
 const test = (pattern: RegExp): Natives[string] => (_self, [c]) => truth(pattern.test(textOf(c)));
 
@@ -27,8 +27,8 @@ export const characterNatives: Natives = {
   "Number.equals/1": (self, [other]) => truth(sameNumber(self, other)),
   "Number.compareTo/1": (self, [other]) => number(Math.sign(numberOf(self) - numberOf(other))),
   "Number.intValue/0": (self) => number(Math.trunc(numberOf(self)) | 0),
-  "Number.longValue/0": (self) => number(Math.trunc(numberOf(self))),
-  "Number.doubleValue/0": (self) => step(self),
+  "Number.longValue/0": (self, _args, ctx) => typedNumber(ctx, self instanceof YuNumber && self.domain.integral ? self.raw : Math.trunc(numberOf(self)), "long"),
+  "Number.doubleValue/0": (self, _args, ctx) => typedNumber(ctx, numberOf(self), "double"),
   "Number.hashCode/0": (self) => number(Math.trunc(numberOf(self)) | 0),
   "Number.toString/0": (self, _args, ctx) => valueOf(self, ctx),
   "Boolean.equals/1": (self, [other]) => truth(other instanceof YuBoolean && (self as YuBoolean).value === other.value),

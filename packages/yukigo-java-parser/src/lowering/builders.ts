@@ -24,6 +24,13 @@ export const loc = (line?: number): SourceLocation | undefined =>
   line === undefined ? undefined : new SourceLocation(line, 0);
 
 export const num = (value: number): NumberPrimitive => new NumberPrimitive(value);
+
+/** A literal of a Java numeric type, with its digits when it is past 2^53. */
+export const typedNum = (value: number, type: string, text?: string): NumberPrimitive => {
+  const real = type === "double" || type === "float";
+  const big = !real && text !== undefined && !Number.isSafeInteger(value);
+  return new NumberPrimitive(value, undefined, big ? { numericType: type, real, text } : { numericType: type, real });
+};
 export const str = (value: string): StringPrimitive => new StringPrimitive(value);
 export const bool = (value: boolean): BooleanPrimitive => new BooleanPrimitive(value);
 export const nil = (): NilPrimitive => new NilPrimitive(null);
@@ -57,7 +64,7 @@ export const withSignature = <N extends { signature?: string }>(node: N, signatu
 /** The value a field or array element of `type` starts with. */
 export const defaultValue = (type: TypeRef): Expression => {
   const values = {
-    zero: () => num(0),
+    zero: () => typedNum(0, type.name),
     false: () => bool(false),
     char: () => new CharPrimitive("\u0000"),
     null: () => nil(),
