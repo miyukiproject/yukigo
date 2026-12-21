@@ -752,6 +752,21 @@ export class ObjectRuntime {
     return undefined;
   }
 
+  /**
+   * An operator the core's table does not accept on two values, as a message
+   * to a primitive left operand whose language understands its selector:
+   * Wollok's `[1] + [2]` runs lang.wlk's `Collection.+`. Undefined when the
+   * language has no such selector or method, so the core's error stands.
+   */
+  public sendPrimitiveOperator(operator: string, left: YuValue, right: YuValue): ExecutionCommand | undefined {
+    const selector = this.context.config.operatorSelectors?.[operator as RedefinableOperator];
+    if (selector === undefined || !isPlainValue(left)) {
+      return undefined;
+    }
+    const match = this.resolve({ receiver: left, selector, arity: 1 });
+    return match === undefined ? undefined : this.runResolved(left, match, selector, [right]);
+  }
+
   public dispatchPrimitive(
     receiver: YuValue,
     methodName: string,
@@ -770,6 +785,9 @@ export class ObjectRuntime {
     );
   }
 }
+
+/** A value that is neither an object nor a data value: a primitive, whose methods are its language's resolvers'. */
+const isPlainValue = (value: YuValue): boolean => !isRuntimeObject(value) && !(value instanceof YuData);
 
 /** The value bound to `name` in `env` or an enclosing frame, if any. */
 export const lookupIn = (env: EnvStack, name: string): YuValue | undefined => {

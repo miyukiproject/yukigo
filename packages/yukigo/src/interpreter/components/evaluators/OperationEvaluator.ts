@@ -167,6 +167,11 @@ const applyTable = <T extends YuValue>(
   }
 };
 
+/** Operands the core's table refuses: the language's method for the operator on a primitive, else a type mismatch. */
+const unaccepted = (evaluator: EvaluatorBase, node: BinaryOperation, name: string, [left, right]: [YuValue, YuValue]): ExecutionCommand =>
+  evaluator.context.objRuntime.sendPrimitiveOperator(node.operator, left, right) ??
+  new FailCommand(new InterpreterError(name, `Type mismatch: ${left.getType()}, ${right.getType()}`));
+
 const processBinary = <T extends YuValue>(
   evaluator: EvaluatorBase,
   node: BinaryOperation,
@@ -180,7 +185,7 @@ const processBinary = <T extends YuValue>(
       return decided;
     }
     if (!spec.accepts(left, right)) {
-      return new FailCommand(new InterpreterError(spec.name, `Type mismatch: ${left.getType()}, ${right.getType()}`));
+      return unaccepted(evaluator, node, spec.name, [left, right]);
     }
     return applyTable(spec, node.operator, left, right);
   });
