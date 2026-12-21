@@ -24,6 +24,8 @@ import {
   ListUnaryOperation,
   TupleExpression,
   TypeCast,
+  SetPrimitive,
+  MapPrimitive,
   CharPrimitive,
   LogicalBinaryOperation,
   type LogicalBinaryOperator,
@@ -303,6 +305,16 @@ export const CORE_FORMS: Record<string, Form> = {
     checkArity(args, form, 2);
     return new TypeCast(ctx.expression(args[1]), new SimpleType(symbol(args[0], "a type").value, []));
   },
+  "set-of": (args, _form, ctx) => new SetPrimitive(args.map((a) => ctx.expression(a))),
+  "map-of": (args, form, ctx) =>
+    new MapPrimitive(
+      args.map((entry): [Expression, Expression] => {
+        if (entry.kind !== "list" || entry.items.length !== 2) {
+          return fail("Expected a (key value) entry", form);
+        }
+        return [ctx.expression(entry.items[0]), ctx.expression(entry.items[1])];
+      }),
+    ),
   tuple: (args, _form, ctx) => new TupleExpression(args.map((a) => ctx.expression(a))),
   char: (args, form) => {
     checkArity(args, form, 1);

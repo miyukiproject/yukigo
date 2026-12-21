@@ -79,7 +79,8 @@ export class YuArray extends YuValue implements Sequence, Comparable {
 
   /** Element by element, against another array; anything else is different. */
   public equals(other: YuValue): ExecutionCommand {
-    if (!(other instanceof YuArray)) return boolean(false);
+    // A set is equal only to a set (`YuSet.equals`).
+    if (!(other instanceof YuArray) || (other.kind === "Set") !== (this.kind === "Set")) return boolean(false);
     const a = [...this];
     const b = [...other];
     if (a.length !== b.length) return boolean(false);

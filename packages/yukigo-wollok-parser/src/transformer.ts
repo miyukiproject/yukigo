@@ -229,13 +229,14 @@ export class WollokToYukigoTransformer {
     return new Yu.Assignment(identifier, expression, mapLocation(node));
   }
 
-  private visitNew(node: New): Yu.New {
-    const className = new Yu.SymbolPrimitive(
-      simpleName(node.instantiated.name),
-      mapLocation(node),
-    );
+  private visitNew(node: New): Yu.Expression {
+    const name = simpleName(node.instantiated.name);
     const args = (node.args || []).map((arg: any) => this.visit(arg));
-
+    // `new Set()` is an empty core set, as `#{}` is.
+    if (name === "Set" && args.length === 0) {
+      return new Yu.SetPrimitive([], mapLocation(node));
+    }
+    const className = new Yu.SymbolPrimitive(name, mapLocation(node));
     return new Yu.New(className, args, mapLocation(node));
   }
 
@@ -509,20 +510,22 @@ export class WollokToYukigoTransformer {
     return new Yu.Self(mapLocation(node));
   }
 
-  private visitLiteral(node: Literal): Yu.Primitive {
+  private visitLiteral(node: Literal): Yu.Primitive | Yu.SetPrimitive {
     const val = node.value;
     const loc = mapLocation(node);
 
-    if (isCollection(val))
-      return new Yu.ListPrimitive(
-        val[1].map((element) => this.visit(element)),
-        loc,
-      );
+    if (isCollection(val)) return this.visitCollection(val, loc);
     if (typeof val === "number") return new Yu.NumberPrimitive(val, loc);
     if (typeof val === "boolean") return new Yu.BooleanPrimitive(val, loc);
     if (val === null) return new Yu.NilPrimitive(null, loc);
 
     return new Yu.StringPrimitive(String(val), loc);
+  }
+
+  /** `#{...}` is a core set (C7); `[...]` a list. */
+  private visitCollection([type, items]: WollokList, loc: Yu.SourceLocation | undefined): Yu.ListPrimitive | Yu.SetPrimitive {
+    const elements: Yu.Expression[] = items.map((element): Yu.Expression => this.visit(element) as Yu.Expression);
+    return type.name === "wollok.lang.Set" ? new Yu.SetPrimitive(elements, loc) : new Yu.ListPrimitive(elements, loc);
   }
 
   /** A `program` is where `Interpreter.run` starts. */

@@ -51,6 +51,7 @@ const methodResolvers = [
     String: "String",
     Boolean: "Boolean",
     Array: "List",
+    Set: "Set",
   }),
   nativeResolver(primitiveNatives),
 ];

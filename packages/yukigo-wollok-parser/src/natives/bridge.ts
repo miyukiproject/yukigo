@@ -7,6 +7,7 @@ import {
   error,
   raise,
   YuArray,
+  YuSet,
   YuBoolean,
   YuNil,
   YuNumber,
@@ -114,6 +115,12 @@ class NativeContext {
   public *list(...items: unknown[]): Generator<never, WollokView> {
     const values = items.map((item) => this.toYukigo(item));
     return viewOf(new YuArray(values), this.ctx);
+  }
+
+  /** A set of items that are already distinct, as the upstream `Set.filter` builds one. */
+  public *set(...items: unknown[]): Generator<never, WollokView> {
+    const values = items.map((item) => this.toYukigo(item));
+    return viewOf(new YuSet(values), this.ctx);
   }
 
   // eslint-disable-next-line require-yield

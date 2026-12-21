@@ -16,8 +16,22 @@ import {
   YuArray,
   YuNumber,
   YuString,
+  YuSet,
+  YuMap,
+  type YuValue,
+  type ExecutionCommand,
+  error,
+  raise,
+  setAdd,
+  setHas,
+  setRemove,
+  mapGet,
+  mapPut,
+  mapRemove,
 } from "yukigo";
 import { ToyParser } from "./translator.js";
+
+const notA = (what: string, value: YuValue): ExecutionCommand => raise(error("toy", `Expected a ${what}, got ${value.toString()}`));
 
 /** Natives the toy's conformance fixtures declare with `native-fun` and `native-method`. */
 const NATIVES: ReadonlyMap<string, NativeExtension> = new Map<string, NativeExtension>([
@@ -32,6 +46,13 @@ const NATIVES: ReadonlyMap<string, NativeExtension> = new Map<string, NativeExte
   ["Box.size/0", () => new StepCommand(new YuString("size/0"))],
   ["Box.size/1", (_self, args) => new StepCommand(new YuString(`size/1 ${String(args[0].toJSON())}`))],
   ["Box.label", () => new StepCommand(new YuString("any arity"))],
+  ["set-add", (_self, [s, x], ctx) => (s instanceof YuSet ? setAdd(s, x, ctx) : notA("set", s))],
+  ["set-has", (_self, [s, x], ctx) => (s instanceof YuSet ? setHas(s, x, ctx) : notA("set", s))],
+  ["set-remove", (_self, [s, x], ctx) => (s instanceof YuSet ? setRemove(s, x, ctx) : notA("set", s))],
+  ["map-put", (_self, [m, k, v], ctx) => (m instanceof YuMap ? mapPut(m, k, v, ctx) : notA("map", m))],
+  ["map-get", (_self, [m, k], ctx) => (m instanceof YuMap ? mapGet(m, k, ctx) : notA("map", m))],
+  ["map-remove", (_self, [m, k], ctx) => (m instanceof YuMap ? mapRemove(m, k, ctx) : notA("map", m))],
+  ["map-keys", (_self, [m]) => (m instanceof YuMap ? new StepCommand(new YuArray([...m.keys])) : notA("map", m))],
   ["triple/1", (_self, args) => new StepCommand(new YuNumber(Number(args[0].toJSON()) * 3))],
   ["Number.negated", (self) => new StepCommand(new YuNumber(-Number(self.toJSON())))],
   // Native predicates: the solutions, each a list of the arguments' values.

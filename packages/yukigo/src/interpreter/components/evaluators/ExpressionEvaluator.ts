@@ -24,6 +24,9 @@ import {
   Send,
   SymbolPrimitive,
   TupleExpression,
+  SetPrimitive,
+  MapPrimitive,
+  type Expression,
   Return,
   Sequence,
   Super,
@@ -50,8 +53,10 @@ import {
   RuntimeClass,
   RuntimeFunction,
   RuntimeObject,
+  YuArray,
   YuTuple,
 } from "../../primitives/index.js";
+import { buildMap, buildSet } from "../values/collections.js";
 import { boolean, EnvStack, error, isTrue, raise } from "../../utils.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
 import { buildData, updateData } from "../dataTypes.js";
@@ -74,6 +79,30 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     extends Base
     implements Partial<ExpressionVisitor<ExecutionCommand>>
   {
+    /** A set of the elements' values, without duplicates under `Equal` */
+    visitSetPrimitive(node: SetPrimitive): ExecutionCommand {
+      return new BindCommand(this.evaluateAll(node.elements), (values) => buildSet((values as YuArray).items, this.context));
+    }
+    /** A map of the entries' values, a repeated key keeping its last value */
+    visitMapPrimitive(node: MapPrimitive): ExecutionCommand {
+      return new BindCommand(this.evaluateAll(node.entries.flat()), (values) => {
+        const items = (values as YuArray).items;
+        const entries = node.entries.map((_, i): [YuValue, YuValue] => [items[2 * i], items[2 * i + 1]]);
+        return buildMap(entries, this.context);
+      });
+    }
+    /** The values of `nodes`, evaluated in order, as a list. */
+    evaluateAll(nodes: Expression[]): ExecutionCommand {
+      const results: YuValue[] = [];
+      const next = (index: number): ExecutionCommand =>
+        index >= nodes.length
+          ? new StepCommand(new YuArray(results))
+          : new BindCommand(this.evaluate(nodes[index]), (value) => {
+              results.push(value);
+              return next(index + 1);
+            });
+      return next(0);
+    }
     visitTupleExpr(node: TupleExpression): ExecutionCommand {
       const results: YuValue[] = [];
       const evaluateNext = (index: number): ExecutionCommand => {

@@ -13,7 +13,9 @@ import type { TypeCast } from "../types.js";
 import type {
   ConsExpression,
   ListComprehension,
+  MapPrimitive,
   RangeExpression,
+  SetPrimitive,
   TupleExpression,
 } from "./collections.js";
 import type { DataExpression, RecordUpdate } from "./data.js";
@@ -23,6 +25,8 @@ export type Expression =
   | Primitive
   | Operation
   | TupleExpression
+  | SetPrimitive
+  | MapPrimitive
   | Print
   | Otherwise
   | ConsExpression

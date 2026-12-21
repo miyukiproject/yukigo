@@ -8,6 +8,9 @@ import {
 import { RuntimeFunction } from "../primitives/entities/RuntimeFunction.js";
 import { compareData, equalData, YuData } from "../primitives/entities/YuData.js";
 import { RuntimeContext } from "./RuntimeContext.js";
+import { YuMap } from "../primitives/collections/YuMap.js";
+import { YuSet } from "../primitives/collections/YuSet.js";
+import { collectionsEqual } from "./values/collections.js";
 
 /** The kind of sequence a value is, for `sequenceEquality: "by-kind"`: arrays and lazy lists are both lists. */
 const sequenceKind = (value: YuValue): "string" | "tuple" | "list" =>
@@ -17,6 +20,8 @@ const sequenceKind = (value: YuValue): "string" | "tuple" | "list" =>
  * Utility to perform deep equality checks between YuValues,
  * including lazy sequences, using polymorphic capabilities.
  */
+const isCollection = (value: YuValue): value is YuSet | YuMap => value instanceof YuSet || value instanceof YuMap;
+
 export class EqualityComparer {
   /**
    * Performs a deep equality check between two values.
@@ -59,6 +64,11 @@ export class EqualityComparer {
       return a.sameConstructor(b)
         ? equalData(a, b, (x, y) => this.compare(x, y, ctx))
         : boolean(false);
+    }
+
+    // Sets and maps are equal only to their own kind, in any order
+    if (isCollection(a) || isCollection(b)) {
+      return isCollection(a) && ctx !== undefined ? collectionsEqual(a, b, ctx) : a.equals(b);
     }
 
     const seqA = a.asSequence;

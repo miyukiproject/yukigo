@@ -37,12 +37,13 @@ export class YukigoWollokParser implements YukigoParser {
   public parse(code: string): AST {
     let cleanedCode = expandFixtures(code)
       .replace(/\r\n/g, "\n")
-      .replace(/\r/g, "\n")
-      .replace(/#\s*\{\s*\}/g, "[]");
+      .replace(/\r/g, "\n");
 
+    // A top-level `const x = new C(...)` of a solution is a named object; a
+    // field of that shape inside an object or class, which is indented, stays.
     if (!cleanedCode.includes("describe ") && !cleanedCode.includes("test ")) {
       cleanedCode = cleanedCode.replace(
-        /const\s+(\w+)\s*=\s*new\s+(\w+)\((.*)\)/g,
+        /^const\s+(\w+)\s*=\s*new\s+(\w+)\((.*)\)/gm,
         "object $1 inherits $2($3) {}",
       );
     }

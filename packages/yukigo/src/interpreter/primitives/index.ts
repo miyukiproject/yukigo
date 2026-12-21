@@ -10,6 +10,8 @@ export { YuTuple } from "./sequences/YuTuple.js";
 export { YuChar } from "./scalars/YuChar.js";
 export { YuAtom } from "./scalars/YuAtom.js";
 export { YuString } from "./sequences/YuString.js";
+export { YuSet } from "./collections/YuSet.js";
+export { YuMap } from "./collections/YuMap.js";
 
 export * from "./entities/LazyList.js";
 export * from "./entities/LogicResult.js";
