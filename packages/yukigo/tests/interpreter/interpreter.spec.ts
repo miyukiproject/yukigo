@@ -40,11 +40,12 @@ import {
   LazyStepResult,
 } from "../../src/interpreter/primitives/index.js";
 import { InterpreterVisitor } from "../../src/interpreter/components/evaluators/index.js";
+import { bareLanguage } from "../bareLanguage.js";
 
 describe("Interpreter Spec", () => {
   let interpreter: Interpreter;
   beforeEach(() => {
-    interpreter = new Interpreter([]);
+    interpreter = new Interpreter(bareLanguage(), []);
   });
   it("Evaluates ArithmeticBinaryOperation", () => {
     assert.equal(
@@ -925,7 +926,7 @@ describe("Interpreter Spec", () => {
   });
   describe("Evaluates Application", () => {
     beforeEach(() => {
-      interpreter = new Interpreter([
+      interpreter = new Interpreter(bareLanguage(), [
         new Function(new SymbolPrimitive("f"), [
           new Equation(
             [new LiteralPattern(new NumberPrimitive(3))],
@@ -991,6 +992,7 @@ describe("Interpreter Spec", () => {
   describe("Evaluates Composition", () => {
     beforeEach(() => {
       interpreter = new Interpreter(
+        bareLanguage(),
         [
           new Function(new SymbolPrimitive("doble"), [
             new Equation(
@@ -1083,7 +1085,7 @@ describe("Interpreter Spec", () => {
       );
     });
     it("Evaluates [1..] lazily", () => {
-      interpreter = new Interpreter([], { lazyLoading: true });
+      interpreter = new Interpreter(bareLanguage({ evaluation: "lazy" }), []);
       const range = new RangeExpression(new NumberPrimitive(1));
       const evaluatedList = interpreter.evaluate(range);
       if (!isLazyList(evaluatedList))
@@ -1105,7 +1107,7 @@ describe("Interpreter Spec", () => {
         new Variable(new SymbolPrimitive("x"), new NumberPrimitive(5)),
         new Assignment(new SymbolPrimitive("x"), new NumberPrimitive(10)),
       ];
-      interpreter = new Interpreter(ast, { mutability: true });
+      interpreter = new Interpreter(bareLanguage({ mutability: true }), ast);
 
       // Should not throw
       assert.doesNotThrow(() => {
@@ -1117,7 +1119,7 @@ describe("Interpreter Spec", () => {
       const ast = [
         new Variable(new SymbolPrimitive("x"), new NumberPrimitive(5)),
       ];
-      interpreter = new Interpreter(ast, { mutability: false });
+      interpreter = new Interpreter(bareLanguage({ mutability: false }), ast);
 
       // Attempting reassignment should throw
       assert.throws(() => {
@@ -1131,7 +1133,7 @@ describe("Interpreter Spec", () => {
       const ast = [
         new Variable(new SymbolPrimitive("x"), new NumberPrimitive(5)),
       ];
-      interpreter = new Interpreter(ast, { mutability: false });
+      interpreter = new Interpreter(bareLanguage({ mutability: false }), ast);
 
       // Attempting assignment operation should throw
       assert.throws(() => {

@@ -7,11 +7,9 @@ import { YukigoKernel } from "./components/kernel/index.js";
 import { EvalCommand } from "./components/kernel/commands.js";
 import { YuValue } from "./primitives/index.js";
 import { InterpreterError } from "./errors.js";
-import { InterpreterConfig } from "../utils/helpers.js";
 import { InterpreterVisitor } from "./components/evaluators/index.js";
 import {
   assemble,
-  isLanguageDefinition,
   type LanguageDefinition,
   type RunOptions,
 } from "../language/index.js";
@@ -63,24 +61,8 @@ export class Interpreter {
    * prelude before the program and runs with its semantics.
    * @param program The user's program, as the language's `syntax.parse` returns it.
    */
-  constructor(
-    language: LanguageDefinition,
-    program: AST,
-    options?: Partial<RunOptions>,
-  );
-  /**
-   * @deprecated Pass a `LanguageDefinition` instead.
-   * @param ast The whole program, prelude included.
-   */
-  constructor(ast: AST, config?: Partial<InterpreterConfig>);
-  constructor(
-    first: LanguageDefinition | AST,
-    second: AST | Partial<InterpreterConfig> = {},
-    options: Partial<RunOptions> = {},
-  ) {
-    const { ast, config } = isLanguageDefinition(first)
-      ? assemble(first, second as AST, options)
-      : { ast: first, config: second as Partial<InterpreterConfig> };
+  constructor(language: LanguageDefinition, program: AST, options: Partial<RunOptions> = {}) {
+    const { ast, config } = assemble(language, program, options);
     this.context = new RuntimeContext(config);
     const builder = new EnvBuilderVisitor(this.context);
     builder.build(ast);

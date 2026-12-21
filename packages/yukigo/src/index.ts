@@ -6,5 +6,6 @@ export type * from "./utils/values.js";
 export * from "./interpreter/components/values/domains.js";
 export * from "./interpreter/components/values/casts.js";
 export * from "./interpreter/components/values/collections.js";
+export * from "./interpreter/components/values/display.js";
 export * from "./interpreter/components/values/numericTypes.js";
 export * from "./language/index.js";

@@ -34,13 +34,12 @@ export class YuSet extends YuArray {
     return next(0);
   }
 
-  public override toString(seen = new Set<YuValue>()): string {
-    if (seen.has(this)) {
-      return "#{...}";
-    }
-    seen.add(this);
-    const text = `#{${this.items.map((item) => item.toString(seen)).join(", ")}}`;
-    seen.delete(this);
-    return text;
+  public override write(show: (value: YuValue) => string): string {
+    return `#{${this.items.map(show).join(", ")}}`;
   }
+
+  public override cycleText(): string {
+    return "#{...}";
+  }
+
 }

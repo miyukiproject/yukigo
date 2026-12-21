@@ -54,8 +54,10 @@ export interface LanguageSemantics {
    */
   implicitSelf?: boolean;
   /**
-   * How a value is written as text, as `Print` writes it (Python `None`,
-   * Haskell `True`). Default: the value's own `toString`.
+   * How a value is written as text, as `Print` and `+` with a string write it
+   * (Python `None`, Haskell `True`): its text, or undefined to leave the value
+   * to the core, which writes lists, sets and the rest through it again.
+   * Default: the core's text for every value.
    */
   display?: Display;
   /** How the language's logic programs behave. Default: see `LogicSemantics`. */
@@ -128,11 +130,6 @@ export class UnsupportedLanguage extends Error {
     this.name = "UnsupportedLanguage";
   }
 }
-
-/** Tells a definition from a plain AST, for the constructors that take either. */
-export const isLanguageDefinition = (
-  value: LanguageDefinition | AST,
-): value is LanguageDefinition => !Array.isArray(value);
 
 const errorHook = (language: LanguageDefinition): YukigoHook[] => {
   const errors = language.errors;

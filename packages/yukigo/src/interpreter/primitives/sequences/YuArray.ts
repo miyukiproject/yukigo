@@ -120,10 +120,20 @@ export class YuArray extends YuValue implements Sequence, Comparable {
     return result;
   }
 
+  /** Its text, each element written by `show`. */
+  public write(show: (value: YuValue) => string): string {
+    return `[${[...this].map(show).join(", ")}]`;
+  }
+
+  /** Its text when it is met again inside itself. */
+  public cycleText(): string {
+    return "[Circular]";
+  }
+
   public toString(seen = new Set<YuValue>()): string {
-    if (seen.has(this)) return "[Circular]";
+    if (seen.has(this)) return this.cycleText();
     seen.add(this);
-    const result = `[${[...this].map((i) => i.toString(seen)).join(", ")}]`;
+    const result = this.write((i) => i.toString(seen));
     seen.delete(this);
     return result;
   }

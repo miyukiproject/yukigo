@@ -34,7 +34,7 @@ import {
 import { evaluateTry } from "./tryStatement.js";
 import { assign } from "./assignment.js";
 import { EqualityComparer } from "../EqualityComparer.js";
-import { displayText } from "../values/crossKind.js";
+import { displayText } from "../values/display.js";
 import {
   evaluateBreak,
   evaluateContinue,

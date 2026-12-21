@@ -8,12 +8,8 @@ import { YuChar, YuString, type YuValue } from "../../primitives/index.js";
 import { raise } from "../../utils.js";
 import { type ExecutionCommand, StepCommand } from "../kernel/commands.js";
 import type { RuntimeContext } from "../RuntimeContext.js";
+import { displayText } from "./display.js";
 
-/** How the language writes a value: its `display` hook, else the value's own text. */
-export const displayText = (value: YuValue, ctx: RuntimeContext): string => {
-  const { display } = ctx.config;
-  return display === undefined ? value.toString() : display(value, ctx);
-};
 
 const isText = (value: YuValue): boolean => value instanceof YuString || value instanceof YuChar;
 

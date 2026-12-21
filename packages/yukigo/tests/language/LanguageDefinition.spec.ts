@@ -12,7 +12,6 @@ import {
 } from "yukigo-ast";
 import {
   assemble,
-  isLanguageDefinition,
   type LanguageDefinition,
   UnsupportedLanguage,
 } from "../../src/language/index.js";
@@ -75,11 +74,6 @@ describe("Language definitions", () => {
     const first = config.hooks?.[0].onInterpreterError?.(error, undefined as never);
     expect(first).to.equal(mapped);
     expect(config.hooks).to.have.lengthOf(2);
-  });
-
-  it("tells a definition from an AST", () => {
-    expect(isLanguageDefinition(language())).to.equal(true);
-    expect(isLanguageDefinition([])).to.equal(false);
   });
 
   it("lets the Interpreter run a program in a language", () => {

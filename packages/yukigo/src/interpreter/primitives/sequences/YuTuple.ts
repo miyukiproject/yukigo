@@ -1,3 +1,4 @@
+import type { YuValue } from "../YuValue.js";
 import { YuArray } from "./YuArray.js";
 
 /**
@@ -7,4 +8,12 @@ import { YuArray } from "./YuArray.js";
  */
 export class YuTuple extends YuArray {
   public override readonly kind: string = "Tuple";
+
+  public override write(show: (value: YuValue) => string): string {
+    return `(${[...this].map(show).join(", ")})`;
+  }
+
+  public override cycleText(): string {
+    return "(...)";
+  }
 }

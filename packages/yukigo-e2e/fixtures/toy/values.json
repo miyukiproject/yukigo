@@ -367,5 +367,28 @@
   "extra": null,
   "test": "(test \"a key gives its value\" (assert-equals 31 (call map-get (call ages) \"ana\")))\n(test \"a missing key gives nil\" (assert-equals nil (call map-get (call ages) \"dora\")))\n(test \"keys in insertion order\" (assert-equals (list \"ana\" \"beto\" \"caro\") (call map-keys (call ages))))\n(test \"a map displays its entries\" (assert-equals \"{ana -> 31, beto -> 25, caro -> 40}\" (+ \"\" (call ages))))\n(test \"a repeated key in a literal keeps the last value\" (assert-equals \"b\" (call map-get (map-of (1 \"a\") (1 \"b\")) 1)))\n(test \"list keys compare by structure\" (assert-equals \"x\" (call map-get (map-of ((list 1 2) \"x\")) (list 1 2))))\n(test \"removing a key\" (assert-equals (list \"ana\" \"caro\") (call map-keys (call fewer))))\n(test \"maps with the same entries are equal in any order\" (assert-true (== (map-of (1 \"a\") (2 \"b\")) (map-of (2 \"b\") (1 \"a\")))))\n(test \"maps with another value are not\" (assert-true (!= (map-of (1 \"a\")) (map-of (1 \"b\")))))\n",
   "expectations": []
+ },
+ {
+  "id": 111,
+  "guideId": 29,
+  "lesson": "the core's display of nested values (C9)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "expectations": [],
+  "test": "(test \"a list writes its elements\" (assert-equals \"[nil, true]\" (+ \"\" (list nil true))))\n(test \"a tuple in parentheses\" (assert-equals \"(1, 2)\" (+ \"\" (tuple 1 2))))\n(test \"a set of lists\" (assert-equals \"#{[1, 2]}\" (+ \"\" (set-of (list 1 2)))))\n"
+ },
+ {
+  "id": 112,
+  "guideId": 29,
+  "lesson": "a partial display hook reaches nested values (C9)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "expectations": [],
+  "config": {
+   "display": "python"
+  },
+  "test": "(test \"nil\" (assert-equals \"None\" (+ \"\" nil)))\n(test \"inside a list\" (assert-equals \"[None, True]\" (+ \"\" (list nil true))))\n(test \"inside a set\" (assert-equals \"#{None}\" (+ \"\" (set-of nil))))\n(test \"inside a map\" (assert-equals \"{1 -> False}\" (+ \"\" (map-of (1 false)))))\n(test \"inside a tuple\" (assert-equals \"(None, 1)\" (+ \"\" (tuple nil 1))))\n(test \"nested lists\" (assert-equals \"[[None], 2]\" (+ \"\" (list (list nil) 2))))\n(test \"what the hook leaves stays the core's\" (assert-equals \"[1, a]\" (+ \"\" (list 1 \"a\"))))\n"
  }
 ]

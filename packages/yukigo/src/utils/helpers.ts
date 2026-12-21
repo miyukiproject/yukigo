@@ -44,8 +44,12 @@ export type RedefinableOperator =
   | ArithmeticBinaryOperator
   | ComparisonOperatorType;
 
-/** How a language writes a value as text. */
-export type Display = (value: YuValue, ctx: RuntimeContext) => string;
+/**
+ * How a language writes a value as text: the text of the values it writes its
+ * own way, and undefined for the rest, which the core writes. `show` writes a
+ * nested value the same way, the language first.
+ */
+export type Display = (value: YuValue, show: (value: YuValue) => string) => string | undefined;
 
 /** How a language's logic programs behave. */
 export interface LogicSemantics {

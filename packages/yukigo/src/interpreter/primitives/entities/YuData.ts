@@ -95,17 +95,23 @@ export class YuData extends YuValue {
   }
 
   /** `Name field...`, with a nested value that has fields in parentheses. */
+  /** Its text, each field written by `show`. */
+  public write(show: (value: YuValue) => string): string {
+    const fields = this.fields.map((field) => {
+      const text = show(field);
+      return field instanceof YuData && field.fields.length > 0 ? `(${text})` : text;
+    });
+    return [this.ctor.name, ...fields].join(" ");
+  }
+
   public toString(seen = new Set<YuValue>()): string {
     if (seen.has(this)) {
       return this.ctor.name;
     }
     seen.add(this);
-    const fields = this.fields.map((field) => {
-      const text = field.toString(seen);
-      return field instanceof YuData && field.fields.length > 0 ? `(${text})` : text;
-    });
+    const text = this.write((field) => field.toString(seen));
     seen.delete(this);
-    return [this.ctor.name, ...fields].join(" ");
+    return text;
   }
 }
 

@@ -54,13 +54,18 @@ export class YuMap extends YuValue {
     return this.keys.map((key, i) => [key.toJSON(), this.values[i].toJSON()]);
   }
 
+  /** Its text, each key and value written by `show`. */
+  public write(show: (value: YuValue) => string): string {
+    return `{${this.keys.map((key, i) => `${show(key)} -> ${show(this.values[i])}`).join(", ")}}`;
+  }
+
   public toString(seen = new Set<YuValue>()): string {
     if (seen.has(this)) {
       return "{...}";
     }
     seen.add(this);
-    const entries = this.keys.map((key, i) => `${key.toString(seen)} -> ${this.values[i].toString(seen)}`);
+    const text = this.write((value) => value.toString(seen));
     seen.delete(this);
-    return `{${entries.join(", ")}}`;
+    return text;
   }
 }

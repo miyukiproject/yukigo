@@ -21,6 +21,7 @@ import {
   Return,
 } from "yukigo-ast";
 import { Tester } from "../../src/tester/index.js";
+import { bareLanguage } from "../bareLanguage.js";
 
 describe("Tester class", () => {
   it("should run a simple passing test", () => {
@@ -34,7 +35,7 @@ describe("Tester class", () => {
       ]),
     );
 
-    const tester = new Tester([passingTest]);
+    const tester = new Tester(bareLanguage(), [passingTest]);
     const results = tester.test([passingTest]);
 
     expect(results).to.have.lengthOf(1);
@@ -53,7 +54,7 @@ describe("Tester class", () => {
       ]),
     );
 
-    const tester = new Tester([failingTest]);
+    const tester = new Tester(bareLanguage(), [failingTest]);
     const results = tester.test([failingTest]);
 
     expect(results).to.have.lengthOf(1);
@@ -87,7 +88,7 @@ describe("Tester class", () => {
       new Sequence([passingTest, failingTest]),
     );
 
-    const tester = new Tester([group]);
+    const tester = new Tester(bareLanguage(), [group]);
     const results = tester.test([group]);
 
     expect(results).to.have.lengthOf(1);
@@ -122,7 +123,7 @@ describe("Tester class", () => {
       new Sequence([setup, checkX]),
     );
 
-    const tester = new Tester([group]);
+    const tester = new Tester(bareLanguage(), [group]);
     const results = tester.test([group]);
 
     expect(results[0].children).to.have.lengthOf(1);
@@ -148,7 +149,7 @@ describe("Tester class", () => {
       ]),
     );
 
-    const tester = new Tester([errorTest]);
+    const tester = new Tester(bareLanguage(), [errorTest]);
     const results = tester.test([errorTest]);
     expect(results[0].status).to.equal("error");
     expect(results[0].message).to.contain("Type mismatch");

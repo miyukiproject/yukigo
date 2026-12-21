@@ -81,6 +81,8 @@ export const ExerciseFixtureSchema = z.object({
       truthy: z.enum(["c"]),
       /** `values.cast` as the core's `numericCast` with these options. */
       casts: z.object({ saturate: z.boolean().optional(), charType: z.string().optional() }),
+      /** The language's `display`: `"python"` writes nil as `None` and booleans as `True` and `False`. */
+      display: z.enum(["python"]),
     })
     .partial()
     .optional(),

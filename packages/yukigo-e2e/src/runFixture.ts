@@ -1,8 +1,10 @@
 import {
   bounded,
   numericCast,
+  YuBoolean,
   YuNumber,
   type YuValue,
+  type Display,
   decimal,
   type NumericDomainSpec,
   real,
@@ -64,6 +66,14 @@ const cTruthy = (value: YuValue): boolean | undefined => {
   return value.isNil ? false : undefined;
 };
 
+/** Python's text for nil and booleans, the fixture option `display: "python"`; the core writes the rest. */
+const pythonDisplay: Display = (value) => {
+  if (value instanceof YuBoolean) {
+    return value.value ? "True" : "False";
+  }
+  return value.isNil ? "None" : undefined;
+};
+
 /** A domain from its factory call, as a fixture writes it: `bounded(16, unsigned)`, `real(single)`. */
 function domainOf(call: string): NumericDomainSpec {
   const match = /^(\w+)\(([^)]*)\)$/.exec(call.trim());
@@ -120,6 +130,7 @@ function withFixtureSemantics(
       ...overrides,
       values: { ...semantics.values, ...values },
       evaluation: evaluationOf(config, semantics),
+      ...(config.display === undefined ? {} : { display: pythonDisplay }),
     },
   };
 }
