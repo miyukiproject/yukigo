@@ -16,6 +16,8 @@ export interface MethodInfo {
   params: TypeRef[];
   returnType: TypeRef;
   isStatic: boolean;
+  /** Declared with no body: an interface's abstract method, or an `abstract` one. */
+  isAbstract: boolean;
   owner: string;
   /** Which overload it is, for the core (J2): its erased parameter types. */
   signature: string;
@@ -66,6 +68,7 @@ const methodInfo = (decl: ClassDecl, method: MethodDecl): MethodInfo => ({
   params: method.params.map((p) => p.type),
   returnType: method.returnType,
   isStatic: hasModifier(method.modifiers, "static"),
+  isAbstract: method.body === undefined && !hasModifier(method.modifiers, "native"),
   owner: decl.name,
   signature: signatureOf(method.params, decl.typeParams),
 });
@@ -130,9 +133,37 @@ const directSupertypes = (info: ClassInfo): string[] =>
 /** The classes lowering can see. A later declaration replaces an earlier one with the same name. */
 export class ClassTable {
   private readonly classes = new Map<string, ClassInfo>();
+  private readonly captured = new Map<string, Param[]>();
+  private readonly anonymous = new Map<string, number>();
+
+  /** The locals a local class captures, which every `new` of it passes first (lifted.ts). */
+  public captures(className: string): Param[] {
+    return this.captured.get(className) ?? [];
+  }
+
+  public setCaptures(className: string, params: Param[]): void {
+    this.captured.set(className, params);
+  }
+
+  /** The name javac gives the next anonymous class of `outer`: `Outer$1`, `Outer$2`... */
+  public anonymousName(outer: string): string {
+    const count = (this.anonymous.get(outer) ?? 0) + 1;
+    this.anonymous.set(outer, count);
+    return `${outer}$${count}`;
+  }
+
+  /** A table that starts with what this one knows and then goes its own way. */
+  public fork(): ClassTable {
+    const copy = new ClassTable();
+    this.classes.forEach((info, name) => copy.classes.set(name, info));
+    this.captured.forEach((params, name) => copy.captured.set(name, params));
+    this.anonymous.forEach((count, outer) => copy.anonymous.set(outer, count));
+    return copy;
+  }
 
   public register(info: ClassInfo): void {
     this.classes.set(info.name, info);
+    this.captured.delete(info.name);
   }
 
   public get(name: string): ClassInfo | undefined {

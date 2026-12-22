@@ -9,6 +9,7 @@ import { lowerCall, lowerConstructorCall, lowerNew } from "./calls.js";
 import type { LoweringContext } from "./context.js";
 import { coerce, type Typed } from "./conversions.js";
 import { lowerClassLiteral, lowerLambda, lowerLiteral, lowerThis } from "./literals.js";
+import { isFunctional, lowerFunctional } from "./lambdas.js";
 import { lowerFieldAccess, lowerName } from "./names.js";
 import { lowerBinary } from "./operators.js";
 import { lowerCast, lowerConditional, lowerInstanceOf } from "./typeTests.js";
@@ -41,6 +42,7 @@ const handlers = (): Handlers => ({
   Conditional: lowerConditional,
   Assign: lowerAssign,
   Lambda: lowerLambda,
+  MethodRef: lowerLambda,
   ClassLiteral: lowerClassLiteral,
 });
 
@@ -52,6 +54,14 @@ export const lowerExpr = (expr: Expr, ctx: LoweringContext): Typed => {
 
 /** An expression whose value meets a declared type, converted as Java does. */
 export const lowerValue = (expr: Expr, ctx: LoweringContext, target: TypeRef | undefined): Typed => {
-  const value = expr.kind === "ArrayInit" && target !== undefined ? lowerArrayInit(expr, ctx, target) : lowerExpr(expr, ctx);
+  const value = target === undefined ? lowerExpr(expr, ctx) : lowerTargeted(expr, ctx, target);
   return { node: coerce(value, target), type: target ?? value.type };
+};
+
+/** An expression lowered against the type it is meant to have: array initializers, lambdas and method references need it. */
+const lowerTargeted = (expr: Expr, ctx: LoweringContext, target: TypeRef): Typed => {
+  if (isFunctional(expr)) {
+    return lowerFunctional(expr, target, ctx);
+  }
+  return expr.kind === "ArrayInit" ? lowerArrayInit(expr, ctx, target) : lowerExpr(expr, ctx);
 };

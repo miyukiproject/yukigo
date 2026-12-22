@@ -3,21 +3,27 @@ import type { Sequence } from "yukigo-ast";
 import {
   Break,
   Continue,
+  For,
+  ForLoop,
   If,
   Raise,
   Return,
   SimpleType,
   type Statement,
+  Switch,
+  type SymbolPrimitive,
   Variable,
+  While,
 } from "yukigo-ast";
-import type { Block, Expr, LocalVar, ReturnStmt, Stmt, TypeRef } from "../parser/syntax.js";
+import type { Block, Expr, LabeledStmt, LocalVar, ReturnStmt, Stmt, TypeRef } from "../parser/syntax.js";
 import { block as blockOf, loc, nil, seq, sym } from "./builders.js";
-import { JavaUnsupported, type LoweringContext } from "./context.js";
-import { coerce, type Typed } from "./conversions.js";
+import type { LoweringContext } from "./context.js";
+import type { Typed } from "./conversions.js";
 import { lowerDoWhile, lowerFor, lowerForEach, lowerSwitch, lowerTry, lowerWhile } from "./controlFlow.js";
 import { lowerExpr, lowerValue } from "./expression.js";
 import { describeType } from "./types.js";
 import { lowerIncrement } from "./unary.js";
+import { lowerLocalClass } from "./lifted.js";
 
 export const lowerBlock = (block: Block, ctx: LoweringContext): Sequence =>
   ctx.scoped(() => blockOf(lowerStatements(block.statements, ctx), block.line));
@@ -48,14 +54,31 @@ const lowerReturn = (node: ReturnStmt, ctx: LoweringContext): Statement[] => {
   if (node.expression === undefined) {
     return [new Return(undefined, loc(node.line))];
   }
-  return [new Return(coerce(lowerExpr(node.expression, ctx), ctx.returnType), loc(node.line))];
+  return [new Return(lowerValue(node.expression, ctx, ctx.returnType).node, loc(node.line))];
 };
 
 const jump = (node: Extract<Stmt, { kind: "Break" | "Continue" }>): Statement[] => {
-  if (node.label !== undefined) {
-    throw new JavaUnsupported(`labeled ${node.kind.toLowerCase()}`, node.line);
+  const label = node.label === undefined ? undefined : sym(node.label, node.line);
+  return [node.kind === "Break" ? new Break(undefined, loc(node.line), label) : new Continue(undefined, loc(node.line), label)];
+};
+
+type Labelable = Statement & { label?: SymbolPrimitive };
+
+const isLabelable = (node: Statement | undefined): node is Labelable =>
+  node instanceof While || node instanceof ForLoop || node instanceof For || node instanceof Switch;
+
+/**
+ * A labeled statement: the label goes on the loop or `switch` it names, which
+ * a `break` or `continue` with that label targets. A labeled `switch` stays a
+ * `Switch`. A label on any other statement names nothing a jump can reach.
+ */
+const lowerLabeled = (node: LabeledStmt, ctx: LoweringContext): Statement[] => {
+  const lowered = node.body.kind === "Switch" ? lowerSwitch(node.body, ctx, node.label) : lowerStatement(node.body, ctx);
+  const target = lowered.at(-1);
+  if (isLabelable(target)) {
+    target.label = sym(node.label, node.line);
   }
-  return [node.kind === "Break" ? new Break(undefined, loc(node.line)) : new Continue(undefined, loc(node.line))];
+  return lowered;
 };
 
 type StatementLowering = {
@@ -65,9 +88,7 @@ type StatementLowering = {
 const lowerings: StatementLowering = {
   Block: (s, ctx) => [lowerBlock(s, ctx)],
   LocalVar: lowerLocalVar,
-  LocalClass: (s) => {
-    throw new JavaUnsupported("local classes", s.line);
-  },
+  LocalClass: lowerLocalClass,
   ExprStmt: (s, ctx) => [lowerStatementExpression(s.expression, ctx)],
   If: (s, ctx) => [
     new If(lowerExpr(s.condition, ctx).node, lowerBody(s.then, ctx), s.else === undefined ? seq([]) : lowerBody(s.else, ctx), loc(s.line)),
@@ -82,7 +103,7 @@ const lowerings: StatementLowering = {
   Throw: (s, ctx) => [new Raise(lowerExpr(s.expression, ctx).node, loc(s.line))],
   Try: (s, ctx) => [lowerTry(s, ctx)],
   Switch: lowerSwitch,
-  Labeled: (s, ctx) => lowerStatement(s.body, ctx),
+  Labeled: lowerLabeled,
   Empty: () => [],
 };
 

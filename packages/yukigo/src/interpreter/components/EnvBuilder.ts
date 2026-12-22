@@ -99,7 +99,9 @@ const withMemberFrame = (
   const frame = new Map<string, YuValue>();
   ctx.setEnv({ head: frame, tail: saved });
   try {
-    return build(frame);
+    const built = build(frame);
+    built.memberScope = ctx.env;
+    return built;
   } finally {
     ctx.setEnv(saved);
   }

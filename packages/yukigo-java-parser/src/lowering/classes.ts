@@ -9,7 +9,7 @@ import { Attribute, Class, Implement, Interface, type Statement } from "yukigo-a
 import type { ClassDecl, Initializer, Member, MethodDecl } from "../parser/syntax.js";
 import { loc, seq, sym } from "./builders.js";
 import { hasModifier, type ClassTable } from "./classTable.js";
-import { JavaUnsupported, LoweringContext } from "./context.js";
+import { LoweringContext } from "./context.js";
 import { lowerConstructors } from "./constructors.js";
 import { lowerField, lowerMethod } from "./members.js";
 import { lowerBlock } from "./statements.js";
@@ -75,13 +75,19 @@ const classNode = (decl: ClassDecl, table: ClassTable, body: Statement[], inner:
  * it is declared in. A class nested in an interface is static, as in Java.
  */
 export const lowerClass = (decl: ClassDecl, table: ClassTable, enclosing?: ClassDecl): LoweredClass => {
-  const nested = decl.members.flatMap((m): Statement[] => {
-    if (m.kind === "Enum") {
-      throw new JavaUnsupported("enums", m.line);
-    }
-    return m.kind === "Class" ? lowerClass(m, table, decl).declarations : [];
-  });
-  const own = membersOf(decl, new LoweringContext(table, decl.name));
   const inner = enclosing !== undefined && !enclosing.isInterface && !decl.isInterface && !hasModifier(decl.modifiers, "static");
-  return { declarations: [classNode(decl, table, [...own.declarations, ...nested], inner)] };
+  return lowerClassAs(decl, table, inner);
+};
+
+/**
+ * A class, inner or not. Enums were rewritten as classes before lowering
+ * (enums.ts); anonymous and local classes found in its code join its member
+ * classes (lifted.ts).
+ */
+export const lowerClassAs = (decl: ClassDecl, table: ClassTable, inner: boolean): LoweredClass => {
+  const nested = decl.members.flatMap((m): Statement[] => (m.kind === "Class" ? lowerClass(m, table, decl).declarations : []));
+  const ctx = new LoweringContext(table, decl.name);
+  ctx.lifted = [];
+  const own = membersOf(decl, ctx);
+  return { declarations: [classNode(decl, table, [...own.declarations, ...nested, ...ctx.lifted], inner)] };
 };

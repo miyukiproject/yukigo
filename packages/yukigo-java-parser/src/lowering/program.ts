@@ -1,20 +1,18 @@
 /** A compilation unit as a yukigo program: its classes, then their static state, its tests and its entry point. */
 import { type AST, EntryPoint, ListPrimitive } from "yukigo-ast";
-import type { ClassDecl, MethodDecl, TypeDecl, Unit } from "../parser/syntax.js";
+import type { ClassDecl, MethodDecl, Unit } from "../parser/syntax.js";
 import { send, seq, sym } from "./builders.js";
 import { classInfo, type ClassTable, hasModifier } from "./classTable.js";
 import { lowerClass } from "./classes.js";
-import { JavaUnsupported } from "./context.js";
+import { expandEnums } from "./enums.js";
 import { isTestClass, testGroupOf } from "./junit.js";
 
 /** Every class of the unit, member classes included, each with the class it is declared in. */
-const classesOf = (types: TypeDecl[], enclosing?: string): Array<[ClassDecl, string | undefined]> =>
-  types.flatMap((t): Array<[ClassDecl, string | undefined]> => {
-    if (t.kind === "Enum") {
-      throw new JavaUnsupported("enums", t.line);
-    }
-    return [[t, enclosing], ...classesOf(t.members.filter((m): m is ClassDecl => m.kind === "Class"), t.name)];
-  });
+const classesOf = (types: ClassDecl[], enclosing?: string): Array<[ClassDecl, string | undefined]> =>
+  types.flatMap((t): Array<[ClassDecl, string | undefined]> => [
+    [t, enclosing],
+    ...classesOf(t.members.filter((m): m is ClassDecl => m.kind === "Class"), t.name),
+  ]);
 
 /** `public static void main(String[] args)` (or `String... args`). */
 const isMain = (member: ClassDecl["members"][number]): member is MethodDecl =>
@@ -29,8 +27,8 @@ const isMain = (member: ClassDecl["members"][number]): member is MethodDecl =>
  * The entry point: a call to the `main` of the unit's public class, or of the
  * first class that declares one, with no arguments.
  */
-const entryPointOf = (unit: Unit): EntryPoint[] => {
-  const withMain = unit.types.filter((t): t is ClassDecl => t.kind === "Class" && t.members.some(isMain));
+const entryPointOf = (types: ClassDecl[]): EntryPoint[] => {
+  const withMain = types.filter((t) => t.members.some(isMain));
   const chosen = withMain.find((c) => hasModifier(c.modifiers, "public")) ?? withMain.at(0);
   if (chosen === undefined) {
     return [];
@@ -40,14 +38,15 @@ const entryPointOf = (unit: Unit): EntryPoint[] => {
 };
 
 export const lowerUnit = (unit: Unit, table: ClassTable): AST => {
-  for (const [decl, enclosing] of classesOf(unit.types)) {
+  const types = expandEnums(unit.types);
+  for (const [decl, enclosing] of classesOf(types)) {
     table.register(classInfo(decl, enclosing));
   }
-  const classes = unit.types.map((t) => lowerClass(t as ClassDecl, table));
-  const tests = unit.types.filter((t): t is ClassDecl => t.kind === "Class" && isTestClass(t)).map(testGroupOf);
+  const classes = types.map((t) => lowerClass(t, table));
+  const tests = types.filter(isTestClass).map(testGroupOf);
   return [
     ...classes.flatMap((c) => c.declarations),
     ...tests,
-    ...entryPointOf(unit),
+    ...entryPointOf(types),
   ];
 };

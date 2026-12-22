@@ -38,9 +38,20 @@ export interface ClassDecl extends Located {
   isInterface: boolean;
 }
 
+export interface EnumConstant extends Located {
+  name: string;
+  args: Expr[];
+  /** A constant with a body of its own is an instance of an anonymous subclass. */
+  body?: Member[];
+}
+
 export interface EnumDecl extends Located {
   kind: "Enum";
+  modifiers: Modifier[];
   name: string;
+  interfaces: TypeRef[];
+  constants: EnumConstant[];
+  members: Member[];
 }
 
 export type Member = FieldDecl | MethodDecl | ConstructorDecl | ClassDecl | EnumDecl | Initializer;

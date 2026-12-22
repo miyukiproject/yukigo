@@ -160,7 +160,7 @@ function runWithLanguage(run: FixtureRun): ExecutionResult {
     return { analysis, testReports: [] };
   }
 
-  const tests = language.syntax.parse(testCode);
+  const tests = language.syntax.parse(testCode, { program });
   const options: Partial<RunOptions> = {
     ...guideConfig.runOptions,
     ...(config.outputMode === undefined ? {} : { outputMode: config.outputMode }),

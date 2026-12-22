@@ -34,25 +34,25 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate(method("int", body), "M.f()"), 9);
   });
 
-  // A2 is fixed in the core (Switch.fallthrough), but the transformer does not set the flag yet.
-  it.skip("falls through switch cases", () => {
+  // A2: a switch that falls through is a core Switch with fallthrough.
+  it("falls through switch cases", () => {
     const body = "int r = 0; switch (1) { case 1: r += 1; case 2: r += 2; break; default: r = 9; } return r;";
     assert.equal(evaluate(method("int", body), "M.f()"), 3);
   });
 
-  // J1 is fixed in the core (labels on loops, break and continue), but the parser still rejects labels.
-  it.skip("breaks out of a labeled loop", () => {
+  // J1: labels on loops, break and continue.
+  it("breaks out of a labeled loop", () => {
     const body = "int n = 0; outer: for (int i = 0; i < 3; i++) { for (int j = 0; j < 3; j++) { if (j == 1) continue outer; if (i == 2) break outer; n++; } } return n;";
     assert.equal(evaluate(method("int", body), "M.f()"), 2);
   });
 
-  // C2: a single double; no 64-bit integers.
-  it.skip("computes longs beyond 2^53 exactly", () => {
+  // C2, fixed: long is bounded(64).
+  it("computes longs beyond 2^53 exactly", () => {
     assert.equal(evaluate(method("String", 'long x = 3037000500L; return "" + (x * x);'), "M.f()"), "-9223372036709301616");
   });
 
-  // C2: a single double; no 32-bit floats.
-  it.skip("rounds floats to 32 bits", () => {
+  // C2, fixed: float is real(single), and it displays as Java writes it.
+  it("rounds floats to 32 bits", () => {
     assert.equal(evaluate(method("String", 'float x = 0.1f; return "" + (x + 0.2f);'), "M.f()"), "0.3");
   });
 
@@ -125,8 +125,8 @@ describe("engine limits (pending)", () => {
     assert.equal(evaluate(program, 'S.f(new StringBuilder("a").append("b").toString())'), 1);
   });
 
-  // Not an engine limit: the package's ArrayList and HashMap natives compare by value or identity, not with equals.
-  it.skip("finds elements and keys with equals", () => {
+  // The prelude's ArrayList and HashMap compare with equals.
+  it("finds elements and keys with equals", () => {
     const program = "class P { int x; P(int x) { this.x = x; } public boolean equals(Object o) { return o instanceof P && ((P) o).x == x; } }";
     assert.equal(evaluate(program + method("boolean", "ArrayList<P> xs = new ArrayList<>(); xs.add(new P(1)); return xs.contains(new P(1));"), "M.f()"), true);
   });

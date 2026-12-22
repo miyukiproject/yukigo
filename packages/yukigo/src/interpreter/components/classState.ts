@@ -8,7 +8,7 @@ import type { EvaluatorBase } from "./evaluators/BaseEvaluator.js";
 /**
  * Initializes the fields of `cls` itself, in declaration order. Each
  * initializer sees the class as `self` and the class fields set so far, on top
- * of the environment where the class was declared. The caller's environment
+ * of its member classes and the environment where the class was declared. The caller's environment
  * is restored afterwards, also when an initializer raises.
  */
 export const initializeClassFields = (
@@ -27,7 +27,9 @@ export const initializeClassFields = (
       return new StepCommand(restore(cls));
     }
     const [name, expression] = initializers[index];
-    ctx.setEnv({ head: new Map<string, YuValue>([["self", cls], ...cls.classFields]), tail: cls.scope ?? ctx.globalEnv() });
+    const head = new Map<string, YuValue>([["self", cls], ...cls.classFields])
+    const tail = cls.memberScope ?? cls.scope ?? ctx.globalEnv()
+    ctx.setEnv({ head, tail });
     return new BindCommand(evaluator.evaluate(expression), (value) => {
       cls.classFields.set(name, value);
       return run(index + 1);

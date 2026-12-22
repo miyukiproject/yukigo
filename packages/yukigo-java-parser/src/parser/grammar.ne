@@ -154,14 +154,20 @@ classDecl -> modifiers "class" identifier typeParams:? superclass:? interfaces:?
       modifiers: d[0], name: d[2], typeParams: d[3] ?? [], superclass: undefined,
       interfaces: d[4] ? d[4][1] : [], members: d[5], isInterface: true,
     }, [d[1]]) %}
-  | modifiers "enum" identifier interfaces:? "{" enumBody "}"
-    {% (d) => node("Enum", { name: d[2] }, [d[1]]) %}
+  | modifiers "enum" identifier interfaces:? "{" enumConstants:? ",":? enumMembers:? "}"
+    {% (d) => node("Enum", {
+      modifiers: d[0], name: d[2], interfaces: d[3] ?? [], constants: d[5] ?? [], members: d[7] ?? [],
+    }, [d[1]]) %}
 
 superclass -> "extends" type {% (d) => d[1] %}
 interfaces -> "implements" typeList {% (d) => d[1] %}
 
-# Enums are parsed so that the error names them; their body is not modelled.
-enumBody -> (%identifier | %keyword | %op | %intLit | %stringLit | %charLit | %floatLit):*
+enumConstants -> enumConstant ("," enumConstant):* {% (d) => list(d[0], d[1]) %}
+
+enumConstant -> annotation:* %identifier arguments:? classBody:?
+  {% (d) => ({ name: d[1].value, args: d[2] ?? [], body: d[3] ?? undefined, line: d[1].line }) %}
+
+enumMembers -> ";" member:* {% (d) => d[1].filter((m) => m !== null) %}
 
 classBody -> "{" member:* "}" {% (d) => d[1].filter((m) => m !== null) %}
 
@@ -295,6 +301,13 @@ lambda -> "(" ")" "->" lambdaBody {% (d) => node("Lambda", { params: [], body: d
   | identifier "->" lambdaBody {% (d) => node("Lambda", { params: [d[0]], body: d[2] }, [d[1]]) %}
   | "(" identifier ("," identifier):* ")" "->" lambdaBody
     {% (d) => node("Lambda", { params: list(d[1], d[2]), body: d[5] }, d) %}
+  | "(" lambdaParam ("," lambdaParam):* ")" "->" lambdaBody
+    {% (d) => {
+      const params = list(d[1], d[2]);
+      return node("Lambda", { params: params.map((p) => p.name), paramTypes: params.map((p) => p.type), body: d[5] }, d);
+    } %}
+
+lambdaParam -> modifiers type identifier {% (d) => ({ name: d[2], type: d[1] }) %}
 
 lambdaBody -> expression {% id %}
   | block {% id %}
@@ -359,6 +372,15 @@ primaryNoNewArray -> literal {% id %}
   | ("this" | "super") arguments
     {% (d) => node("ConstructorCall", { isSuper: d[0][0].value === "super", args: d[1] }, d) %}
   | primaryNoNewArray "[" expression "]" {% (d) => node("Index", { array: d[0], index: d[2] }, d) %}
+  | primaryNoNewArray "::" identifier {% (d) => node("MethodRef", { target: d[0], name: d[2] }, d) %}
+  | primaryNoNewArray "::" "new" {% (d) => node("MethodRef", { target: d[0], name: "new" }, d) %}
+  | "this" "::" identifier {% (d) => node("MethodRef", { target: { kind: "This", line: d[0].line }, name: d[2] }, d) %}
+  | primaryNoNewArray "." "this"
+    {% (d, _, reject) => (d[0].kind === "Name" ? node("This", { qualifier: d[0].name }, d) : reject) %}
+  | primaryNoNewArray "." "super" "." identifier arguments
+    {% (d, _, reject) => (d[0].kind === "Name"
+      ? node("Call", { target: { kind: "Super", qualifier: d[0].name, line: d[2].line }, name: d[4], args: d[5] }, d)
+      : reject) %}
   | nonArrayType dimsNonEmpty "." "class" {% (d) => node("ClassLiteral", { type: d[0] }, d) %}
   | primitiveType "." "class" {% (d) => node("ClassLiteral", { type: { name: d[0], args: [], dims: 0 } }, d) %}
   | primaryNoNewArray "." "class"

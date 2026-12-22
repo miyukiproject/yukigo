@@ -9,7 +9,7 @@ import { assignField, fieldOf, intrinsic, loc, sym } from "./builders.js";
 import { JavaUnsupported, type LoweringContext } from "./context.js";
 import { typed, type Typed } from "./conversions.js";
 import { lowerExpr } from "./expression.js";
-import { classOf, lowerFieldAccess, lowerName } from "./names.js";
+import { classOf, isOwnTarget, lowerFieldAccess, lowerName } from "./names.js";
 import { elementType } from "./types.js";
 
 export interface Place {
@@ -58,7 +58,7 @@ const directWrite = (read: Typed, line?: number): ((value: Expression) => Expres
 
 const fieldPlace = (node: FieldAccess, ctx: LoweringContext): Place => {
   const read = lowerFieldAccess(node, ctx);
-  const isOwn = node.target.kind === "This" || node.target.kind === "Super";
+  const isOwn = isOwnTarget(node.target, ctx);
   const write = directWrite(read, node.line);
   if (write !== undefined) {
     return { setup: [], read, write };

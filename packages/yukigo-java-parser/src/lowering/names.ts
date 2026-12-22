@@ -80,9 +80,17 @@ const objectField = (target: Typed, name: string, ctx: LoweringContext, line?: n
   return typed(fieldOf(target.node, name, line), substitute(ctx.table, field.type, target.type, field.owner));
 };
 
+/** Whether a field access's target is this instance: `this`, `super`, or `C.this` in class `C`. */
+export const isOwnTarget = (target: FieldAccess["target"], ctx: LoweringContext): boolean =>
+  (target.kind === "Super" && target.qualifier === undefined) ||
+  (target.kind === "This" && (target.qualifier === undefined || target.qualifier === ctx.className));
+
 export const lowerFieldAccess = (node: FieldAccess, ctx: LoweringContext): Typed => {
-  if (node.target.kind === "Super" || node.target.kind === "This") {
+  if (isOwnTarget(node.target, ctx)) {
     return ownField(node.name, ctx, node.line);
+  }
+  if (node.target.kind === "Super") {
+    throw new JavaUnsupported("a field of a qualified super", node.line);
   }
   const target = lowerExpr(node.target, ctx);
   const owner = classOf(target.type);

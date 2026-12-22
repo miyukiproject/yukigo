@@ -2,7 +2,7 @@
  * The state lowering carries through a class: the class table, the class and
  * method being lowered, and the local variables in scope with their types.
  */
-import { type Expression, FieldAccess as YuFieldAccess, SymbolPrimitive } from "yukigo-ast";
+import { type Expression, FieldAccess as YuFieldAccess, type Statement, SymbolPrimitive } from "yukigo-ast";
 import type { TypeRef } from "../parser/syntax.js";
 import { loc } from "./builders.js";
 import type { ClassTable, FieldInfo, MethodInfo } from "./classTable.js";
@@ -28,6 +28,11 @@ export class LoweringContext {
   public returnType: TypeRef | undefined;
   /** Whether the code being lowered has no `this`: a static method or initializer. */
   public isStatic = false;
+  /**
+   * Where anonymous and local classes lifted out of this class's code go
+   * (lifted.ts): they become its member classes. Unset outside a class.
+   */
+  public lifted: Statement[] | undefined;
 
   constructor(
     public readonly table: ClassTable,
@@ -51,6 +56,11 @@ export class LoweringContext {
       return;
     }
     scope.set(name, type);
+  }
+
+  /** The locals in scope, the innermost declaration of each name. */
+  public locals(): Map<string, TypeRef> {
+    return new Map(this.scopes.flatMap((scope) => [...scope]));
   }
 
   public local(name: string): TypeRef | undefined {
@@ -122,6 +132,7 @@ export class LoweringContext {
   public forMember(isStatic: boolean, returnType?: TypeRef): LoweringContext {
     const context = new LoweringContext(this.table, this.className);
     context.isStatic = isStatic;
+    context.lifted = this.lifted;
     context.returnType = returnType;
     return context;
   }

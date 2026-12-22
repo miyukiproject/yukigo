@@ -8,6 +8,20 @@ public class Object {
 }
 
 public interface Comparable<T> { int compareTo(T other); }
+
+public abstract class Enum<E> implements Comparable<E> {
+  private final String name;
+  private final int ordinal;
+  protected Enum(String name, int ordinal) {
+    this.name = name;
+    this.ordinal = ordinal;
+  }
+  public final String name() { return name; }
+  public final int ordinal() { return ordinal; }
+  public String toString() { return name; }
+  public final int compareTo(E other) { return ordinal - ((Enum<E>) other).ordinal; }
+  public final boolean equals(Object other) { return this == other; }
+}
 public interface CharSequence {}
 
 public final class String implements Comparable<String>, CharSequence {
