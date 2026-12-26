@@ -28,6 +28,9 @@
       "path": "../yukigo-prolog-parser"
     },
     {
+      "path": "../yukigo-java-parser"
+    },
+    {
       "path": "../yukigo-haskell-parser"
     },
     {
