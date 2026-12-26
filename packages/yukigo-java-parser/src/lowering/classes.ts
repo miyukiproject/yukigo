@@ -11,7 +11,7 @@ import { loc, seq, sym } from "./builders.js";
 import { hasModifier, type ClassTable } from "./classTable.js";
 import { LoweringContext } from "./context.js";
 import { lowerConstructors } from "./constructors.js";
-import { lowerField, lowerMethod } from "./members.js";
+import { lowerField, lowerMethod, methodSignature } from "./members.js";
 import { lowerBlock } from "./statements.js";
 
 export interface LoweredClass {
@@ -42,7 +42,10 @@ const fieldsOf = (decl: ClassDecl, ctx: LoweringContext): Statement[] =>
   });
 
 const membersOf = (decl: ClassDecl, ctx: LoweringContext): LoweredClass => {
-  const methods = ofKind(decl.members, "Method").filter(keepsMethod(decl)).map((m) => lowerMethod(m, ctx));
+  // An interface's abstract method is its signature alone.
+  const methods = ofKind(decl.members, "Method").flatMap((m) =>
+    keepsMethod(decl)(m) ? [methodSignature(m), lowerMethod(m, ctx)] : [methodSignature(m)],
+  );
   const constructors: Statement[] = decl.isInterface
     ? []
     : lowerConstructors(ofKind(decl.members, "Constructor"), decl.members, ctx);

@@ -1,117 +1,134 @@
 import {
-  ASTNode,
-  Attribute,
-  Class,
-  Interface,
-  Method,
   New,
-  Object,
-  PrimitiveMethod,
-  Self,
-  Send,
   StopTraversalException,
   SymbolPrimitive,
+  Self,
+  ParameterizedType,
+  type AST,
+  type ASTNode,
+  type Attribute,
+  type Class,
+  type Interface,
+  type Method,
+  type Object,
+  type PrimitiveMethod,
+  type Send,
+  type SimpleType,
+  type TypeSignature,
+  type Variable,
 } from "yukigo-ast";
 import {
   AutoScoped,
   InspectionVisitor,
   ScopedVisitor,
-  VisitorConstructor,
+  type VisitorConstructor,
 } from "../../utils.js";
 @AutoScoped
 export class DeclaresAttribute extends ScopedVisitor {
   constructor(
-    private attributeName: string,
+    private readonly attributeName: string,
     scope?: string,
   ) {
     super(scope);
   }
   visitAttribute(node: Attribute): void {
-    if (node.identifier.value === this.attributeName)
+    if (node.identifier.value === this.attributeName) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
 export class DeclaresClass extends ScopedVisitor {
   constructor(
-    private className: string,
+    private readonly className: string,
     scope?: string,
   ) {
     super(scope);
   }
   visitClass(node: Class): void {
-    if (node.identifier.value === this.className)
+    if (node.identifier.value === this.className) {
       throw new StopTraversalException();
+    }
   }
 }
 
 export class DeclaresInterface extends InspectionVisitor {
-  constructor(private interfaceName: string) {
+  constructor(private readonly interfaceName: string) {
     super();
   }
   visitInterface(node: Interface): void {
-    if (node.identifier.value === this.interfaceName)
+    if (node.identifier.value === this.interfaceName) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
 export class DeclaresMethod extends ScopedVisitor {
   constructor(
-    private methodName: string,
+    private readonly methodName: string,
     scope?: string,
   ) {
     super(scope);
   }
   visitMethod(node: Method): void {
-    if (node.identifier.value === this.methodName)
+    if (node.identifier.value === this.methodName) {
       throw new StopTraversalException();
+    }
   }
 }
 
 export class DeclaresObject extends InspectionVisitor {
-  constructor(private objectName: string) {
+  constructor(private readonly objectName: string) {
     super();
   }
   visitObject(node: Object): void {
-    if (node.identifier.value === this.objectName)
+    if (node.identifier.value === this.objectName) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
 export class DeclaresPrimitive extends ScopedVisitor {
   constructor(
-    private operatorName: string,
+    private readonly operatorName: string,
     scope?: string,
   ) {
     super(scope);
   }
   visitPrimitiveMethod(node: PrimitiveMethod): void {
-    if (node.operator === this.operatorName) throw new StopTraversalException();
+    if (node.operator === this.operatorName) {
+      throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
 export class DeclaresSuperclass extends ScopedVisitor {
   constructor(
-    private superclassName: string,
+    private readonly superclassName: string,
     scope?: string,
   ) {
     super(scope);
   }
   visitClass(node: Class): void {
-    if (node.extendsSymbol && node.extendsSymbol.value === this.superclassName)
+    if (node.extendsSymbol?.value === this.superclassName) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
 export class Implements extends ScopedVisitor {
   constructor(
-    private interfaceName: string,
+    private readonly interfaceName: string,
     scope?: string,
   ) {
     super(scope);
   }
   visitClass(node: Class): void {
-    if (node.implementsNodes.some((implemented) => implemented.identifier.value === this.interfaceName)) {
+    if (
+      node.implementsNodes.some(
+        (implemented) => implemented.identifier.value === this.interfaceName,
+      )
+    ) {
       throw new StopTraversalException();
     }
   }
@@ -119,27 +136,29 @@ export class Implements extends ScopedVisitor {
 @AutoScoped
 export class IncludeMixin extends ScopedVisitor {
   constructor(
-    private mixinsName: string,
+    private readonly mixinsName: string,
     scope?: string,
   ) {
     super(scope);
   }
   visitClass(node: Class): void {
-    if (node.includes.some((sym) => sym.value === this.mixinsName))
+    if (node.includes.some((sym) => sym.value === this.mixinsName)) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
 export class Instantiates extends ScopedVisitor {
   constructor(
-    private className: string,
+    private readonly className: string,
     scope?: string,
   ) {
     super(scope);
   }
   visitNew(node: New): void {
-    if (node.identifier.value === this.className)
+    if (node.identifier.value === this.className) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
@@ -147,7 +166,7 @@ export class UsesDynamicPolymorphism extends ScopedVisitor {
   private count = 0;
 
   constructor(
-    private selectorName: string,
+    private readonly selectorName: string,
     scope?: string,
   ) {
     super(scope);
@@ -156,61 +175,151 @@ export class UsesDynamicPolymorphism extends ScopedVisitor {
   visitMethod(node: Method): void {
     if (node.identifier.value === this.selectorName) {
       this.count++;
-      if (this.count >= 2) throw new StopTraversalException();
+      if (this.count >= 2) {
+        throw new StopTraversalException();
+      }
     }
   }
 }
 @AutoScoped
 export class UsesInheritance extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
   visitClass(node: Class): void {
-    if (node.extendsSymbol) throw new StopTraversalException();
+    if (node.extendsSymbol != null) {
+      throw new StopTraversalException();
+    }
   }
   visitInterface(node: Interface): void {
-    if (node.extendsSymbol && node.extendsSymbol.length > 0)
+    if (node.extendsSymbol.length > 0) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
 export class UsesMixins extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
   visitClass(node: Class): void {
-    if (node.includes.length > 0) throw new StopTraversalException();
+    if (node.includes.length > 0) {
+      throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
 export class UsesObjectComposition extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
   visitAttribute(node: Attribute): void {
-    if (node.expression.is(New)) throw new StopTraversalException();
+    if (node.expression.is(New)) {
+      throw new StopTraversalException();
+    }
   }
 }
 
-export class UsesStaticMethodOverload extends InspectionVisitor {
-  private scopes: Set<string>[] = [];
+/** The type signatures under a node, at any depth. */
+class SignatureCollector extends InspectionVisitor {
+  public readonly signatures: TypeSignature[] = [];
+  visitTypeSignature(node: TypeSignature): void {
+    this.signatures.push(node);
+  }
+}
+
+const signaturesUnder = (node: ASTNode): TypeSignature[] => {
+  const collector = new SignatureCollector();
+  node.accept(collector);
+  return collector.signatures;
+};
+
+/** A computation's signature (`name :: inputs -> output`), not a variable's. */
+const isSubroutineSignature = (node: TypeSignature): boolean =>
+  node.body instanceof ParameterizedType;
+
+/**
+ * A class that declares two different signatures of one name: Mulang's
+ * usesStaticMethodOverload. Methods without signatures overload nothing.
+ */
+export class UsesStaticMethodOverload extends ScopedVisitor {
   visitClass(node: Class): void {
-    this.scopes.push(new Set());
-    node.expression.accept(this);
-    this.scopes.pop();
+    const signatures = signaturesUnder(node.expression).filter(
+      isSubroutineSignature,
+    );
+    const overloads = signatures.some((s1) =>
+      signatures.some(
+        (s2) =>
+          s1 !== s2 &&
+          s1.identifier.value === s2.identifier.value &&
+          s1.body.toString() !== s2.body.toString(),
+      ),
+    );
+    if (overloads) {
+      throw new StopTraversalException();
+    }
+    super.visitClass(node);
   }
-  visitObject(node: Object): void {
-    this.scopes.push(new Set());
-    node.expression.accept(this);
-    this.scopes.pop();
+}
+
+/** The type names a type mentions, at any depth. */
+class TypeNames extends InspectionVisitor {
+  public readonly names = new Set<string>();
+  visitSimpleType(node: SimpleType): void {
+    this.names.add(node.value);
+    super.visitSimpleType(node);
+  }
+}
+
+const typeNames = (type: ASTNode): Set<string> => {
+  const collector = new TypeNames();
+  type.accept(collector);
+  return collector.names;
+};
+
+/** The program's interfaces that declare a computation, and how many classes implement each. */
+class InterfaceCensus extends InspectionVisitor {
+  public readonly withComputations = new Set<string>();
+  public readonly implementors = new Map<string, number>();
+  visitInterface(node: Interface): void {
+    if (signaturesUnder(node.expression).some(isSubroutineSignature)) {
+      this.withComputations.add(node.identifier.value);
+    }
+    super.visitInterface(node);
+  }
+  visitClass(node: Class): void {
+    for (const implemented of node.implementsNodes) {
+      const name = implemented.identifier.value;
+      this.implementors.set(name, (this.implementors.get(name) ?? 0) + 1);
+    }
+    super.visitClass(node);
+  }
+}
+
+/**
+ * Code typed with an interface that declares a computation and that more than
+ * one class implements. The interface and its implementors may be anywhere in the program, so it needs the whole of it.
+ */
+export class UsesStaticPolymorphism extends ScopedVisitor {
+  private polymorphic = new Set<string>();
+
+  setContext(program: AST): void {
+    const census = new InterfaceCensus();
+    program.forEach((node) => node.accept(census));
+    this.polymorphic = new Set(
+      [...census.withComputations].filter(
+        (name) => (census.implementors.get(name) ?? 0) > 1,
+      ),
+    );
   }
 
-  visitMethod(node: Method): void {
-    const currentScope = this.scopes[0];
-    const methodName = node.identifier.value;
+  private check(type: ASTNode | undefined): void {
+    if (
+      type !== undefined &&
+      [...typeNames(type)].some((name) => this.polymorphic.has(name))
+    ) {
+      throw new StopTraversalException();
+    }
+  }
 
-    if (currentScope.has(methodName)) throw new StopTraversalException();
-    currentScope.add(methodName);
+  visitTypeSignature(node: TypeSignature): void {
+    this.check(node.body);
+  }
+
+  visitVariable(node: Variable): void {
+    this.check(node.variableType);
+    super.visitVariable(node);
   }
 }
 @AutoScoped
@@ -279,7 +388,6 @@ export const objectInspections: Record<string, VisitorConstructor> = {
   DeclaresSuperclass: DeclaresSuperclass,
   Implements: Implements,
   IncludeMixin: IncludeMixin,
-  Inherits: DeclaresSuperclass, // alias for DeclaresSuperclass
   Instantiates: Instantiates,
   UsesDynamicPolymorphism: UsesDynamicPolymorphism,
   UsesInheritance: UsesInheritance,
@@ -288,5 +396,5 @@ export const objectInspections: Record<string, VisitorConstructor> = {
   UsesStaticMethodOverload: UsesStaticMethodOverload,
   UsesDynamicMethodOverload: UsesDynamicMethodOverload,
   UsesTemplateMethod: UsesTemplateMethod,
-  UsesStaticPolymorphism: UsesStaticMethodOverload, // alias for UsesStaticMethodOverload
+  UsesStaticPolymorphism,
 };

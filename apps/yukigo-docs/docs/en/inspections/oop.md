@@ -8,7 +8,7 @@
 | `DeclaresMethod`                  | is a given method declared?
 | `DeclaresObject`                  | is a given named object declared?
 | `DeclaresPrimitive`               | Is the given primitive operator overriden?
-| `DeclaresSuperclass` / `Inherits` | is a given class declared as superclass?
+| `DeclaresSuperclass`              | is a given class declared as superclass?
 | `Implements`                      | is the given interface implemented?
 | `IncludeMixin`                    | is a given mixin included?
 | `Instantiates`                    | is the given class instantiated?
@@ -17,7 +17,8 @@
 | `UsesInheritance`                 | is any superclass explicitly declared?
 | `UsesMixins`                      | is any mixin explicitly included?
 | `UsesObjectComposition`           | is there a class that declares an attribute and sends a message to it?
-| `UsesStaticMethodOverload` / `UsesStaticPolymorphism` | is there a class that defined two method signatures but with the same name?
+| `UsesStaticMethodOverload`        | is there a class that declares two different signatures of one name?
+| `UsesStaticPolymorphism`          | is the code typed with an interface that declares a method and that more than one class implements?
 | `UsesTemplateMethod`              | is there a class that sends a message whose corresponding method is not declared?
 
 ## Code Smells

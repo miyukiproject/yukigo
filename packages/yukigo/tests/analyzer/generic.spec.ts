@@ -1,6 +1,9 @@
 import { expect } from "chai";
 import { Analyzer, InspectionRule } from "../../src/analyzer/index.js";
 import {
+  Class,
+  Object as AstObject,
+  Sequence,
   TypeSignature,
   ParameterizedType,
   SymbolPrimitive,
@@ -29,14 +32,40 @@ describe("Generic Inspections", () => {
     const rules: InspectionRule[] = [
       {
         binding: "func",
-        inspection: "HasBinding",
-        expected: true
+        inspection: "UsesLambda",
+        expected: false
       },
     ];
     const analyzer = new Analyzer();
     const results = analyzer.analyze(ast, rules);
     expect(results[0].passed).to.be.true;
   });
+  describe("Declares", () => {
+    const declares = (ast: unknown[], name: string) =>
+      new Analyzer().analyze(ast as never, [{ inspection: "Declares", args: [name], binding: "*", expected: true }])[0].actual;
+
+    it("finds functions, objects and classes, as Mulang's declares does", () => {
+      const ast = [
+        new Function(new SymbolPrimitive("func"), []),
+        new AstObject(new SymbolPrimitive("pepita"), new Sequence([])),
+        new Class({ identifier: new SymbolPrimitive("Ave"), includes: [], implementsNodes: [], expression: new Sequence([]) }),
+      ];
+      expect(declares(ast, "func")).to.be.true;
+      expect(declares(ast, "pepita")).to.be.true;
+      expect(declares(ast, "Ave")).to.be.true;
+      expect(declares(ast, "otro")).to.be.false;
+    });
+
+    it("does not count a type signature as a declaration", () => {
+      expect(declares([createTypeSignature("f", ["Int"], "Int")], "f")).to.be.false;
+    });
+  });
+
+  it("has one name per inspection: the old names come only from the Mulang adapter", () => {
+    const [result] = new Analyzer().analyze([], [{ inspection: "HasLambda", args: [], binding: "*", expected: false }]);
+    expect(result.error).to.equal("Unknown inspection: HasLambda");
+  });
+
   describe("TypesParameterAs", () => {
     it("should find a match when parameter type matches at correct index", () => {
       const ast = [createTypeSignature("f", ["Int", "String"], "Bool")];

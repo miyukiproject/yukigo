@@ -46,51 +46,30 @@ $ yarn add yukigo yukigo-haskell-parser
 Luego, en tu archivo `index.ts` podés usar:
 ```ts [index.ts]
 import { Analyzer } from "yukigo";
-import { YukigoHaskellParser } from "yukigo-haskell-parser";
+import { haskell } from "yukigo-haskell-parser";
 
-const code = "double x = x * 2";
-
-const parser = new YukigoHaskellParser();
-const ast = parser.parse(code);
-
-const analyzer = new Analyzer(ast);
+const ast = haskell.syntax.parse("double x = x * 2");
 
 const expectations = [
-  {
-    inspection: "HasBinding",
-    args: { name: "minimoEntre" },
-    expected: false,
-  },
-  {
-    inspection: "HasBinding",
-    args: { name: "double" },
-    expected: true,
-  },
+  { inspection: "Declares", args: ["minimoEntre"], expected: false },
+  { inspection: "Declares", args: ["double"], expected: true },
 ];
 
-const results = analyzer.analyse(expectations);
+const results = new Analyzer().analyze(ast, expectations);
 
 console.log(results);
 // [
 //   {
-//     rule: {
-//       inspection: "HasBinding",
-//       args: { name: "minimoEntre" },
-//       expected: false,
-//     },
+//     rule: { inspection: "Declares", args: ["minimoEntre"], expected: false },
 //     passed: true,
 //     actual: false,
 //   },
 //   {
-//     rule: {
-//       inspection: "HasBinding",
-//       args: { name: "double" },
-//       expected: true,
-//     },
+//     rule: { inspection: "Declares", args: ["double"], expected: true },
 //     passed: true,
 //     actual: true,
 //   },
-// ];
+// ]
 ```
 
 ## Filosofía

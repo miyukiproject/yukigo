@@ -91,10 +91,7 @@ export const logicInspections: Record<string, VisitorConstructor> = {
   DeclaresRule,
   DeclaresPredicate,
   UsesFindall,
-  HasFindall: UsesFindall,
   UsesForall,
-  HasForall: UsesForall,
   UsesNot,
-  HasNot: UsesNot,
   UsesDisjunction,
 };

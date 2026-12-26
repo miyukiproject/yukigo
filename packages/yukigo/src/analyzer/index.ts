@@ -88,13 +88,13 @@ export class Analyzer {
    * @example
    * const rules: InspectionRule[] = [
    *  {
-   *    inspection: "HasBinding",
-   *    args: { name: "minimoEntre" },
+   *    inspection: "Declares",
+   *    args: ["minimoEntre"],
    *    expected: false,
    *  },
    *  {
-   *    inspection: "HasBinding",
-   *    args: { name: "squareList" },
+   *    inspection: "Declares",
+   *    args: ["squareList"],
    *    expected: true,
    *  }
    * ]
@@ -165,6 +165,7 @@ export class Analyzer {
       const normalizedBinding = isGlobalVisitor ? undefined : rule.binding;
       const args = rule.args ?? [];
       const visitor = new InspectionClass(...args, normalizedBinding);
+      visitor.setContext?.(ast);
 
       for (const { node, binding } of targets) {
         try {

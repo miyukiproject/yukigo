@@ -12,6 +12,8 @@ import {
   type ValueSemantics,
   type Analyzer,
   type AnalysisResult,
+  type InspectionRule,
+  MulangAdapter,
   type LanguageDefinition,
   type RunOptions,
   type TestReport,
@@ -143,6 +145,18 @@ function assertChecks(language: LanguageDefinition, program: AST): void {
   }
 }
 
+const mulang = new MulangAdapter();
+
+/**
+ * A fixture's expectation is Mumuki's, in Mulang's names (`HasBinding`,
+ * `HasUsage`...): the adapter gives the analyzer's. A fixture writes negation
+ * as `expected: false`, which a `Not:` the adapter finds turns around.
+ */
+const analyzerRule = (rule: InspectionRule): InspectionRule => {
+  const translated = mulang.translateMulangInspection({ inspection: rule.inspection, binding: rule.binding ?? "*", args: rule.args ?? [] });
+  return { ...translated, expected: rule.expected === translated.expected };
+};
+
 /** Runs a fixture through its language's definition: the core assembles everything. */
 function runWithLanguage(run: FixtureRun): ExecutionResult {
   const { fixture, guideFixtures, index, guideConfig, analyzer } = run;
@@ -150,7 +164,7 @@ function runWithLanguage(run: FixtureRun): ExecutionResult {
   const language = withFixtureSemantics(guideConfig.language(fixture), config);
 
   const solution = language.syntax.parse(fixture.solution ?? "");
-  const analysis = analyzer.analyze(solution, fixture.expectations);
+  const analysis = analyzer.analyze(solution, fixture.expectations.map(analyzerRule));
 
   const subject = prepareSubjectCode(fixture, guideFixtures, index, guideConfig);
   const program = language.syntax.parse(subject);

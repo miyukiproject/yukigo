@@ -55,6 +55,8 @@ new Analyzer().analyze(program, [{ inspection: "DeclaresClass", args: ["Contador
 
 `new Interpreter(java, program).run()` runs `public static void main(String[] args)`. `System.out.println` writes to Node's standard output, or to the console in a browser.
 
+As Mulang's Java does, each method and field also gets a type signature (`area :: () -> double`, `figura :: Figura`), and an interface's abstract method is its signature alone. The analyzer's inspections on types and overloads read them, such as `UsesStaticPolymorphism`, `UsesStaticMethodOverload` and `TypesParameterAs`; the interpreter skips them.
+
 Each `parse` types its code against the prelude's classes, plus those of `context.program` when it is given. A class from an unrelated `parse` is not seen.
 
 ### Errors

@@ -1,30 +1,29 @@
 # Inspecciones Genéricas
 
-| Inspección (v2 / v0)               | Significado
+| Inspección                        | Significado
 |-----------------------------------|------------------------------------------------------
 | `Assigns`                         | ¿se asigna la variable o atributo especificado?
 | `Calls`                           | ¿se llama al método, función o procedimiento especificado?
-| `Declares` / `HasBinding`         | ¿se declara el elemento especificado?
+| `Declares`                        | ¿se declara el elemento especificado?
 | `DeclaresComputation`             | ¿existe el cómputo especificado (método, predicado, función, etc.)?
-| `DeclaresComputationWithArity` / `HasArity` | ¿el cómputo especificado posee la aridad dada?
+| `DeclaresComputationWithArity`    | ¿el cómputo especificado posee la aridad dada?
 | `DeclaresEntryPoint`              | ¿existe un punto de entrada al programa, como un procedimiento `main`?
 | `DeclaresFunction`                | ¿se declara una función especificada?
 | `DeclaresRecursively`             | ¿se declara un cómputo dado utilizando recursión?
-| `DeclaresTypeAlias` / `HasTypeDeclaration` | ¿se declara un sinónimo/alias de tipo especificado?
-| `DeclaresTypeSignature` / `HasTypeSignature` | ¿se declara la firma de tipo de un cómputo especificado?
-| `DeclaresVariable` / `HasVariable` | ¿se declara una variable local o global especificada?
-| `HasBinding`                      | verifica si existe una declaración / binding dado en el alcance
-| `HasDirectRecursion`              | ¿el cómputo se llama a sí mismo de forma directa?
+| `DeclaresTypeAlias`               | ¿se declara un sinónimo/alias de tipo especificado?
+| `DeclaresTypeSignature`           | ¿se declara la firma de tipo de un cómputo especificado?
+| `DeclaresVariable`                | ¿se declara una variable local o global especificada?
 | `Raises`                          | ¿se lanza el _tipo de excepción_ especificado?
 | `Rescues`                         | ¿se captura/maneja el _tipo de excepción_ especificado?
 | `SubordinatesDeclarationsTo`      | ¿todas las declaraciones en el código son llamadas desde la declaración dada?
-| `SubordinatesDeclarationsToEntryPoint` | ¿todas las declaraciones en el código son llamadas desde un punto de entrada?
+| `SubordinatesDeclarationsToEntryPoint`| ¿todas las declaraciones en el código son llamadas desde un punto de entrada?
 | `TypesAs`                         | ¿se utiliza el tipo especificado para tipar una variable?
 | `TypesParameterAs`                | ¿un parámetro está tipado con el tipo especificado?
 | `TypesReturnAs`                   | ¿se utiliza el tipo especificado para tipar un retorno?
-| `Uses` / `HasUsage`               | ¿existe alguna referencia al elemento especificado?
-| `UsesArithmetic` / `UsesMath`     | ¿se utilizan operadores aritméticos?
-| `UsesConditional` / `UsesIf` / `HasConditional` / `HasIf` | ¿se utiliza alguna estructura de control condicional?
+| `Uses`                            | ¿existe alguna referencia al elemento especificado?
+| `UsesMath`                        | ¿se utilizan operadores aritméticos?
+| `UsesConditional`                 | ¿se utiliza un `if` o guardas?
+| `UsesIf`                          | ¿se utiliza un `if`?
 | `UsesExceptionHandling`           | ¿se maneja alguna _excepción_?
 | `UsesExceptions`                  | ¿se lanza o maneja alguna _excepción_?
 | `UsesLogic`                       | ¿se utilizan operadores booleanos / lógicos?
@@ -33,7 +32,7 @@
 
 ## Code Smells
 
-| Inspección                         | Significado
+| Inspección                        | Significado
 |-----------------------------------|------------------------------------------------------
 | `DiscardsExceptions`              | ¿se descartan excepciones dentro de un bloque catch vacío?
 | `DoesConsolePrint`                | ¿hay alguna sentencia de impresión en consola como `System.out.println`, `puts` o `console.log`?
@@ -46,6 +45,6 @@
 | `HasRedundantLocalVariableReturn` | ¿un elemento invocable declara y retorna una variable inmediatamente después de declararla?
 | `HasTooShortIdentifiers`          | ¿un identificador es demasiado corto y no forma parte de la jerga del lenguaje de dominio?
 | `HasUsageTypos`                   | ¿hay un identificador al que *no* se llama pero en su lugar se llama a uno muy similar?
-| `HasWrongCaseIdentifiers` / `UsesWrongCaseBindings` | ¿un identificador no coincide con el estilo de convención de nombres (case style) del lenguaje de dominio?
+| `HasWrongCaseIdentifiers`         | ¿un identificador no coincide con el estilo de convención de nombres (case style) del lenguaje de dominio?
 | `IsLongCode`                      | ¿el código tiene secuencias demasiado largas de sentencias?
 | `ShouldInvertIfCondition`         | ¿el código posee un `if` con la rama `then` vacía pero un `else` no vacío?

@@ -41,8 +41,8 @@ import { haskell } from "yukigo-haskell-parser";
 
 const ast = haskell.syntax.parse("doble num = num * 2");
 const expectations = [
-  { inspection: "HasBinding", args: ["minimoEntre"], expected: false },
-  { inspection: "HasBinding", args: ["doble"], expected: true },
+  { inspection: "Declares", args: ["minimoEntre"], expected: false },
+  { inspection: "Declares", args: ["doble"], expected: true },
 ];
 
 const results = new Analyzer().analyze(ast, expectations);
@@ -50,12 +50,12 @@ const results = new Analyzer().analyze(ast, expectations);
 console.log(results);
 // [
 //   {
-//     rule: { inspection: "HasBinding", args: ["minimoEntre"], expected: false },
+//     rule: { inspection: "Declares", args: ["minimoEntre"], expected: false },
 //     passed: true,
 //     actual: false,
 //   },
 //   {
-//     rule: { inspection: "HasBinding", args: ["doble"], expected: true },
+//     rule: { inspection: "Declares", args: ["doble"], expected: true },
 //     passed: true,
 //     actual: true,
 //   },
@@ -74,6 +74,8 @@ const value = new Interpreter(haskell, program).evaluate(haskell.syntax.parseExp
 ```
 
 ## Example with Mulang's Inspections (in a YAML file)
+
+The analyzer knows each inspection by one name, Mulang's current one. Mulang's older names (V0 `Has*` inspections such as `HasBinding` or `HasLambda`, renamed ones such as `UsesArithmetic`, and second names such as `Inherits`) are translated by `MulangAdapter`, as Mulang's own gem does.
 
 ```ts
 import { Analyzer, MulangAdapter } from "yukigo";
@@ -131,7 +133,7 @@ console.log(results);
 //     actual: true,
 //   },
 //   {
-//     rule: { inspection: "UsesArithmetic", binding: "square", args: [], expected: true },
+//     rule: { inspection: "UsesMath", binding: "square", args: [], expected: true },
 //     passed: true,
 //     actual: true,
 //   },

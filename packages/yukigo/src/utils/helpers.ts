@@ -1,7 +1,7 @@
 import type { RuntimeContext } from "../interpreter/components/RuntimeContext.js";
 import type { YuValue } from "../interpreter/primitives/index.js";
 import { parseDocument } from "yaml";
-import type { InspectionRule, TargetSuffix } from "../analyzer/index.js";
+import { DefaultSmellsSet, type InspectionRule, type TargetSuffix } from "../analyzer/index.js";
 import type { ValueSemantics } from "./values.js";
 import type {
   ArithmeticBinaryOperator,
@@ -17,14 +17,26 @@ const declareMap: Record<string, string> = {
   HasTypeDeclaration: "DeclaresTypeAlias",
   HasTypeSignature: "DeclaresTypeSignature",
   HasVariable: "DeclaresVariable",
+  HasDirectRecursion: "DeclaresRecursively",
 };
-const V0_HAS_INSPECTIONS = new Set([
-  "HasBinding", "HasTypeDeclaration", "HasTypeSignature", "HasVariable",
-  "HasArity", "HasDirectRecursion", "HasComposition", "HasComprehension",
-  "HasForeach", "HasIf", "HasGuards", "HasConditional", "HasLambda",
-  "HasRepeat", "HasWhile", "HasUsage", "HasAnonymousVariable",
-  "HasNot", "HasForall", "HasFindall",
-]);
+/**
+ * Names Mulang renamed, and second names it has for one inspection, with the
+ * name the analyzer knows: it knows each inspection by one name only.
+ */
+const RENAMED: Record<string, string> = {
+  Inherits: "DeclaresSuperclass",
+  UsesArithmetic: "UsesMath",
+  UsesWrongCaseBindings: "HasWrongCaseIdentifiers",
+  HasWrongCaseBinding: "HasWrongCaseIdentifiers",
+  HasMisspelledBindings: "HasMisspelledIdentifiers",
+  HasTooShortBindings: "HasTooShortIdentifiers",
+  ReturnsNull: "ReturnsNil",
+};
+
+const currentName = (inspection: string): string => RENAMED[inspection] ?? inspection;
+
+/** A V0 inspection, as Mulang's gem tells them apart: a `Has*` that is not a smell. */
+const isV0 = (inspection: string): boolean => inspection.startsWith("Has") && !(inspection in DefaultSmellsSet);
 
 type MulangInspection = {
   inspection: string;
@@ -229,7 +241,8 @@ export class MulangAdapter {
       args: parts.slice(negated ? 2 : 1),
     };
   }
-  private applyV0ToV2(inspection: string, args: string[], binding: string) {
+  private applyV0ToV2(written: string, args: string[], binding: string) {
+    const inspection = currentName(written);
     if (inspection in declareMap) {
       return {
         inspection: declareMap[inspection],
@@ -245,15 +258,13 @@ export class MulangAdapter {
       };
     }
 
-    if (V0_HAS_INSPECTIONS.has(inspection)) {
-      return {
-        inspection:
-        inspection === "HasUsage"
-        ? "Uses"
-        : inspection.replace(/^Has/, "Uses"),
-        args,
-        binding,
-      };
+    if (inspection === "HasUsage") {
+      return { inspection: "Uses", args, binding };
+    }
+
+    // Any other V0 inspection is used, not declared: Mulang's gem turns `Has` into `Uses`.
+    if (isV0(inspection)) {
+      return { inspection: currentName(inspection.replace(/^Has/, "Uses")), args, binding };
     }
 
     return { inspection, args, binding };

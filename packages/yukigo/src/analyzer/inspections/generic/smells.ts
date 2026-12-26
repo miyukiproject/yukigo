@@ -271,7 +271,7 @@ export class HasUsageTypos extends ScopedVisitor {
 }
 
 @AutoScoped
-export class UsesWrongCaseBindings extends ScopedVisitor {
+export class HasWrongCaseIdentifiers extends ScopedVisitor {
   private readonly caseType: "camel" | "snake" | "pascal";
 
   constructor(caseType: string = "camel", scopeName?: string) {
@@ -348,8 +348,7 @@ export const genericSmells: Record<string, VisitorConstructor> = {
   HasRedundantLocalVariableReturn: HasRedundantLocalVariableReturn,
   HasTooShortIdentifiers: HasTooShortIdentifiers,
   HasUsageTypos: HasUsageTypos,
-  HasWrongCaseIdentifiers: UsesWrongCaseBindings,
-  UsesWrongCaseBindings: UsesWrongCaseBindings,
+  HasWrongCaseIdentifiers,
   IsLongCode: IsLongCode,
   ShouldInvertIfCondition: ShouldInvertIfCondition,
 };
