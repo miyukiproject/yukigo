@@ -45,7 +45,6 @@ import {
   LazyList,
   RuntimeObject,
   YuBoolean,
-  YuNumber,
   YuValue,
 } from "../../primitives/index.js";
 import { YukigoKernel } from "../kernel/index.js";
@@ -67,6 +66,15 @@ const processBinary = <T extends YuValue>(
         return new BindCommand(
           evaluator.context.forceValue(rawRight),
           (right) => {
+            const message = evaluator.context.objRuntime.sendOperatorMessage(
+              node.operator,
+              left,
+              right,
+            );
+            if (message !== undefined) {
+              return message;
+            }
+
             if (!typeGuard(left, right)) {
               return new FailCommand(
                 new InterpreterError(
@@ -267,6 +275,15 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
             return new BindCommand(
               this.context.forceValue(rawRight),
               (right) => {
+                const message = this.context.objRuntime.sendOperatorMessage(
+                  node.operator,
+                  left,
+                  right,
+                );
+                if (message !== undefined) {
+              return message;
+            }
+
                 if (node.operator === "Equal" || node.operator === "NotEqual") {
                   return new BindCommand(
                     EqualityComparer.compare(left, right, this.context),
@@ -277,42 +294,6 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
                       );
                     },
                   );
-                }
-
-                if (left instanceof RuntimeObject) {
-                  const objRuntime = this.context.objRuntime;
-                  const chain = objRuntime.getResolutionChain(left);
-                  const hasCompare =
-                    !!objRuntime.findMethodInChain(chain, "compare/1") ||
-                    !!objRuntime.findMethodInChain(chain, "compare");
-                  if (hasCompare) {
-                    return new BindCommand(
-                      this.context.objRuntime.dispatch(left, "compare", [
-                        right,
-                      ]),
-                      (compRes) => {
-                        if (compRes instanceof YuNumber) {
-                          const val = compRes.value;
-                          let isTrue = false;
-                          if (node.operator === "GreaterOrEqualThan")
-                            isTrue = val >= 0;
-                          else if (node.operator === "GreaterThan")
-                            isTrue = val > 0;
-                          else if (node.operator === "LessOrEqualThan")
-                            isTrue = val <= 0;
-                          else if (node.operator === "LessThan")
-                            isTrue = val < 0;
-                          return new StepCommand(new YuBoolean(isTrue));
-                        }
-                        return new RaiseCommand(
-                          new InterpreterError(
-                            "ComparisonOperation",
-                            "compare method did not return a number",
-                          ),
-                        );
-                      },
-                    );
-                  }
                 }
 
                 if (!ComparisonOperationTable[node.operator]) {

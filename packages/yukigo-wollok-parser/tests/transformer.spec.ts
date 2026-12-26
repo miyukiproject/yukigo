@@ -135,6 +135,22 @@ describe("WollokToYukigoTransformer", () => {
       expect(result).to.be.instanceOf(Yu.SymbolPrimitive);
       expect(result.value).to.equal("console");
     });
+
+    it("should resolve a fully qualified Reference to its simple name", () => {
+      const input = ref("wollok.game.game");
+      const result = transformNode(input) as Yu.SymbolPrimitive;
+
+      expect(result).to.be.instanceOf(Yu.SymbolPrimitive);
+      expect(result.value).to.equal("game");
+    });
+
+    it("should resolve a fully qualified class in New to its simple name", () => {
+      const input = newExpr("wollok.lang.Exception", []);
+      const result = transformNode(input) as Yu.New;
+
+      expect(result).to.be.instanceOf(Yu.New);
+      expect(result.identifier.value).to.equal("Exception");
+    });
   });
 
   describe("Expressions", () => {
@@ -206,6 +222,43 @@ describe("WollokToYukigoTransformer", () => {
       expect(result).to.be.instanceOf(Yu.Class);
       expect(result.identifier.value).to.equal("MyClass");
       expect(result.expression).to.be.instanceOf(Yu.Sequence);
+    });
+
+    it("should resolve a fully qualified superclass to its simple name", () => {
+      const input = wollokClass("MyException", [], [
+        new ParameterizedType({ reference: ref("wollok.lang.Exception") }),
+      ]);
+      const result = transformNode(input) as Yu.Class;
+
+      expect(result.extendsSymbol?.value).to.equal("Exception");
+    });
+
+    it("should resolve a fully qualified supertype of a Singleton to its simple name", () => {
+      const input = new Singleton({
+        name: "myException",
+        members: [],
+        supertypes: [
+          new ParameterizedType({ reference: ref("wollok.lang.Exception") }),
+        ],
+      });
+      const result = transformNode(input) as any;
+
+      expect(result.extendsSymbol.value).to.equal("Exception");
+    });
+
+    it("should make a Class without superclass inherit from Object", () => {
+      const result = transformNode(wollokClass("MyClass", [], [])) as Yu.Class;
+      expect(result.extendsSymbol?.value).to.equal("Object");
+    });
+
+    it("should not give Object a superclass", () => {
+      const result = transformNode(wollokClass("Object", [], [])) as Yu.Class;
+      expect(result.extendsSymbol).to.be.undefined;
+    });
+
+    it("should not give a Mixin a superclass", () => {
+      const result = transformNode(mixin("MyMixin", [])) as Yu.Class;
+      expect(result.extendsSymbol).to.be.undefined;
     });
   });
 

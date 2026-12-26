@@ -7,8 +7,6 @@ import {
   Expression,
   Field,
   If,
-  Import,
-  List,
   Literal,
   LiteralValue,
   Method,
@@ -30,8 +28,9 @@ import {
   Test,
   Describe,
   Program,
-} from "wollok-ts";
-import { inspect } from "util";
+} from "wollok-ts/dist/model.js";
+import type { List } from "wollok-ts/dist/extensions.js";
+import type { InterpreterConfig } from "yukigo";
 
 const ARITHMETIC_BINARY_OPS: Record<string, Yu.ArithmeticBinaryOperator> = {
   "+": "Plus",
@@ -54,6 +53,21 @@ const COMPARISON_OPS: Record<string, Yu.ComparisonOperatorType> = {
   like: "Similar",
 };
 
+/** Identity and `like` keep their native meaning: objects cannot redefine them. */
+const NON_REDEFINABLE_OPS = new Set<string>(["Same", "NotSame", "Similar"]);
+
+/**
+ * The operators a Wollok object can redefine as methods (`method <(other)`),
+ * mapped to their selector. yukigo sends them as messages to objects that
+ * understand them; pass it as `InterpreterConfig.operatorSelectors`.
+ */
+export const operatorSelectors: InterpreterConfig["operatorSelectors"] =
+  Object.fromEntries(
+    [...Object.entries(ARITHMETIC_BINARY_OPS), ...Object.entries(COMPARISON_OPS)]
+      .filter(([, operator]) => !NON_REDEFINABLE_OPS.has(operator))
+      .map(([selector, operator]) => [operator, selector]),
+  );
+
 const LOGICAL_BINARY_OPS: Record<string, Yu.LogicalBinaryOperator> = {
   "&&": "And",
   and: "And",
@@ -69,6 +83,15 @@ const BITWISE_BINARY_OPS: Record<string, Yu.BitwiseBinaryOperator> = {
   ">>": "BitwiseRightShift",
   ">>>": "BitwiseUnsignedRightShift",
 };
+
+/**
+ * yukigo keeps every Wollok entity in a single flat scope, so a fully
+ * qualified reference (`wollok.lang.Exception`) resolves to its simple name.
+ */
+const simpleName = (name: string): string =>
+  name.slice(name.lastIndexOf(".") + 1);
+
+const ANONYMOUS_OBJECT_PREFIX = "anonymous_object_";
 
 function mapLocation(wollokNode: Node): Yu.SourceLocation | undefined {
   if (wollokNode.sourceMap && wollokNode.sourceMap.start) {
@@ -199,7 +222,7 @@ export class WollokToYukigoTransformer {
 
   private visitNew(node: New): Yu.New {
     const className = new Yu.SymbolPrimitive(
-      node.instantiated.name,
+      simpleName(node.instantiated.name),
       mapLocation(node),
     );
     const args = (node.args || []).map((arg: any) => this.visit(arg));
@@ -293,7 +316,8 @@ export class WollokToYukigoTransformer {
     }
 
     // 3. Fallback: Si no es Closure, armamos el objeto anónimo normal
-    const name = node.name || `anonymous_object_${anonymousIdCounter++}`;
+    const name =
+      node.name || `${ANONYMOUS_OBJECT_PREFIX}${anonymousIdCounter++}`;
     const identifier = new Yu.SymbolPrimitive(name, mapLocation(node));
 
     const members = node.members.map((m: Node) => this.visit(m));
@@ -304,7 +328,7 @@ export class WollokToYukigoTransformer {
 
     if (supertype && !isClosure) {
       const superclass = new Yu.SymbolPrimitive(
-        supertype.reference.name,
+        simpleName(supertype.reference.name),
         mapLocation(supertype),
       );
       (obj as any).extendsSymbol = superclass;
@@ -322,15 +346,28 @@ export class WollokToYukigoTransformer {
     return obj;
   }
 
+  /**
+   * In Wollok every class without an explicit superclass inherits from Object
+   * (except Object itself). Mixins have no superclass.
+   */
+  private implicitSuperclass(
+    node: Class | Mixin,
+  ): Yu.SymbolPrimitive | undefined {
+    if (node.kind !== "Class" || node.name === "Object") {
+      return undefined;
+    }
+    return new Yu.SymbolPrimitive("Object", mapLocation(node));
+  }
+
   private visitClass(node: Class | Mixin): Yu.Class {
     const identifier = new Yu.SymbolPrimitive(node.name, mapLocation(node));
 
     const superclass = node.supertypes[0]
       ? new Yu.SymbolPrimitive(
-          node.supertypes[0].reference.name,
+          simpleName(node.supertypes[0].reference.name),
           mapLocation(node.supertypes[0]),
         )
-      : undefined;
+      : this.implicitSuperclass(node);
 
     const members = node.members.map((m: any) => this.visit(m));
     const bodyExpression = new Yu.Sequence(members, mapLocation(node));
@@ -426,7 +463,7 @@ export class WollokToYukigoTransformer {
 
   private visitReference(node: Reference<any>): Yu.SymbolPrimitive | Yu.Self {
     if (node.name === "self") return new Yu.Self(mapLocation(node));
-    return new Yu.SymbolPrimitive(node.name, mapLocation(node));
+    return new Yu.SymbolPrimitive(simpleName(node.name), mapLocation(node));
   }
   private visitSelf(node: Self): Yu.Self {
     return new Yu.Self(mapLocation(node));

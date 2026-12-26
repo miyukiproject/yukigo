@@ -1,10 +1,11 @@
 import {
+  type ASTNode,
   Assignment,
   Attribute,
+  type Expression,
   Function,
   If,
   LogicConstraint,
-  NamedArgument,
   Object,
   Print,
   Query,
@@ -45,8 +46,16 @@ import {
 import { InterpreterError } from "../../errors.js";
 import { boolean, Environment, isTrue } from "../../utils.js";
 import { OOPCollector } from "../EnvBuilder.js";
-import { RuntimeContext } from "../RuntimeContext.js";
-import { getClassFields, getClassInitializers, getLogicEngine } from "./utils.js";
+import {
+  getClassFields,
+  getClassInitializers,
+  getLogicEngine,
+} from "./utils.js";
+import {
+  initializationSteps,
+  initializeObject,
+  namedArguments,
+} from "./objectInitialization.js";
 
 export function StatementEvaluator<
   TBase extends EvaluatorConstructor<EvaluatorBase>,
@@ -302,62 +311,33 @@ export function StatementEvaluator<
         extendsSymbol || "",
         fields,
         methods,
+        "literal",
       );
 
-      const extendsArgs = (node as any).extendsArgs || [];
-      const evaluateArgs = (index: number): ExecutionCommand => {
-        if (index >= extendsArgs.length) {
-          this.context.define(identifier, runtimeObject);
-          return new StepCommand(runtimeObject);
-        }
-        const arg = extendsArgs[index];
-        if (
-          arg instanceof NamedArgument ||
-          arg.constructor.name === "NamedArgument"
-        ) {
-          const fieldName = (arg as any).identifier.value;
-          return new BindCommand(
-            this.evaluate((arg as any).expression),
-            (val) => {
-              runtimeObject.setField(fieldName, val);
-              return evaluateArgs(index + 1);
-            },
-          );
-        }
-        return evaluateArgs(index + 1);
-      };
-
-      const evaluateClassInitializers = (
-        classDef: RuntimeClass,
-        keys: string[],
-        keyIndex: number,
-      ): ExecutionCommand => {
-        if (keyIndex >= keys.length) {
-          return evaluateArgs(0);
-        }
-        const key = keys[keyIndex];
-        if (collector.fieldInitializers.has(key)) {
-          return evaluateClassInitializers(classDef, keys, keyIndex + 1);
-        }
-        const expr = classInitializers.get(key);
-        return new BindCommand(this.evaluate(expr), (val) => {
-          runtimeObject.setField(key, val);
-          return evaluateClassInitializers(classDef, keys, keyIndex + 1);
-        });
-      };
-
-      let classInitializers: Map<string, any> = new Map();
-      let classInitializerKeys: string[] = [];
+      // Inherited initializers first, then the object's own ones, which
+      // override inherited fields with the same name.
+      const initializers = new Map<string, ASTNode>();
       if (extendsSymbol) {
         const classDef = this.context.lookup(extendsSymbol);
-        if (classDef && classDef instanceof RuntimeClass) {
-          classInitializers = getClassInitializers(classDef, this.context);
-          classInitializerKeys = Array.from(classInitializers.keys());
-          return evaluateClassInitializers(classDef, classInitializerKeys, 0);
+        if (classDef instanceof RuntimeClass) {
+          for (const [field, expr] of getClassInitializers(classDef, this.context)) {
+            initializers.set(field, expr);
+          }
         }
       }
+      for (const [field, expr] of collector.fieldInitializers) {
+        initializers.set(field, expr);
+      }
 
-      return evaluateArgs(0);
+      const extendsArgs: Expression[] = (node as any).extendsArgs ?? [];
+      const steps = initializationSteps(initializers, namedArguments(extendsArgs));
+      return new BindCommand(
+        initializeObject(this, this.context, runtimeObject, steps),
+        () => {
+          this.context.define(identifier, runtimeObject);
+          return new StepCommand(runtimeObject);
+        },
+      );
     }
     visitLogicConstraint(node: LogicConstraint): ExecutionCommand {
       return new BindCommand(this.evaluate(node.expression), (val) => {

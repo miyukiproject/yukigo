@@ -45,6 +45,12 @@ export class EqualityComparer {
       );
     }
 
+    // Objects whose language lets them redefine equality (`==`) decide it.
+    const message = ctx?.objRuntime.sendOperatorMessage("Equal", a, b);
+    if (message !== undefined) {
+      return message;
+    }
+
     const seqA = a.asSequence;
     const seqB = b.asSequence;
 

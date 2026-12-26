@@ -10,7 +10,10 @@ import {
   YuNumber,
   YuString,
   type NativeExtension,
+  isRuntimeObject,
+  isRuntimeClass,
 } from "yukigo";
+import { Singleton } from "./wollok/model.js";
 
 function isExecutionCommand(value: any): value is ExecutionCommand {
   return (
@@ -108,9 +111,8 @@ export class WollokNativeBridge {
       }
     }
 
-    const instance = (classDef as any).instantiate(
-      "instance_" + Math.random().toString(36).substring(7),
-    );
+    // Same convention as yukigo's `new`: instances are identified by their class.
+    const instance = (classDef as any).instantiate(shortName);
 
     for (const [fieldName, yuValue] of Object.entries(initialFields)) {
       instance.setField(fieldName, yuValue);
@@ -140,10 +142,55 @@ type WollokNativeFunction = (
   ctx: any,
 ) => Generator<any, any, any>;
 
-function toWollokFacade(arg: any): any {
+/** A Wollok named object: `object pepita {}` declared in the program. */
+function isNamedObject(arg: YuValue): boolean {
+  return isRuntimeObject(arg) && arg.kind === "declared";
+}
+
+interface ModuleFacade {
+  fullyQualifiedName: string;
+  name: string;
+  is: (kind: unknown) => boolean;
+}
+
+/**
+ * Natives compare modules by identity (`aDate.module !== self.module`), as
+ * wollok-ts does. Each module is cached by the entity that defines it: the
+ * class of an instance, or the object itself otherwise. Being a WeakMap, the
+ * cache goes away with the interpreter that created those entities.
+ */
+const moduleFacades = new WeakMap<object, ModuleFacade>();
+
+function moduleOwner(arg: YuValue, ctx: RuntimeContext): object | undefined {
+  if (!isRuntimeObject(arg)) return undefined;
+  if (arg.kind !== "instance") return arg;
+  const classDef = ctx.globalEnv().head.get(arg.className);
+  return classDef !== undefined && isRuntimeClass(classDef) ? classDef : undefined;
+}
+
+function moduleFacade(
+  owner: object | undefined,
+  name: string,
+  namedObject: boolean,
+): ModuleFacade {
+  const cached = owner ? moduleFacades.get(owner) : undefined;
+  if (cached) return cached;
+  const module: ModuleFacade = {
+    fullyQualifiedName: name,
+    name,
+    is: (kind: unknown) => kind === Singleton && namedObject,
+  };
+  if (owner) moduleFacades.set(owner, module);
+  return module;
+}
+
+function toWollokFacade(arg: any, ctx: RuntimeContext): any {
   if (!arg || typeof arg !== "object") return arg;
   const innerVal = typeof arg.value !== "undefined" ? arg.value : arg;
-  const objectName = arg.className || arg.identifier || "Object";
+  const namedObject = isNamedObject(arg);
+  const objectName = namedObject
+    ? arg.identifier
+    : arg.className || arg.identifier || "Object";
   return {
     id: arg.id,
     innerNumber: typeof innerVal === "number" ? innerVal : arg.innerNumber,
@@ -166,11 +213,7 @@ function toWollokFacade(arg: any): any {
       if (typeof arg.getField === "function") return arg.getField(fieldName);
       return arg.fields?.get(fieldName);
     },
-    module: {
-      fullyQualifiedName: objectName,
-      name: objectName,
-      is: () => true,
-    },
+    module: moduleFacade(moduleOwner(arg, ctx), objectName, namedObject),
   };
 }
 
@@ -200,8 +243,8 @@ export function buildWollokNativeProviders(
           }
         }
 
-        const wollokFacade = toWollokFacade(self);
-        const wrappedArgs = args.map((a) => toWollokFacade(a));
+        const wollokFacade = toWollokFacade(self, ctx);
+        const wrappedArgs = args.map((a) => toWollokFacade(a, ctx));
 
         // 3. Armamos el contexto simulado para el Bridge, incluyendo el reify
         const bridge = new WollokNativeBridge(ctx);

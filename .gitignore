@@ -17,3 +17,4 @@ packages/yukigo-haskell-parser/src/parser/grammar.js
 packages/yukigo-haskell-parser/src/parser/grammar.cjs
 packages/yukigo-prolog-parser/src/parser/grammar.js
 packages/yukigo-prolog-parser/src/parser/grammar.cjs
+packages/yukigo-wollok-parser/src/generated/

@@ -154,12 +154,17 @@ export class RuntimeContext {
   public define(name: string, value: YuValue): void {
     this.env.head.set(name, value);
   }
-  public defineGlobal(name: string, value: YuValue): void {
+  /** The outermost frame of the environment, where global definitions live. */
+  public globalEnv(): EnvStack {
     let current = this.env;
     while (current.tail !== null) {
       current = current.tail;
     }
-    current.head.set(name, value);
+    return current;
+  }
+
+  public defineGlobal(name: string, value: YuValue): void {
+    this.globalEnv().head.set(name, value);
   }
 
   public cloneEnv(env?: EnvStack): EnvStack {

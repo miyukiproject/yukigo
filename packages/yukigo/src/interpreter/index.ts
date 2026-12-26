@@ -18,6 +18,7 @@ export {
   type LogicState,
 } from "./components/RuntimeContext.js";
 export type { YukigoHook } from "./components/hooks/YukigoHook.js";
+export { EqualityComparer } from "./components/EqualityComparer.js";
 export { raise, error, type NativeExtension } from "./utils.js";
 
 export type Bindings = [string, YuValue][];

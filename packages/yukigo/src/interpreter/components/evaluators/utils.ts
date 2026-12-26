@@ -1,4 +1,4 @@
-import { RuntimeClass, YuValue } from "../../primitives/index.js";
+import { RuntimeClass, type YuValue } from "../../primitives/index.js";
 import { LogicEngine } from "../logic/LogicEngine.js";
 import { RuntimeContext } from "../RuntimeContext.js";
 import { EvaluatorBase } from "./BaseEvaluator.js";

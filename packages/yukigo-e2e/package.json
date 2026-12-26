@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "e2e": "tsx bin/run.ts",
-    "migrate": "tsx scripts/migration.ts",
     "lint": "eslint ."
   },
   "dependencies": {

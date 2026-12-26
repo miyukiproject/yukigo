@@ -14,7 +14,6 @@ import {
   Lambda,
   LetInExpression,
   ListComprehension,
-  NamedArgument,
   New,
   Not,
   Generator as YuGenerator,
@@ -54,6 +53,11 @@ import {
   getClassInitializers,
   getLogicEngine,
 } from "./utils.js";
+import {
+  initializationSteps,
+  initializeObject,
+  namedArguments,
+} from "./objectInitialization.js";
 
 export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
   Base: TBase,
@@ -363,43 +367,11 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       const instance = classDef.instantiate(node.identifier.value);
       instance.fields = getClassFields(classDef, this.context);
 
-      const evaluateArgs = (index: number): ExecutionCommand => {
-        if (index >= node.args.length) {
-          return new StepCommand(instance);
-        }
-        const arg = node.args[index];
-        if (
-          arg instanceof NamedArgument ||
-          arg.constructor.name === "NamedArgument"
-        ) {
-          const fieldName = (arg as any).identifier.value;
-          return new BindCommand(
-            this.evaluate((arg as any).expression),
-            (val) => {
-              instance.setField(fieldName, val);
-              return evaluateArgs(index + 1);
-            },
-          );
-        }
-        return evaluateArgs(index + 1);
-      };
-
-      const initializers = getClassInitializers(classDef, this.context);
-      const initializerKeys = Array.from(initializers.keys());
-
-      const evaluateInitializers = (keyIndex: number): ExecutionCommand => {
-        if (keyIndex >= initializerKeys.length) {
-          return evaluateArgs(0);
-        }
-        const key = initializerKeys[keyIndex];
-        const expr = initializers.get(key);
-        return new BindCommand(this.evaluate(expr), (val) => {
-          instance.setField(key, val);
-          return evaluateInitializers(keyIndex + 1);
-        });
-      };
-
-      return evaluateInitializers(0);
+      const steps = initializationSteps(
+        getClassInitializers(classDef, this.context),
+        namedArguments(node.args),
+      );
+      return initializeObject(this, this.context, instance, steps);
     }
 
     visitListComprehension(node: ListComprehension): ExecutionCommand {
