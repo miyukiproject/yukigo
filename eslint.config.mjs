@@ -27,7 +27,6 @@ export default tseslint.config(
       "**/tests/**",
       "scripts/**",
       "packages/yukigo-e2e/bin/**",
-      "packages/yukigo-e2e/scripts/**",
       "packages/yukigo-wollok-parser/src/generated/**",
       "packages/create-yukigo-parser/template/**",
     ],
