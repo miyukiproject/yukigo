@@ -18,18 +18,11 @@ import {
   EqualityComparer,
   error,
 } from "yukigo";
-import game from "./game.js";
-import lang from "./lang.js";
-import lib from "./lib.js";
-import mirror from "./mirror.js";
-
-export const nativeSpecs = {
-  ...game,
-  ...lang,
-  ...lib,
-  ...mirror,
-};
-
+/**
+ * Natives implemented directly on yukigo's runtime: messages to yukigo
+ * primitives (keyed by their runtime type, e.g. `YuArray.add`) and overrides
+ * of upstream natives that the native bridge cannot run faithfully.
+ */
 export const CorePrimitiveExtensions: Record<
   string,
   (receiver: any, args: YuValue[], ctx: RuntimeContext) => any
@@ -444,6 +437,16 @@ export const CorePrimitiveExtensions: Record<
     );
   },
 
+  // ==================== toString ====================
+  "YuNumber.toString": (receiver: YuNumber) =>
+    new StepCommand(new YuString(receiver.toString())),
+  "YuString.toString": (receiver: YuString) =>
+    new StepCommand(new YuString(receiver.toString())),
+  "YuBoolean.toString": (receiver: YuBoolean) =>
+    new StepCommand(new YuString(receiver.toString())),
+  "YuArray.toString": (receiver: YuArray) =>
+    new StepCommand(new YuString(receiver.toString())),
+
   // ==================== RUNTIMEFUNCTION EXTENSIONS ====================
   "RuntimeFunction.apply": (receiver: RuntimeFunction, args, ctx) => {
     return ctx.funcRuntime.apply(receiver, args);
@@ -477,5 +480,3 @@ export const CorePrimitiveExtensions: Record<
     return new StepCommand(new YuArray(mirrors));
   },
 };
-
-export default nativeSpecs;

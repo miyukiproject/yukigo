@@ -1,0 +1,53 @@
+# Toy language
+
+A minimal language for **conformance fixtures of the interpreter core**. It has no semantics of its own: each form maps onto one yukigo AST node, so a toy fixture tests the core and never a parser's decisions. See `docs/design/language-agnostic-roadmap.md` §7.
+
+Fixtures live in `fixtures/toy/`, one file per area. Each fixture can set `config` (`lazyLoading`, `mutability`, `outputMode`, `numericPrecision`) over the toy defaults (`mutability: true`, `lazyLoading: false`), so the same program can be checked under different policies.
+
+## Syntax
+
+S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`"text"`, with `\n`, `\t`, `\"`, `\\`), `true`, `false`, `nil`, `self`, and any other symbol, which becomes a `SymbolPrimitive`.
+
+## Forms
+
+| Form | AST |
+| --- | --- |
+| `(seq e...)` | `Sequence` |
+| `(fun name (params...) body...)` | `Function` with one `Equation` |
+| `(lambda (params...) body...)` | `Lambda` |
+| `(call name args...)` | `Call` |
+| `(var name e)` | `Variable` |
+| `(const name e)` | `Variable` with `constant` |
+| `(set name e)` | `Assignment` |
+| `(if cond then [else])` | `If` (else defaults to an empty `Sequence`) |
+| `(while cond body)` | `While` |
+| `(return [e])` | `Return` |
+| `(raise e)` | `Raise` |
+| `(try body (catch name handler...)... [(finally body...)])` | `Try`, `Catch` with a `VariablePattern` |
+| `(catch (name Type) handler...)` inside `try` | `Catch` with a `TypePattern` on a `SimpleType` |
+| `(object name [:extends super] [:includes (mixin...)] members...)` | `Object` |
+| `(class name [:extends super] [:includes (mixin...)] members...)` | `Class` (`includes` in lookup order) |
+| `(field name [e])` | `Attribute` |
+| `(const-field name [e])` | `Attribute` with `constant` |
+| `(method name (params...) body...)` | `Method` with one `Equation` |
+| `(send receiver selector args...)` | `Send` |
+| `(new class args...)` | `New` |
+| `(arg name e)` | `NamedArgument` |
+| `(list e...)` | `ListPrimitive` |
+| `(cons head tail)` | `ConsExpression` |
+| `(fact name args...)` | `Fact` (a symbol is a `VariablePattern`, anything else a `LiteralPattern`) |
+| `(rule name (params...) goals...)` | `Rule` with one `Equation` |
+| `(exist name args...)` | `Exist` (a goal; arguments as in `fact`, plus `(list p...)` for a `ListPattern`) |
+| `(unify a b)` | `LogicConstraint` + `UnifyOperation` |
+| `(is a e)` | `LogicConstraint` + `AssignOperation` |
+| `(findall template goal bag)` | `Findall` (template and bag as `fact` arguments) |
+| `(+ a b)` `-` `*` `/` `%` `**` | `ArithmeticBinaryOperation` |
+| `(== a b)` `!=` `===` `!==` `<` `<=` `>` `>=` | `ComparisonOperation` (`==` is `Equal`, `===` is `Same`) |
+| `(and a b)` `(or a b)` | `LogicalBinaryOperation` |
+| `(not e)` | `LogicalUnaryOperation` |
+| `(test "name" body...)` | `Test` |
+| `(assert-equals expected actual)` | `Assert` + `Equality` |
+| `(assert-true e)` | `Assert` + `Truth` |
+| `(assert-throws e ["message part"])` | `Assert` + `Failure` |
+
+A new form is added when a fixture needs an AST node that has none yet. It must stay a direct mapping onto one node: anything that needs interpretation belongs in the core.

@@ -12,10 +12,9 @@ import * as parse from "wollok-ts/dist/parser.js";
 import { WollokToYukigoTransformer, operatorSelectors } from "./transformer.js";
 import { lang, lib, mirror } from "./generated/stdlib.js";
 import { Failure } from "parsimmon";
-import { buildWollokNativeProviders } from "./utils.js";
-import nativeSpecs, {
-  CorePrimitiveExtensions,
-} from "./wollok/natives/index.js";
+import { buildWollokNativeProviders } from "./natives/bridge.js";
+import { upstreamNatives } from "./natives/upstream.js";
+import { CorePrimitiveExtensions } from "./natives/primitiveExtensions.js";
 import {
   Interpreter,
   StepCommand,
@@ -34,6 +33,10 @@ class UnexpectedToken extends Error {
 export class YukigoWollokParser implements YukigoParser {
   public errors: string[] = [];
   private prelude: AST;
+  /** Mixins declared by the prelude. */
+  private preludeMixins: ReadonlySet<string> = new Set();
+  /** Mixins declared by the prelude and the last parsed program. */
+  private mixins: ReadonlySet<string> = new Set();
 
   constructor() {
     const preludeParseRes = parse.File("example").parse([lang, lib, mirror].join("\n"));
@@ -43,6 +46,8 @@ export class YukigoWollokParser implements YukigoParser {
 
     const transformer = new WollokToYukigoTransformer();
     this.prelude = transformer.transform(preludeParseRes.value);
+    this.preludeMixins = transformer.mixins;
+    this.mixins = transformer.mixins;
 
     this.errors = [];
   }
@@ -72,9 +77,10 @@ export class YukigoWollokParser implements YukigoParser {
     if (parserResult.status === false)
       throw this.handleUnexpectedToken(parserResult);
     const resultAST = parserResult.value;
-    const transformer = new WollokToYukigoTransformer();
+    const transformer = new WollokToYukigoTransformer(this.preludeMixins);
 
     const yukigoAst = transformer.transform(resultAST);
+    this.mixins = transformer.mixins;
 
     return this.prelude.concat(yukigoAst);
   }
@@ -84,7 +90,7 @@ export class YukigoWollokParser implements YukigoParser {
       throw this.handleUnexpectedToken(parserResult);
     const resultAST = parserResult.value;
 
-    const transformer = new WollokToYukigoTransformer();
+    const transformer = new WollokToYukigoTransformer(this.mixins);
     const yukigoAst = transformer.transformExpr(resultAST);
 
     return yukigoAst;
@@ -174,7 +180,7 @@ function findMatchingBrace(str: string, openIndex: number): number {
   return -1;
 }
 
-const providers: Map<string, any> = buildWollokNativeProviders(nativeSpecs);
+const providers: Map<string, any> = buildWollokNativeProviders(upstreamNatives);
 for (const [key, impl] of Object.entries(CorePrimitiveExtensions)) {
   providers.set(key, impl);
 }
@@ -223,4 +229,7 @@ function createWollokTestConfig(ast: AST): YukigoHook {
   };
 }
 
-export { providers, operatorSelectors, createWollokTestConfig };
+/** Decimal digits Wollok numbers keep, as in wollok-ts (`DECIMAL_PRECISION`). */
+const numericPrecision = 5;
+
+export { providers, operatorSelectors, numericPrecision, createWollokTestConfig };

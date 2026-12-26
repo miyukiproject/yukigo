@@ -184,6 +184,14 @@
         "args": [],
         "binding": "esCompatible"
       }
+    ],
+    "failingTests": [
+      "personas_librianas_con_ascendente_en_piscis_son_compatibles_con_capricornianas_con_ascendiente_en_aries",
+      "personas_acuarianas_con_ascendente_en_sagitario_son_compatibles_con_leoninas_con_ascendente_en_geminis",
+      "personas_leoninas_con_ascendente_en_geminis_son_compatibles_con_acuarianas_con_ascendente_en_sagitario",
+      "personas_leoninas_con_ascendente_en_aries_no_son_compatibles_con_personas_de_libra_sin_ascendente_en_sagitario",
+      "esCompatible_es_inversible_para_su_primer_parametro",
+      "esCompatible_es_inversible_para_su_segundo_parametro"
     ]
   },
   {

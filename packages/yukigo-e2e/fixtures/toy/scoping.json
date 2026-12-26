@@ -1,0 +1,42 @@
+[
+  {
+    "id": 14,
+    "guideId": 5,
+    "lesson": "lexical methods",
+    "language": "toy",
+    "solution": "(object spy (method peek () secret))\n(fun caller () (var secret 42) (send spy peek))\n",
+    "extra": null,
+    "test": "(test \"a method does not see the locals of its caller\" (assert-throws (call caller)))\n",
+    "expectations": []
+  },
+  {
+    "id": 15,
+    "guideId": 5,
+    "lesson": "closures",
+    "language": "toy",
+    "solution": "(fun sum () (var acc 0) (var add (lambda (n) (set acc (+ acc n)))) (call add 1) (call add 2) acc)\n(fun makeCounter () (var n 0) (lambda () (set n (+ n 1)) n))\n(fun countTwice () (var next (call makeCounter)) (call next) (call next))\n",
+    "extra": null,
+    "test": "(test \"a lambda can assign a variable it captured\" (assert-equals 3 (call sum)))\n(test \"a closure keeps its own state between calls\" (assert-equals 2 (call countTwice)))\n",
+    "expectations": []
+  },
+  {
+    "id": 16,
+    "guideId": 5,
+    "lesson": "fields",
+    "language": "toy",
+    "solution": "(object box\n  (field x 0)\n  (method fill () (send self put) x)\n  (method put () (set x 5)))\n",
+    "extra": null,
+    "test": "(test \"a method reads the current value of a field another method changed\" (assert-equals 5 (send box fill)))\n",
+    "expectations": []
+  },
+  {
+    "id": 17,
+    "guideId": 5,
+    "lesson": "test bodies",
+    "language": "toy",
+    "solution": "(object log\n  (field n 0)\n  (method bump () (set n (+ n 1)))\n  (method n () n))\n(fun bump () (send log bump))\n",
+    "extra": null,
+    "test": "(test \"a call written as a statement runs as a call\" (call bump) (assert-equals 1 (send log n)))\n(test \"an undefined name is an error inside a test\" (assert-throws undefinedName))\n",
+    "expectations": []
+  }
+]

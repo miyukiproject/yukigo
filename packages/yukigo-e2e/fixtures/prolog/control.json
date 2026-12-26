@@ -1,0 +1,22 @@
+[
+  {
+    "id": 9301,
+    "guideId": 903,
+    "lesson": "true, fail and cons in if-then-else",
+    "language": "prolog",
+    "solution": "pick(R) :- ( true -> R = 1 ; R = 2 ).\nskip(R) :- ( fail -> R = 1 ; R = 2 ).\ndedup([], _, []).\ndedup([H|T], Seen, R) :- ( member(H, Seen) -> R = Rest ; R = [H|Rest] ), dedup(T, [H|Seen], Rest).\n",
+    "extra": null,
+    "test": "test('true succeeds') :- true.\ntest('fail fails', fail) :- fail.\ntest('not true fails', fail) :- \\+ true.\ntest('a true condition takes the then branch') :- pick(R), R =:= 1.\ntest('a fail condition takes the else branch') :- skip(R), R =:= 2.\ntest('true can be a branch') :- X = 1, ( fail -> fail ; true ), X =:= 1.\ntest('a branch can build a list with a cons') :- dedup([a,b,a,c,b], [], S), S = [a,b,c].\n",
+    "expectations": []
+  },
+  {
+    "id": 9302,
+    "guideId": 903,
+    "lesson": "_ in expressions",
+    "language": "prolog",
+    "solution": "open_list([a|_]).\ntwo([_, _]).\n",
+    "extra": null,
+    "test": "test('_ can be the tail of a list') :- R = [a|_], R = [a,b,c].\ntest('_ can be a list element') :- R = [_, b], R = [a, b].\ntest('_ in a list is bound once', fail) :- R = [a|_], R = [a,b], R = [a,c].\ntest('two _ are different variables') :- R = [_, _], R = [1, 2].\ntest('_ in a head is bound once', fail) :- open_list(R), R = [a,b], R = [a,c].\ntest('two _ in a head are different variables') :- two(L), L = [1, 2].\n",
+    "expectations": []
+  }
+]

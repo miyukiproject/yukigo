@@ -17,17 +17,21 @@ export class Variable extends ASTNode {
   public expression: Expression;
   /** @hidden */
   public identifier: SymbolPrimitive;
+  /** Whether the variable can be reassigned after its declaration. */
+  public constant: boolean;
 
   constructor(
     identifier: SymbolPrimitive,
     expression: Expression,
     variableType?: Type,
     loc?: SourceLocation,
+    constant = false,
   ) {
     super(loc);
     this.identifier = identifier;
     this.expression = expression;
     this.variableType = variableType;
+    this.constant = constant;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitVariable);
@@ -38,6 +42,7 @@ export class Variable extends ASTNode {
       identifier: this.identifier.toJSON(),
       expression: this.expression.toJSON(),
       variableType: this.variableType?.toJSON(),
+      ...(this.constant && { constant: true }),
     };
   }
 }

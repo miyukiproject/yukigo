@@ -1,10 +1,8 @@
 import {
   ExecutionCommand,
-  StepCommand,
 } from "../../components/kernel/commands.js";
 import { InterpreterError } from "../../errors.js";
-import { boolean, error, raise } from "../../utils.js";
-import { YuBoolean } from "../index.js";
+import { boolean, error, raise, type EnvStack } from "../../utils.js";
 import { YuValue } from "../YuValue.js";
 import { RuntimeClass } from "./RuntimeClass.js";
 import { RuntimeFunction } from "./RuntimeFunction.js";
@@ -22,6 +20,28 @@ type OOPMatch = {
 export type RuntimeObjectKind = "declared" | "literal" | "instance";
 
 export class RuntimeObject extends YuValue {
+  /** Names of the fields this object declares as constant. */
+  public constantFields: ReadonlySet<string> = new Set();
+  /** Mixins of the object, in lookup order. */
+  public mixins: readonly string[] = [];
+
+  public withConstantFields(names: ReadonlySet<string>): this {
+    this.constantFields = names;
+    return this;
+  }
+
+  public withMixins(names: readonly string[]): this {
+    this.mixins = names;
+    return this;
+  }
+
+  /** Names of the parents, in lookup order: mixins, then the class. */
+  public getHierarchy(): string[] {
+    return this.className === ""
+      ? [...this.mixins]
+      : [...this.mixins, this.className];
+  }
+
   constructor(
     public identifier: string,
     public className: string,
@@ -85,15 +105,28 @@ export class RuntimeObject extends YuValue {
     return scope;
   }
 
-  public createDispatchScope(match: OOPMatch, targetName: YuValue) {
-    const objectScope = new Map<string, YuValue>();
-
-    objectScope.set("self", this);
-    objectScope.set("__CONTEXT_CLASS__", match.holder);
-    objectScope.set("__METHOD_NAME__", targetName);
-    for (const [key, val] of this.fields) objectScope.set(key, val);
-
-    return objectScope;
+  /**
+   * Scope a method runs in, innermost first: the object's own fields (the
+   * live map, so reads see current values and assignments write to the
+   * object), then `self` and the method's context, then `outer`, the
+   * environment where the method was defined.
+   */
+  public createDispatchScope(
+    match: OOPMatch,
+    targetName: YuValue,
+    outer: EnvStack,
+    constants: ReadonlySet<string>,
+  ): EnvStack {
+    const context = new Map<string, YuValue>([
+      ["self", this],
+      ["__CONTEXT_CLASS__", match.holder],
+      ["__METHOD_NAME__", targetName],
+    ]);
+    return {
+      head: this.fields,
+      constants,
+      tail: { head: context, tail: outer },
+    };
   }
 
   public toJSON(keyOrSeen?: string | Set<YuValue>): unknown {

@@ -324,7 +324,7 @@ describe("ctx.objRuntime", () => {
       ).to.equal(2);
     });
 
-    it("Prioridad: El último Mixin de la lista gana (Shadowing de derecha a izquierda)", () => {
+    it("Prioridad: el primer mixin de la lista gana (includes está en orden de búsqueda)", () => {
       createClass(
         env,
         "MixinA",
@@ -348,10 +348,10 @@ describe("ctx.objRuntime", () => {
         (
           kernel.run(ctx.objRuntime.dispatch(obj, "val", [])) as YuValue
         ).toJSON(),
-      ).to.equal(20);
+      ).to.equal(10);
     });
 
-    it("Prioridad: Orden inverso de Mixines", () => {
+    it("Prioridad: con los mixins en orden inverso gana el otro", () => {
       createClass(
         env,
         "MixinA",
@@ -375,7 +375,7 @@ describe("ctx.objRuntime", () => {
         (
           kernel.run(ctx.objRuntime.dispatch(obj, "val", [])) as YuValue
         ).toJSON(),
-      ).to.equal(10);
+      ).to.equal(20);
     });
   });
   describe("Super", () => {

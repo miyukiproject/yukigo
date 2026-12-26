@@ -1,4 +1,3 @@
-import { ASTNode } from "yukigo-ast";
 import {
   BindCommand,
   ExecutionCommand,
@@ -17,10 +16,23 @@ export const error = (ctx: string, msg: string): InterpreterError =>
 
 export const boolean = (condition: boolean) =>
   new StepCommand(new YuBoolean(condition));
-export const number = (num: number) => {
-  const rounded = Math.round(num * 100000) / 100000;
-  return new StepCommand(new YuNumber(rounded));
-};
+export const number = (num: number): StepCommand =>
+  new StepCommand(new YuNumber(num));
+
+/**
+ * Rounds a number to `precision` decimal digits other values, and every value when
+ * no precision is set, are returned unchanged.
+ */
+export function withPrecision(value: YuValue, precision?: number): YuValue {
+  if (
+    precision === undefined ||
+    !(value instanceof YuNumber) ||
+    Number.isInteger(value.value)
+  ) {
+    return value;
+  }
+  return new YuNumber(Number(value.value.toFixed(precision)));
+}
 
 export const not = (command: ExecutionCommand): ExecutionCommand =>
   new BindCommand(command, (res) => res.asLogic?.not() || boolean(false));
@@ -47,6 +59,8 @@ export type Environment = Map<string, YuValue>;
 export type EnvStack = {
   head: Environment;
   tail: EnvStack | null;
+  /** Names bound in `head` that cannot be reassigned. */
+  constants?: ReadonlySet<string>;
 };
 
 export function isArrayOfNumbers(arr: YuValue): boolean {

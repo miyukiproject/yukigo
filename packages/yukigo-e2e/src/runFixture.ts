@@ -52,6 +52,7 @@ export function runFixture(
       fixture.language === "wollok" ? createWollokTestConfig(testsAst) : null;
     const config = {
       ...guideConfig.interpreterConfig,
+      ...fixture.config,
       hooks:
         guideConfig.interpreterConfig.hooks && testsHooks
           ? [

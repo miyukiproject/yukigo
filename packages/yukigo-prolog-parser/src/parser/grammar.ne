@@ -126,6 +126,7 @@ multiplication ->
 primary -> 
     arithmetic_literal {% id %}
     | variable {% id %}
+    | %wildcard {% () => new WildcardPattern() %}
     | "-" _ primary {% (d) => new ArithmeticUnaryOperation("Negation", d[2]) %}
     | strict_atom arguments  {% (d, l, reject) => {
         const val = d[0].value;

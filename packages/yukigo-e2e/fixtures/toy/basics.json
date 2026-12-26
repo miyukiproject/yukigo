@@ -1,0 +1,52 @@
+[
+  {
+    "id": 1,
+    "guideId": 1,
+    "lesson": "arithmetic and logic",
+    "language": "toy",
+    "solution": "(fun seven () (+ 1 (* 2 3)))\n",
+    "extra": null,
+    "test": "(test \"arithmetic follows the operators\" (assert-equals 7 (call seven)))\n(test \"comparisons give booleans\" (assert-true (< 1 2)) (assert-true (>= 2 2)))\n(test \"logical operators combine booleans\" (assert-true (and true (not false))))\n",
+    "expectations": []
+  },
+  {
+    "id": 2,
+    "guideId": 1,
+    "lesson": "functions",
+    "language": "toy",
+    "solution": "(fun fact (n) (if (<= n 1) 1 (* n (call fact (- n 1)))))\n(fun sign (n) (if (> n 0) \"pos\" \"neg\"))\n",
+    "extra": null,
+    "test": "(test \"a function can call itself\" (assert-equals 120 (call fact 5)))\n(test \"if yields the value of the branch taken\" (assert-equals \"neg\" (call sign -1)))\n(test \"calling with missing arguments fails\" (assert-throws (call fact)))\n",
+    "expectations": []
+  },
+  {
+    "id": 3,
+    "guideId": 1,
+    "lesson": "local variables",
+    "language": "toy",
+    "solution": "(fun counter () (var x 1) (set x (+ x 1)) x)\n",
+    "extra": null,
+    "test": "(test \"a local variable can be reassigned\" (assert-equals 2 (call counter)))\n",
+    "expectations": []
+  },
+  {
+    "id": 4,
+    "guideId": 1,
+    "lesson": "lambdas",
+    "language": "toy",
+    "solution": "(fun twice (f x) (call f (call f x)))\n",
+    "extra": null,
+    "test": "(test \"a lambda bound to a variable can be called\" (var double (lambda (x) (* x 2))) (assert-equals 12 (call double 6)))\n(test \"a lambda can be passed as an argument\" (assert-equals 8 (call twice (lambda (x) (* x 2)) 2)))\n",
+    "expectations": []
+  },
+  {
+    "id": 5,
+    "guideId": 1,
+    "lesson": "lists",
+    "language": "toy",
+    "solution": "(fun pair () (list 1 2))\n",
+    "extra": null,
+    "test": "(test \"lists compare by their elements\" (assert-equals (list 1 2) (call pair)))\n",
+    "expectations": []
+  }
+]

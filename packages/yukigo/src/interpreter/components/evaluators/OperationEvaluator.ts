@@ -49,7 +49,13 @@ import {
 } from "../../primitives/index.js";
 import { YukigoKernel } from "../kernel/index.js";
 import { EqualityComparer } from "../EqualityComparer.js";
-import { boolean, Environment, error, isTrue, raise } from "../../utils.js";
+import {
+  boolean,
+  Environment,
+  error,
+  isTrue,
+  raise,
+} from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
 import { getLogicEngine } from "./utils.js";
 
@@ -148,12 +154,25 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitArithmeticUnaryOperation(
       node: ArithmeticUnaryOperation,
     ): ExecutionCommand {
-      return processUnary(
-        this,
-        node,
-        ArithmeticUnaryTable,
-        (a) => !!a.asNumeric,
-        "ArithmeticUnaryOperation",
+      return this.rounded(
+        processUnary(
+          this,
+          node,
+          ArithmeticUnaryTable,
+          (a) => !!a.asNumeric,
+          "ArithmeticUnaryOperation",
+        ),
+      );
+    }
+
+    /** Rounds an arithmetic result as the language asks, if it does. */
+    rounded(command: ExecutionCommand): ExecutionCommand {
+      if (this.context.config.numericPrecision === undefined) {
+        return command;
+      }
+      return new BindCommand(
+        command,
+        (result) => new StepCommand(this.context.withPrecision(result)),
       );
     }
     visitListUnaryOperation(node: ListUnaryOperation): ExecutionCommand {
@@ -446,12 +465,14 @@ export function OperationEvaluator<TBase extends Constructor<EvaluatorBase>>(
       const numericPair = (a: YuValue, b: YuValue) =>
         !!a.asNumeric && !!b.asNumeric;
 
-      return processBinary(
-        this,
-        node,
-        ArithmeticBinaryTable,
-        isPlus ? summablePair : numericPair,
-        "ArithmeticBinaryOperation",
+      return this.rounded(
+        processBinary(
+          this,
+          node,
+          ArithmeticBinaryTable,
+          isPlus ? summablePair : numericPair,
+          "ArithmeticBinaryOperation",
+        ),
       );
     }
   };

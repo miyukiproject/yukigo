@@ -28,9 +28,11 @@ import {
   Test,
   Describe,
   Program,
+  type ParameterizedType,
 } from "wollok-ts/dist/model.js";
 import type { List } from "wollok-ts/dist/extensions.js";
 import type { InterpreterConfig } from "yukigo";
+import { declaredMixins, simpleName, splitSupertypes } from "./supertypes.js";
 
 const ARITHMETIC_BINARY_OPS: Record<string, Yu.ArithmeticBinaryOperator> = {
   "+": "Plus",
@@ -84,12 +86,6 @@ const BITWISE_BINARY_OPS: Record<string, Yu.BitwiseBinaryOperator> = {
   ">>>": "BitwiseUnsignedRightShift",
 };
 
-/**
- * yukigo keeps every Wollok entity in a single flat scope, so a fully
- * qualified reference (`wollok.lang.Exception`) resolves to its simple name.
- */
-const simpleName = (name: string): string =>
-  name.slice(name.lastIndexOf(".") + 1);
 
 const ANONYMOUS_OBJECT_PREFIX = "anonymous_object_";
 
@@ -106,7 +102,19 @@ function mapLocation(wollokNode: Node): Yu.SourceLocation | undefined {
 let anonymousIdCounter = 0;
 
 export class WollokToYukigoTransformer {
+  /**
+   * @param mixinNames mixins declared outside the code being transformed,
+   * so that supertypes naming them are read as mixins.
+   */
+  constructor(private mixinNames: ReadonlySet<string> = new Set()) {}
+
+  /** Mixins known so far, including those declared in transformed code. */
+  public get mixins(): ReadonlySet<string> {
+    return this.mixinNames;
+  }
+
   public transform(root: Package): Yu.AST {
+    this.mixinNames = new Set([...this.mixinNames, ...declaredMixins(root)]);
     const result = this.visit(root);
     return Array.isArray(result) ? result : [result];
   }
@@ -187,7 +195,7 @@ export class WollokToYukigoTransformer {
       value = new Yu.NilPrimitive(null, mapLocation(node));
     }
 
-    return new Yu.Attribute(identifier, value, mapLocation(node));
+    return new Yu.Attribute(identifier, value, mapLocation(node), node.isConstant);
   }
 
   private visitVariable(node: Variable): Yu.Variable {
@@ -205,6 +213,7 @@ export class WollokToYukigoTransformer {
       expression,
       undefined,
       mapLocation(node),
+      node.isConstant,
     );
   }
 
@@ -277,10 +286,22 @@ export class WollokToYukigoTransformer {
 
   private visitCatch(node: Catch): Yu.Catch {
     const paramName = node.parameter.name;
-    const pattern = new Yu.VariablePattern(
+    const variable = new Yu.VariablePattern(
       new Yu.SymbolPrimitive(paramName, mapLocation(node.parameter)),
       mapLocation(node.parameter),
     );
+    const typeName = simpleName(node.parameterType.name);
+    // `catch e` means `catch e : Exception`, the root of everything Wollok
+    // can throw, so it catches without a type test. That also keeps it
+    // catching interpreter errors that no hook turned into an Exception.
+    const pattern =
+      typeName === "Exception"
+        ? variable
+        : new Yu.TypePattern(
+            new Yu.SimpleType(typeName, [], mapLocation(node.parameterType)),
+            variable,
+            mapLocation(node),
+          );
 
     const body = this.visit(node.body);
 
@@ -324,7 +345,11 @@ export class WollokToYukigoTransformer {
     const bodyExpression = new Yu.Sequence(members, mapLocation(node));
 
     const obj = new Yu.Object(identifier, bodyExpression, mapLocation(node));
-    const supertype = node.supertypes && node.supertypes[0];
+    const { superclass: supertype, mixins } = splitSupertypes(
+      node.supertypes ?? [],
+      this.mixinNames,
+    );
+    obj.includes = mixins.map((mixin) => this.supertypeSymbol(mixin));
 
     if (supertype && !isClosure) {
       const superclass = new Yu.SymbolPrimitive(
@@ -359,14 +384,19 @@ export class WollokToYukigoTransformer {
     return new Yu.SymbolPrimitive("Object", mapLocation(node));
   }
 
+  private supertypeSymbol(type: ParameterizedType): Yu.SymbolPrimitive {
+    return new Yu.SymbolPrimitive(
+      simpleName(type.reference.name),
+      mapLocation(type),
+    );
+  }
+
   private visitClass(node: Class | Mixin): Yu.Class {
     const identifier = new Yu.SymbolPrimitive(node.name, mapLocation(node));
 
-    const superclass = node.supertypes[0]
-      ? new Yu.SymbolPrimitive(
-          simpleName(node.supertypes[0].reference.name),
-          mapLocation(node.supertypes[0]),
-        )
+    const supertypes = splitSupertypes(node.supertypes, this.mixinNames);
+    const superclass = supertypes.superclass
+      ? this.supertypeSymbol(supertypes.superclass)
       : this.implicitSuperclass(node);
 
     const members = node.members.map((m: any) => this.visit(m));
@@ -375,6 +405,7 @@ export class WollokToYukigoTransformer {
       {
         identifier,
         extendsSymbol: superclass,
+        includes: supertypes.mixins.map((mixin) => this.supertypeSymbol(mixin)),
         expression: bodyExpression,
       },
       mapLocation(node),

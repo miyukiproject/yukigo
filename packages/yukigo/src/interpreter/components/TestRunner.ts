@@ -10,6 +10,9 @@ import {
   Sequence,
   Exist,
   LogicConstraint,
+  Not,
+  Findall,
+  Forall,
 } from "yukigo-ast";
 import { LogicEngine } from "./logic/LogicEngine.js";
 import {
@@ -30,6 +33,37 @@ import { isTrue } from "../utils.js";
 import { LogicResult } from "../primitives/entities/LogicResult.js";
 import { RuntimeFunction } from "../primitives/entities/RuntimeFunction.js";
 import { Evaluator } from "./evaluators/BaseEvaluator.js";
+import { InterpreterVisitor } from "./evaluators/index.js";
+
+const LOGIC_NODES = [Exist, LogicConstraint, Not, Findall, Forall];
+
+const isGoal = (stmt: ASTNode): boolean =>
+  LOGIC_NODES.some((node) => stmt instanceof node);
+
+/**
+ * Solves a test's goal on its own and fails the test when it has no
+ * solution: without this, a failed search ends the run with no result and no
+ * error, and the test would pass.
+ */
+class SolveTestGoalCommand implements ExecutionCommand {
+  readonly name = "SOLVE_TEST_GOAL";
+
+  constructor(private readonly goal: ExecutionCommand) {}
+
+  execute(kernel: YukigoKernel): ExecutionCommand {
+    const context = kernel.evaluator.getContext().clone();
+    const isolated = new YukigoKernel(new InterpreterVisitor(context), "first");
+    const result: unknown = isolated.run(this.goal);
+    if (result instanceof LogicResult && result.allSuccessful()) {
+      return new StepCommand(result);
+    }
+    return new FailCommand(new FailedAssert(undefined, undefined, "Goal has no solution"));
+  }
+
+  createTraceEntry(): void {
+    // Not traced: the goal's own commands are.
+  }
+}
 
 export class FailedAssert extends Error {
   constructor(
@@ -190,16 +224,15 @@ export class TestRunner implements Visitor<ExecutionCommand> {
   }
   visitTest(node: Test): ExecutionCommand {
     if (node.body.is(Sequence)) {
-      const hasLogicGoal = node.body.statements.some(
-        (stmt) => stmt.is(Exist) || stmt.is(LogicConstraint) || stmt.is(Assert),
-      );
-      if (hasLogicGoal) {
+      if (node.body.statements.some(isGoal)) {
         const engine = new LogicEngine(
           this.interpreter,
           this.interpreter.getContext(),
         );
         const scope = new Map();
-        return engine.solveConjunction(node.body.statements, new Map(), scope);
+        return new SolveTestGoalCommand(
+          engine.solveConjunction(node.body.statements, new Map(), scope),
+        );
       }
     }
     return this.interpreter.evaluate(node.body);

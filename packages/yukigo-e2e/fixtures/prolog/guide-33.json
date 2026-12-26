@@ -215,7 +215,10 @@
     "solution": "viveEnMansion(agatha).\nviveEnMansion(carnicero).\nviveEnMansion(charles).\n\nodiaA(agatha, P):-viveEnMansion(P), P\\=carnicero.\nodiaA(charles, P):-viveEnMansion(P), not(odiaA(agatha, P)).\nodiaA(carnicero, P):-odiaA(agatha, P).\n\nmasRicoQueAgatha(P):-viveEnMansion(P), not(odiaA(carnicero, P)).\n\nasesino(V, P):-odiaA(P, V), viveEnMansion(P), not(masRicoQueAgatha(P)).",
     "extra": null,
     "test": "test(agatha_se_suicido):-\n\tasesino(agatha, agatha).\n\ntest(carnicero_no_mato_a_agatha):-\n\tnot(asesino(agatha, carnicero)).\n\ntest(charles_no_mato_a_agatha):-\n\tnot(asesino(agatha, charles)),imprimir(\"\\nMensaje: Por si te quedo la duda, Agatha se suicido\\n\").\n\nimprimir(Mensaje):-atom_string(Mensaje,X),write(X).\n",
-    "expectations": []
+    "expectations": [],
+    "failingTests": [
+      "charles_no_mato_a_agatha"
+    ]
   },
   {
     "id": 360,

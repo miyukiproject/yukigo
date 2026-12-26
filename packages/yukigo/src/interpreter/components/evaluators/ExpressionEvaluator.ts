@@ -6,7 +6,6 @@ import {
   DataExpression,
   Exist,
   ExpressionVisitor,
-  FieldExpression,
   Findall,
   Forall,
   Goal,
@@ -22,7 +21,6 @@ import {
   Send,
   SymbolPrimitive,
   TupleExpression,
-  Expression,
   Return,
   Sequence,
   Super,
@@ -46,7 +44,7 @@ import {
   RuntimeClass,
   RuntimeFunction,
 } from "../../primitives/index.js";
-import { boolean, EnvStack, error, isTrue, raise } from "../../utils.js";
+import { boolean, EnvStack, isTrue } from "../../utils.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
 import {
   getClassFields,
@@ -78,13 +76,6 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       };
       return evaluateNext(0);
     }
-    visitFieldExpression(node: FieldExpression): ExecutionCommand {
-      return new BindCommand(this.evaluate(node.name), (obj) => {
-        return new StepCommand(
-          this.context.objRuntime.getField(obj, node.name.value),
-        );
-      });
-    }
     visitDataExpr(node: DataExpression): ExecutionCommand {
       const fieldValues = new Map<string, YuValue>();
 
@@ -114,12 +105,26 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitLetInExpr(node: LetInExpression): ExecutionCommand {
       const oldEnv = this.context.env;
       this.context.pushEnv();
-      const envBuilder = new EnvBuilderVisitor(this.context);
-      node.declarations.accept(envBuilder);
-      return new BindCommand(this.evaluate(node.expression), (result) => {
+      const declarations = node.declarations.statements;
+      new EnvBuilderVisitor(this.context).hoistFunctions(declarations);
+      const restore = (result: YuValue): ExecutionCommand => {
         this.context.env = oldEnv;
         return new StepCommand(result);
-      });
+      };
+      // Functions are hoisted; any other declaration runs in order.
+      const evaluateNext = (index: number): ExecutionCommand => {
+        if (index >= declarations.length) {
+          return new BindCommand(this.evaluate(node.expression), restore);
+        }
+        const declaration = declarations[index];
+        if (declaration instanceof Function) {
+          return evaluateNext(index + 1);
+        }
+        return new BindCommand(this.evaluate(declaration), () =>
+          evaluateNext(index + 1),
+        );
+      };
+      return evaluateNext(0);
     }
     visitCall(node: Call): ExecutionCommand {
       return new BindCommand(this.evaluate(node.callee), (callee) => {
@@ -292,24 +297,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         const args: YuValue[] = [];
         const evaluateNextArg = (index: number): ExecutionCommand => {
           if (index >= node.args.length) {
-            try {
-              return this.context.objRuntime.dispatchSuper(methodName, args);
-            } catch (error: any) {
-              if (error instanceof InterpreterError) {
-                const mappedErrors = this.context.dispatchHook(
-                  "onInterpreterError",
-                  error,
-                  this.context,
-                );
-                const userException = mappedErrors.find(
-                  (res: any) => res !== undefined && res !== null,
-                );
-                return new RaiseCommand((userException as any) || error);
-              }
-              return new RaiseCommand(
-                new InterpreterError("RuntimeError", String(error)),
-              );
-            }
+            return this.context.objRuntime.dispatchSuper(methodName, args);
           }
           return new BindCommand(this.evaluate(node.args[index]), (val) => {
             args.push(val);
@@ -324,28 +312,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         const args: YuValue[] = [];
         const evaluateNextArg = (index: number): ExecutionCommand => {
           if (index >= node.args.length) {
-            try {
-              return this.context.objRuntime.dispatch(
-                receiver,
-                methodName,
-                args,
-              );
-            } catch (error: any) {
-              if (error instanceof InterpreterError) {
-                const mappedErrors = this.context.dispatchHook(
-                  "onInterpreterError",
-                  error,
-                  this.context,
-                );
-                const userException = mappedErrors.find(
-                  (res) => res !== undefined && res !== null,
-                );
-                return new RaiseCommand((userException as any) || error);
-              }
-              return new RaiseCommand(
-                new InterpreterError("RuntimeError", String(error)),
-              );
-            }
+            return this.context.objRuntime.dispatch(receiver, methodName, args);
           }
           return new BindCommand(this.evaluate(node.args[index]), (val) => {
             args.push(val);

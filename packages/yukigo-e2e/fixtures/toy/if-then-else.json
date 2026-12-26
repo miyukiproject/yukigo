@@ -1,0 +1,30 @@
+[
+  {
+    "id": 32,
+    "guideId": 13,
+    "lesson": "if-then-else picks one branch",
+    "language": "toy",
+    "solution": "(fact p 1)\n(fact p 2)\n",
+    "extra": null,
+    "test": "(test \"the then branch runs when the condition holds\" (if (exist p 1) (unify R \"then\") (unify R \"else\")) (unify R \"then\"))\n(test \"the else branch runs when the condition fails\" (if (exist p 9) (unify R \"then\") (unify R \"else\")) (unify R \"else\"))\n(test \"the then branch does not run when the condition fails\" (if (exist p 9) (unify R \"then\") (unify R \"else\")) (unify R \"then\"))\n(test \"the else branch does not run when the condition holds\" (if (exist p 1) (unify R \"then\") (unify R \"else\")) (unify R \"else\"))\n(test \"a failing then branch does not fall back to else\" (exist p 1) (if (exist p 1) (exist p 9) (unify R \"else\")))\n",
+    "failingTests": [
+      "the then branch does not run when the condition fails",
+      "the else branch does not run when the condition holds",
+      "a failing then branch does not fall back to else"
+    ],
+    "expectations": []
+  },
+  {
+    "id": 33,
+    "guideId": 13,
+    "lesson": "if-then-else commits to the condition",
+    "language": "toy",
+    "solution": "(fact p 1)\n(fact p 2)\n",
+    "extra": null,
+    "test": "(test \"the condition's bindings reach the then branch\" (if (exist p X) (unify R X) (unify R 0)) (unify R 1))\n(test \"only the condition's first solution is used\" (if (exist p X) (unify R X) (unify R 0)) (unify R 2))\n(test \"the then branch can still give several solutions\" (if (exist p 1) (exist p Y) (unify Y 0)) (unify Y 2))\n(test \"the else branch can still give several solutions\" (if (exist p 9) (unify Y 0) (exist p Y)) (unify Y 2))\n(test \"goals before the if can backtrack into it\" (exist p X) (if (unify X 2) (unify R \"two\") (unify R \"other\")) (unify R \"two\"))\n",
+    "failingTests": [
+      "only the condition's first solution is used"
+    ],
+    "expectations": []
+  }
+]

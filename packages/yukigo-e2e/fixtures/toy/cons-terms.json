@@ -1,0 +1,15 @@
+[
+  {
+    "id": 36,
+    "guideId": 14,
+    "lesson": "cons expressions in logic bodies",
+    "language": "toy",
+    "solution": "(rule wrap (H T R) (unify R (cons H T)))\n",
+    "extra": null,
+    "test": "(test \"a cons with a bound tail builds the list\" (unify X (cons 1 (list 2))) (unify X (list 1 2)))\n(test \"a cons with an unbound tail is completed later\" (unify X (cons 1 T)) (unify T (list)) (unify X (list 1)))\n(test \"a cons takes a list apart\" (unify (list 1 2) (cons H T)) (unify H 1) (unify T (list 2)))\n(test \"a rule body builds a list with cons\" (exist wrap 1 (list 2) R) (unify R (list 1 2)))\n(test \"a cons does not unify with a list of another head\" (unify (cons 1 T) (list 2 3)))\n",
+    "failingTests": [
+      "a cons does not unify with a list of another head"
+    ],
+    "expectations": []
+  }
+]

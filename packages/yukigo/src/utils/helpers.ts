@@ -50,6 +50,11 @@ export interface InterpreterConfig {
    * user-definable operators.
    */
   operatorSelectors?: Partial<Record<RedefinableOperator, string>>;
+  /**
+   * Decimal digits numbers keep: number literals and arithmetic results are
+   * rounded to it (Wollok uses 5). Unset keeps full double precision.
+   */
+  numericPrecision?: number;
 }
 
 const NEGATION_PREFIXES = new Set(["Not", "Except"]);

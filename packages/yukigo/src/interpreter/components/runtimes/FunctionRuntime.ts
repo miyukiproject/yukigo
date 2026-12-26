@@ -1,6 +1,5 @@
 import {
   Sequence,
-  Return,
   Function,
   NativeBody,
   UnguardedBody,
@@ -20,6 +19,9 @@ import {
   BindCommand,
   FailCommand,
   RaiseCommand,
+  BarrierCommand,
+  ReturnSignal,
+  type Signal,
 } from "../kernel/commands.js";
 import { YuValue } from "../../primitives/YuValue.js";
 import {
@@ -60,14 +62,17 @@ export class FunctionRuntime {
       return new BindCommand(
         this.patternsMatch(eq, args, bindings),
         (matchRes) => {
-          if (!isTrue(matchRes)) return tryNextEquation(eqIndex + 1);
+          if (!isTrue(matchRes)) { 
+            return tryNextEquation(eqIndex + 1);
+          }
 
           const localEnv = new Map<string, YuValue>(bindings);
-          if (func.closure)
-            this.context.setEnv(this.context.cloneEnv(func.closure));
+          if (func.closure) {
+            this.context.setEnv(func.closure);
+          }
           this.context.pushEnv(localEnv);
 
-          const nextWithEnvRestore = (res: YuValue) => {
+          const nextWithEnvRestore = (res: YuValue): StepCommand => {
             this.context.setEnv(oldEnv);
             return new StepCommand(res);
           };
@@ -94,7 +99,9 @@ export class FunctionRuntime {
                 return new BindCommand(
                   this.evaluate(guard.condition),
                   (cond) => {
-                    if (!isTrue(cond)) return tryNextGuard(guardIndex + 1);
+                    if (!isTrue(cond)) {
+                      return tryNextGuard(guardIndex + 1);
+                    }
                     return this.evaluate(guard.body);
                   },
                 );
@@ -153,7 +160,15 @@ export class FunctionRuntime {
       );
     };
 
-    return tryNextEquation(0);
+    // A `return` anywhere in the body leaves this application with its value.
+    const returnHere = (signal: Signal): ExecutionCommand | undefined => {
+      if (!(signal instanceof ReturnSignal)) {
+        return undefined;
+      }
+      this.context.setEnv(oldEnv);
+      return new StepCommand(signal.value);
+    };
+    return new BarrierCommand(returnHere, tryNextEquation(0));
   }
 
   public applyArguments(
@@ -184,20 +199,6 @@ export class FunctionRuntime {
     });
   }
 
-  private preloadDefinitions(
-    seq: Sequence,
-    evaluatorFactory: EvaluatorFactory,
-  ): void {
-    const ctx = new RuntimeContext();
-    new EnvBuilderVisitor(ctx).build(seq.statements);
-    const evaluator = evaluatorFactory(ctx);
-
-    for (const stmt of seq.statements) {
-      if (stmt.is(Function) || stmt.is(Return)) continue;
-      evaluator.evaluate(stmt);
-    }
-  }
-
   private patternsMatch(
     eq: EquationRuntime,
     args: YuValue[],
@@ -222,7 +223,7 @@ export class FunctionRuntime {
     ctx: RuntimeContext,
     evaluatorFactory: EvaluatorFactory,
   ): ExecutionCommand {
-    new EnvBuilderVisitor(ctx).build(seq.statements);
+    new EnvBuilderVisitor(ctx).hoistFunctions(seq.statements);
     const evaluator = evaluatorFactory(ctx);
 
     const evaluateNext = (
@@ -234,14 +235,9 @@ export class FunctionRuntime {
       const stmt = seq.statements[index];
       if (stmt.is(Function)) return evaluateNext(index + 1, lastResult);
 
-      if (!stmt.is(Return))
-        return new BindCommand(evaluator.evaluate(stmt), (result) => {
-          return evaluateNext(index + 1, result);
-        });
-
-      if (!stmt.body)
-        return raise(error("FunctionRuntime", "Return \`body\` was undefined"));
-      return evaluator.evaluate(stmt.body);
+      return new BindCommand(evaluator.evaluate(stmt), (result) => {
+        return evaluateNext(index + 1, result);
+      });
     };
 
     return evaluateNext(0, YuNil.getInstance());

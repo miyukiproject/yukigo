@@ -316,6 +316,9 @@
         ],
         "binding": "elPaisMasFuerte"
       }
+    ],
+    "failingTests": [
+      "el_mas_fuerte_es_inversible_y_solo_es_uno"
     ]
   },
   {

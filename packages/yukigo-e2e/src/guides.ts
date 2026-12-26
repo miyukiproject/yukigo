@@ -4,10 +4,12 @@ import {
   YukigoWollokParser,
   providers,
   operatorSelectors,
+  numericPrecision,
   createWollokTestConfig,
 } from "yukigo-wollok-parser";
 import { isRuntimeClass, YuString, type InterpreterConfig } from "yukigo";
 import { YukigoParser } from "yukigo-ast";
+import { ToyParser } from "./toy/translator.js";
 
 export interface GuideConfig {
   parser: YukigoParser;
@@ -20,6 +22,16 @@ export interface GuideConfig {
 }
 
 export const guideConfigs: Record<string, GuideConfig> = {
+  // Conformance fixtures for the interpreter core; see src/toy/README.md.
+  toy: {
+    parser: new ToyParser(),
+    studentParser: new ToyParser(),
+    interpreterConfig: {
+      lazyLoading: false,
+      mutability: true,
+      debug: false,
+    },
+  },
   haskell: {
     parser: new YukigoHaskellParser(),
     studentParser: new YukigoHaskellParser("", {
@@ -48,6 +60,7 @@ export const guideConfigs: Record<string, GuideConfig> = {
     interpreterConfig: {
       nativeProviders: providers,
       operatorSelectors,
+      numericPrecision,
       hooks: [
         {
           onInterpreterError: (error, ctx) => {

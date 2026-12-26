@@ -11,8 +11,12 @@ import {
   LogicResult,
   LogicAnswer,
   LogicTerm,
+  YuBoolean,
 } from "../../primitives/index.js";
 import { InterpreterVisitor } from "../evaluators/index.js";
+import { RaiseSignal, type Signal } from "./signals.js";
+
+export { RaiseSignal, ReturnSignal, Signal } from "./signals.js";
 
 /**
  * A Continuation is a function that receives a value and decides what is the next Command to execute
@@ -113,50 +117,73 @@ export class FailCommand implements ExecutionCommand {
   createTraceEntry() {}
 }
 
-// error handling commands
+// Non-local exits
 
-export class RaiseCommand implements ExecutionCommand {
-  readonly name = "RAISE";
+/**
+ * Decides what a barrier does with a signal that reaches it: a command to
+ * continue with, or undefined to let the signal keep unwinding.
+ */
+export type SignalHandler = (signal: Signal) => ExecutionCommand | undefined;
 
-  constructor(public readonly exceptionObj: YuValue | InterpreterError) {}
-
+/**
+ * Commands the Kernel to unwind until a barrier intercepts the signal.
+ */
+export class SignalCommand implements ExecutionCommand {
+  readonly name: string = "SIGNAL";
+  constructor(public readonly signal: Signal) {}
   execute(kernel: YukigoKernel): ExecutionCommand | void {
-    // Le decimos al kernel que inicie el proceso de desapilado para buscar un Catch
-    return kernel.handleRaise(this.exceptionObj);
+    return kernel.handleSignal(this.signal);
   }
-  
+  createTraceEntry() {}
+}
+
+/** Commands the Kernel to unwind until a catch handles the exception. */
+export class RaiseCommand extends SignalCommand {
+  override readonly name = "RAISE";
+  constructor(public readonly exceptionObj: YuValue | InterpreterError) {
+    super(new RaiseSignal(exceptionObj));
+  }
+}
+
+/**
+ * Runs `innerCommand` behind a barrier: signals raised inside it that reach
+ * the barrier go to `handler`, with the continuation stack cut back to where
+ * the barrier was installed. Handlers restore any environment they need,
+ * because the continuations that would have restored it are cut too.
+ */
+export class BarrierCommand implements ExecutionCommand {
+  readonly name: string = "BARRIER";
+  constructor(
+    public readonly handler: SignalHandler,
+    public readonly innerCommand: ExecutionCommand,
+  ) {}
+  execute(kernel: YukigoKernel): ExecutionCommand {
+    const barrier = kernel.pushBarrier(this.handler);
+    return new BindCommand(this.innerCommand, (result) => {
+      kernel.removeBarrier(barrier);
+      return new StepCommand(result);
+    });
+  }
   createTraceEntry() {}
 }
 
 /**
- * A CatchHandler is a function that receives the raised exception (YuValue) 
+ * A CatchHandler is a function that receives the raised exception (YuValue)
  * and decides what Command to execute next (usually the catch block body).
  */
 export type CatchHandler = (exception: YuValue | InterpreterError) => ExecutionCommand;
 
-export class CatchCommand implements ExecutionCommand {
-  readonly name = "CATCH";
-
-  constructor(
-    public readonly handler: CatchHandler,
-    public readonly innerCommand: ExecutionCommand // El cuerpo del try
-  ) {}
-
-  execute(kernel: YukigoKernel): ExecutionCommand {
-    // 1. Registramos este manejador de errores en el Kernel
-    kernel.pushCatchHandler(this.handler);
-    
-    // 2. Ejecutamos el cuerpo del try envuelto en una limpieza
-    // Si el innerCommand termina con éxito (sin errores), necesitamos sacar el handler de la pila
-    return new BindCommand(this.innerCommand, (result) => {
-      kernel.popCatchHandler(); // Removemos el handler porque no hubo error
-      return new StepCommand(result);
-    });
+/** A barrier that only intercepts exceptions. */
+export class CatchCommand extends BarrierCommand {
+  override readonly name = "CATCH";
+  constructor(handler: CatchHandler, innerCommand: ExecutionCommand) {
+    super(
+      (signal) =>
+        signal instanceof RaiseSignal ? handler(signal.exception) : undefined,
+      innerCommand,
+    );
   }
-  
-  createTraceEntry() {}
 }
-
 
 // Specific commands for LogicRuntime
 
@@ -243,13 +270,12 @@ export class FindallCommand implements ExecutionCommand {
 
     // then we try to unify the list with the bag
     const finalSubsts = new Map(this.currentSubsts);
-    if (bagTerm.unify(resultList, finalSubsts))
-      return new StepCommand(
-        new LogicResult([new LogicAnswer(true, finalSubsts)]),
-      );
-
-    // finally if unification fails, findall fails
-    return new BacktrackCommand();
+    // if unification fails, findall fails
+    return new BindCommand(bagTerm.unify(resultList, finalSubsts), (res) =>
+      res instanceof YuBoolean && res.value
+        ? new StepCommand(new LogicResult([new LogicAnswer(true, finalSubsts)]))
+        : new BacktrackCommand(),
+    );
   }
   createTraceEntry() {}
 }

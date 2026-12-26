@@ -1,4 +1,5 @@
 import { AST, Expression, Rule, YukigoParser } from "yukigo-ast";
+import { lowerTests } from "./plunit.js";
 import nearley from "nearley";
 import grammar from "./parser/grammar.cjs";
 import { Token } from "moo";
@@ -37,8 +38,8 @@ export class YukigoPrologParser implements YukigoParser {
     this.std = this.feedParser(std);
   }
   public parse(code: string): AST {
-    const result = this.feedParser(code);
-    const ast = groupRuleDeclarations(this.std.concat(result));
+    const result: AST = this.feedParser(code);
+    const ast = groupRuleDeclarations(this.std.concat(lowerTests(result)));
     return ast;
   }
   public parseExpression(code: string): Expression {
@@ -66,28 +67,27 @@ export class YukigoPrologParser implements YukigoParser {
   }
 }
 
+/**
+ * Merges consecutive rules of one predicate into a single `Rule`. Every node
+ * stays where it was written, so the clauses keep Prolog's search order.
+ */
 export function groupRuleDeclarations(ast: AST): AST {
-  const groups: Record<string, Rule[]> = {};
-  const others: AST = [];
-
+  const grouped: AST = [];
   for (const node of ast) {
-    if (node instanceof Rule) {
-      const name = node.identifier.value;
-      if (!groups[name]) {
-        groups[name] = [];
-      }
-      groups[name].push(node);
+    const previous = grouped.at(-1);
+    if (
+      node instanceof Rule &&
+      previous instanceof Rule &&
+      previous.identifier.value === node.identifier.value
+    ) {
+      grouped[grouped.length - 1] = new Rule(
+        previous.identifier,
+        [...previous.equations, ...node.equations],
+        previous.identifier.loc,
+      );
     } else {
-      others.push(node);
+      grouped.push(node);
     }
   }
-
-  // Merge equations for each rule
-  const ruleGroups: Rule[] = Object.values(groups).map((rules) => {
-    const identifier = rules[0].identifier;
-    const allEquations = rules.flatMap((r) => r.equations);
-    return new Rule(identifier, allEquations, identifier.loc);
-  });
-
-  return [...others, ...ruleGroups];
+  return grouped;
 }

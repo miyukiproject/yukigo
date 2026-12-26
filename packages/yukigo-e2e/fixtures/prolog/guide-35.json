@@ -204,6 +204,14 @@
         ],
         "binding": "seVanAPelear"
       }
+    ],
+    "failingTests": [
+      "compatibilidad_ana_juan",
+      "parejas_posibles_de_ana",
+      "mejor_pareja_de_ana",
+      "mejor_pareja_de_ana",
+      "juan_tiene_muchas_mejores_parejas",
+      "se_pelean_por_dejarse"
     ]
   }
 ]

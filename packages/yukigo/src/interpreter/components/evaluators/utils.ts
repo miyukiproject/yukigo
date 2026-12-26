@@ -1,3 +1,4 @@
+import type { Object as ObjectNode } from "yukigo-ast";
 import { RuntimeClass, type YuValue } from "../../primitives/index.js";
 import { LogicEngine } from "../logic/LogicEngine.js";
 import { RuntimeContext } from "../RuntimeContext.js";
@@ -61,4 +62,29 @@ export const getClassFields = (
   };
   collect(classDef);
   return fields;
+};
+
+/** The fields and field initializers an object inherits from its parents. */
+export interface Inherited {
+  fields: Map<string, YuValue>;
+  initializers: Map<string, any>;
+}
+
+/** What an object inherits from `parents`; later parents override earlier ones. */
+export const inheritedFrom = (parents: string[], ctx: RuntimeContext): Inherited => {
+  const inherited: Inherited = { fields: new Map(), initializers: new Map() };
+  for (const name of parents) {
+    const parent = ctx.lookup(name);
+    if (parent instanceof RuntimeClass) {
+      getClassFields(parent, ctx).forEach((v, k) => inherited.fields.set(k, v));
+      getClassInitializers(parent, ctx).forEach((v, k) => inherited.initializers.set(k, v));
+    }
+  }
+  return inherited;
+};
+
+/** The parents of an object definition: its superclass, then its mixins. */
+export const objectParents = (node: ObjectNode): string[] => {
+  const mixins = node.includes.map((mixin) => mixin.value);
+  return node.extendsSymbol === undefined ? mixins : [node.extendsSymbol.value, ...mixins];
 };

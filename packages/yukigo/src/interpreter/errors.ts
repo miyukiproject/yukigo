@@ -9,10 +9,13 @@ export interface ErrorFrame {
 export class InterpreterError extends Error {
   context: string;
   frames: ErrorFrame[];
+  /** The message without the context prefix, as a program sees it. */
+  readonly description: string;
 
   constructor(context: string, message: string, frames: ErrorFrame[] = []) {
     super(`[${context}] ${message}`);
     this.context = context;
+    this.description = message;
     this.frames = frames;
     this.name = "InterpreterError";
   }
@@ -49,9 +52,9 @@ export class UnexpectedValue extends InterpreterError {
   }
 }
 
-export class UnboundVariable extends Error {
+export class UnboundVariable extends InterpreterError {
   constructor(name: string) {
-    super(`Unbound variable: ${name}`);
+    super("Symbol Lookup", `Unbound variable: ${name}`);
   }
 }
 

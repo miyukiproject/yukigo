@@ -1,0 +1,32 @@
+[
+  {
+    "id": 30,
+    "guideId": 12,
+    "lesson": "is checks its result",
+    "language": "toy",
+    "solution": "(fact p 1)\n(fact p 2)\n",
+    "extra": null,
+    "test": "(test \"is binds a free variable\" (is X (+ 1 2)) (unify X 3))\n(test \"is succeeds when its variable already holds the result\" (unify X 3) (is X (+ 1 2)))\n(test \"is fails when its variable holds another number\" (unify X 4) (is X (+ 1 2)))\n(test \"is fails when its left side is another number\" (is 4 (+ 1 2)))\n(test \"is fails twice with different results\" (is X 2) (is X 3))\n",
+    "failingTests": [
+      "is fails when its variable holds another number",
+      "is fails when its left side is another number",
+      "is fails twice with different results"
+    ],
+    "expectations": []
+  },
+  {
+    "id": 31,
+    "guideId": 12,
+    "lesson": "findall checks its bag",
+    "language": "toy",
+    "solution": "(fact p 1)\n(fact p 2)\n",
+    "extra": null,
+    "test": "(test \"findall binds a free bag\" (findall X (exist p X) L) (unify L (list 1 2)))\n(test \"findall succeeds when the bag matches\" (findall X (exist p X) (list 1 2)))\n(test \"findall fails when the bag has other values\" (findall X (exist p X) (list 9)))\n(test \"findall fails when the bag is shorter\" (findall X (exist p X) (list 1)))\n(test \"findall fails when the bag is not empty and there are no solutions\" (findall X (exist r X) (list 1)))\n(test \"findall of no solutions gives the empty list\" (findall X (exist r X) (list)))\n",
+    "failingTests": [
+      "findall fails when the bag has other values",
+      "findall fails when the bag is shorter",
+      "findall fails when the bag is not empty and there are no solutions"
+    ],
+    "expectations": []
+  }
+]

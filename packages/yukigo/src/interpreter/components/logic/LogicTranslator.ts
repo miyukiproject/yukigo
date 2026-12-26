@@ -23,7 +23,6 @@ import {
   ConstantTerm,
   ListTerm,
   ConsTerm,
-  WildcardTerm,
   CompoundTerm,
 } from "./LogicTerm.js";
 import { error, raise } from "../../utils.js";
@@ -97,8 +96,12 @@ class PatternToTermVisitor implements PatternVisitor<LogicTerm> {
     }
     return result;
   }
-  visitWildcardPattern(node: WildcardPattern): LogicTerm {
-    return new WildcardTerm();
+  /**
+   * Each `_` is a fresh variable of its own, kept out of the scope: it can be
+   * bound once, like any variable, but never shares a value with another `_`.
+   */
+  visitWildcardPattern(_node: WildcardPattern): LogicTerm {
+    return new VariableTerm(this.translator.getNextId("_"), "_");
   }
   visitFunctorPattern(node: FunctorPattern): LogicTerm {
     return new CompoundTerm(
@@ -180,7 +183,7 @@ class ExpressionToTermVisitor implements Visitor<ExecutionCommand> {
     return next(0);
   }
 
-  visitConsExpression(node: ConsExpression): ExecutionCommand {
+  visitConsExpr(node: ConsExpression): ExecutionCommand {
     return new BindCommand(
       this.translator.expressionToTerm(node.head, this.scope),
       (head) => {
@@ -188,7 +191,7 @@ class ExpressionToTermVisitor implements Visitor<ExecutionCommand> {
           return raise(
             error(
               "ExpressionToTermVisitor",
-              "expected LogicTerm in visitConsExpression",
+              "expected LogicTerm in visitConsExpr",
             ),
           );
 
@@ -199,7 +202,7 @@ class ExpressionToTermVisitor implements Visitor<ExecutionCommand> {
               return raise(
                 error(
                   "ExpressionToTermVisitor",
-                  "expected LogicTerm in visitConsExpression",
+                  "expected LogicTerm in visitConsExpr",
                 ),
               );
             return new StepCommand(new ConsTerm(head, tail));

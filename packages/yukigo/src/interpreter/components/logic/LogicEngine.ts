@@ -27,8 +27,9 @@ import {
   FindallCommand,
   BacktrackCommand,
 } from "../kernel/commands.js";
+import { IfThenElseCommand } from "../kernel/IfThenElseCommand.js";
 import { VariableTerm, CompoundTerm, ConstantTerm } from "./LogicTerm.js";
-import { error, raise } from "../../utils.js";
+import { error, isTrue, raise } from "../../utils.js";
 import { YuValue } from "../../primitives/YuValue.js";
 import {
   Substitution,
@@ -292,7 +293,7 @@ export class LogicEngine {
     substs: Substitution,
     scope?: Scope,
   ): ExecutionCommand {
-    const localEnv = this.createLocalEnv(substs);
+    const localEnv = this.createLocalEnv(substs, scope);
     const isolatedContext = new RuntimeContext(this.context.config);
     isolatedContext.logicState = this.context.logicState;
     isolatedContext.setEnv({ head: localEnv, tail: this.context.env });
@@ -304,12 +305,11 @@ export class LogicEngine {
         this.translator.expressionToTerm(op.left, scope),
         (leftTerm: YuValue) => {
           if (!isLogicTerm(leftTerm)) return new BacktrackCommand();
-          if (leftTerm.unify(resultTerm, substs)) {
-            return new StepCommand(
-              new LogicResult([new LogicAnswer(true, substs)]),
-            );
-          }
-          return new BacktrackCommand();
+          return new BindCommand(leftTerm.unify(resultTerm, substs), (res) =>
+            isTrue(res)
+              ? new StepCommand(new LogicResult([new LogicAnswer(true, substs)]))
+              : new BacktrackCommand(),
+          );
         },
       );
     });
@@ -368,7 +368,8 @@ export class LogicEngine {
     const [head, ...tail] = nodes;
     const solver: NodeSolver =
       this.dispatch.get(head.constructor.name) ??
-      ((node, s) => this.solveCondition(node as Expression | Statement, s));
+      ((node, s, scp) =>
+        this.solveCondition(node as Expression | Statement, s, scp));
 
     const currentSubst = new Map(substs);
 
@@ -387,8 +388,9 @@ export class LogicEngine {
   private solveCondition(
     expr: Expression | Statement | Assert,
     substs: Substitution,
+    scope?: Scope,
   ): ExecutionCommand {
-    const localEnv = this.createLocalEnv(substs);
+    const localEnv = this.createLocalEnv(substs, scope);
     const isolatedContext = new RuntimeContext(this.context.config);
     isolatedContext.logicState = this.context.logicState;
     isolatedContext.setEnv({ head: localEnv, tail: this.context.env });
@@ -396,44 +398,62 @@ export class LogicEngine {
 
     return new BindCommand(localEvaluator.evaluate(expr), (result: YuValue) => {
       // fail if result is falsy
-      const isTrue =
+      const holds =
         (result instanceof YuBoolean && result.value) ||
         (result instanceof LogicResult && result.success) ||
         result instanceof YuNil;
-      if (!isTrue) return new BacktrackCommand();
+      if (!holds) return new BacktrackCommand();
 
       return new StepCommand(new LogicResult([new LogicAnswer(true, substs)]));
     });
   }
 
-  private createLocalEnv(substs: Substitution): Map<string, YuValue> {
+  /**
+   * The values an expression in a logic body can read. With a scope, each name
+   * is the current activation's own variable: every call of a recursive clause
+   * has its own `H`, and a map built by name alone would mix them up.
+   */
+  private createLocalEnv(
+    substs: Substitution,
+    scope?: Scope,
+  ): Map<string, YuValue> {
+    return scope === undefined
+      ? this.envFromSubstitution(substs)
+      : this.envFromScope(substs, scope);
+  }
+
+  private envFromScope(substs: Substitution, scope: Scope): Map<string, YuValue> {
     const env = new Map<string, YuValue>();
-    for (const [id, term] of substs) {
-      const name = typeof id === "string" ? id : this.translator.getName(id);
-      if (name) env.set(name, term.instantiate(substs).toPrimitive(substs));
+    for (const [name, variable] of scope) {
+      const value = variable.resolve(substs);
+      if (value.logicTermType !== "Variable") {
+        env.set(name, value.instantiate(substs).toPrimitive(substs));
+      }
     }
     return env;
   }
 
+  private envFromSubstitution(substs: Substitution): Map<string, YuValue> {
+    const env = new Map<string, YuValue>();
+    for (const [id, term] of substs) {
+      const name = typeof id === "string" ? id : this.translator.getName(id);
+      if (name !== undefined) {
+        env.set(name, term.instantiate(substs).toPrimitive(substs));
+      }
+    }
+    return env;
+  }
+
+  /** An answer holds only the query's own variables, never a clause's. */
   private finalizeUserResult(ans: LogicAnswer, scope: Scope): LogicAnswer {
     const solution = ans.getSolution();
-
-    const fromScope: [string, LogicTerm][] = Array.from(scope.entries()).map(
-      ([name, term]) => [name, term.instantiate(solution)],
+    const answer: Substitution = new Map(
+      Array.from(scope.entries()).map(([name, term]) => [
+        name,
+        term.instantiate(solution),
+      ]),
     );
-
-    const fromSolution: [string, LogicTerm][] = Array.from(
-      solution.entries(),
-    ).map(([id, term]) => [
-      typeof id === "number" ? this.translator.getName(id)! : (id as string),
-      term.instantiate(solution),
-    ]);
-
-    const userMapped: Substitution = new Map(
-      [fromSolution, fromScope].flatMap((s) => [...s]),
-    );
-
-    return new LogicAnswer(ans.isSuccessful(), userMapped);
+    return new LogicAnswer(ans.isSuccessful(), answer);
   }
 
   private resolveTerms(
@@ -490,20 +510,10 @@ export class LogicEngine {
     substs: Substitution,
     scope?: Scope,
   ): ExecutionCommand {
-    return new BindCommand(
-      this.solveConjunction([node.condition], substs, scope),
-      (res: YuValue) => {
-        if (isLogicResult(res) && res.allSuccessful()) {
-          const solutions = res.getSuccessfulSolutions();
-          if (solutions.length === 1) {
-            return this.solveConjunction([node.then], solutions[0], scope);
-          }
-          return new ChoiceCommand(
-            solutions.map((s) => this.solveConjunction([node.then], s, scope)),
-          );
-        }
-        return this.solveConjunction([node.elseExpr], substs, scope);
-      },
+    return new IfThenElseCommand(
+      this.solveConjunction([node.condition], new Map(substs), scope),
+      (solution) => this.solveConjunction([node.then], solution, scope),
+      () => this.solveConjunction([node.elseExpr], substs, scope),
     );
   }
 }

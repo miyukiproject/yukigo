@@ -1,0 +1,28 @@
+[
+  {
+    "id": 8,
+    "guideId": 3,
+    "lesson": "mutability",
+    "language": "toy",
+    "solution": "(fun counter () (var x 1) (set x 2) x)\n",
+    "extra": null,
+    "test": "(test \"reassignment works when mutability is on\" (assert-equals 2 (call counter)))\n",
+    "expectations": [],
+    "config": {
+      "mutability": true
+    }
+  },
+  {
+    "id": 9,
+    "guideId": 3,
+    "lesson": "mutability",
+    "language": "toy",
+    "solution": "(fun counter () (var x 1) (set x 2) x)\n",
+    "extra": null,
+    "test": "(test \"reassignment fails when mutability is off\" (assert-throws (call counter)))\n",
+    "expectations": [],
+    "config": {
+      "mutability": false
+    }
+  }
+]

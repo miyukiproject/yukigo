@@ -60,7 +60,7 @@ export class ObjectRuntime {
       }
       if (methodName === "error") {
         const errorMsg = args[0] ? args[0].toString() : "An error occurred";
-        return new RaiseCommand(new InterpreterError("Raise", errorMsg));
+        return new RaiseCommand(new YuString(errorMsg));
       }
       return raise(
         error(
@@ -70,18 +70,27 @@ export class ObjectRuntime {
       );
     }
 
-    const objectScope = receiver.createDispatchScope(
+    return this.applyMethod(receiver, match, methodName, args);
+  }
+
+  /**
+   * Runs a method on the environment where its object or class was defined,
+   * never on the caller's, with the receiver's scope on top of it.
+   */
+  private applyMethod(
+    receiver: RuntimeObject,
+    match: OOPMatch,
+    methodName: string,
+    args: YuValue[],
+  ): ExecutionCommand {
+    const definitionEnv = match.method.closure ?? this.context.globalEnv();
+    const scope = receiver.createDispatchScope(
       match,
       new YuString(methodName),
+      definitionEnv,
+      this.constantFieldsOf(receiver),
     );
-    this.context.pushEnv(objectScope);
-    return new BindCommand(
-      this.context.funcRuntime.apply(match.method, args),
-      (res) => {
-        this.context.popEnv();
-        return new StepCommand(res);
-      },
-    );
+    return this.context.funcRuntime.apply(match.method.withClosure(scope), args);
   }
 
   /**
@@ -156,45 +165,38 @@ export class ObjectRuntime {
     if (!match)
       return raise(error("Super", `Super method '${baseName}' not found`));
 
-    const objectScope = self.createDispatchScope(match, new YuString(baseName));
-    this.context.pushEnv(objectScope);
+    return this.applyMethod(self, match, baseName, args);
+  }
 
-    return new BindCommand(
-      this.context.funcRuntime.apply(match.method, args),
-      (res) => {
-        this.context.popEnv();
-        return new StepCommand(res);
-      },
+  /** The constant fields of `receiver`, its classes and its mixins. */
+  private constantFieldsOf(receiver: RuntimeObject): ReadonlySet<string> {
+    return new Set(
+      this.getResolutionChain(receiver).flatMap((entity) => [
+        ...entity.constantFields,
+      ]),
     );
   }
 
+  /**
+   * Where methods are looked up, in order: the receiver, then the chain of
+   * each of its parents. An entity reached more than once
+   * keeps only its last place, after everything that inherits from it.
+   */
   public getResolutionChain(receiver: RuntimeObject): OOPEntity[] {
-    const chain: OOPEntity[] = [receiver];
-
-    if (receiver.className) {
-      const hierarchy = this.expandClassHierarchy(receiver.className);
-      chain.push(...hierarchy);
-    }
-
-    return chain;
+    const chain = this.linearize(receiver, new Set());
+    return chain.filter((entity, index) => chain.lastIndexOf(entity) === index);
   }
-  private expandClassHierarchy(className: string): OOPEntity[] {
-    const chain: OOPEntity[] = [];
-    const visited = new Set<string>();
-    const queue = [className];
-
-    while (queue.length > 0) {
-      const current = queue.shift()!;
-      // occurs check to avoid circular loops
-      if (visited.has(current)) continue;
-      visited.add(current);
-
-      const classDef = this.getClassDef(current);
-      chain.push(classDef);
-      queue.push(...classDef.getHierarchy());
+  private linearize(entity: OOPEntity, visiting: Set<OOPEntity>): OOPEntity[] {
+    // a class that inherits from itself would loop forever
+    if (visiting.has(entity)) {
+      return [];
     }
-
-    return chain;
+    visiting.add(entity);
+    const parents = entity
+      .getHierarchy()
+      .flatMap((name) => this.linearize(this.getClassDef(name), visiting));
+    visiting.delete(entity);
+    return [entity, ...parents];
   }
   private getClassDef(name: string): RuntimeClass {
     const classDef = this.context.lookup(name);
@@ -245,6 +247,12 @@ export class ObjectRuntime {
 
     if (!isRuntimeObject(receiver))
       throw new InterpreterError("FieldAssignment", "Target is not an object");
+    if (this.constantFieldsOf(receiver).has(fieldName)) {
+      throw new InterpreterError(
+        "FieldAssignment",
+        `Cannot reassign constant '${fieldName}'`,
+      );
+    }
 
     receiver.setField(fieldName, value);
     return new YuBoolean(true);

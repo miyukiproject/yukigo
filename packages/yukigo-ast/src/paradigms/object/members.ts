@@ -54,15 +54,19 @@ export class Attribute extends ASTNode {
   public expression: Expression;
   /** @hidden */
   public identifier: SymbolPrimitive;
+  /** Whether the attribute can be reassigned after its initialization. */
+  public constant: boolean;
 
   constructor(
     identifier: SymbolPrimitive,
     expression: Expression,
     loc?: SourceLocation,
+    constant = false,
   ) {
     super(loc);
     this.identifier = identifier;
     this.expression = expression;
+    this.constant = constant;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitAttribute);
@@ -72,6 +76,7 @@ export class Attribute extends ASTNode {
       type: "Attribute",
       identifier: this.identifier.toJSON(),
       expression: this.expression.toJSON(),
+      ...(this.constant && { constant: true }),
     };
   }
 }

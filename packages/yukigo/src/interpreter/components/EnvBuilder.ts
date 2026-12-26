@@ -32,6 +32,7 @@ import {
   initializationSteps,
   namedArguments,
 } from "./evaluators/objectInitialization.js";
+import { inheritedFrom, objectParents } from "./evaluators/utils.js";
 
 class NotValidPredicate extends InterpreterError {
   constructor(identifier: string) {
@@ -72,6 +73,16 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     this.initializeGlobalStates();
   }
 
+  /**
+   * Defines, in the current frame, the functions declared directly in a body.
+   * Nothing else is hoisted: the other statements run in order.
+   */
+  public hoistFunctions(statements: readonly ASTNode[]): void {
+    for (const stmt of statements) {
+      if (stmt instanceof Function) this.visitFunction(stmt);
+    }
+  }
+
   private declareGlobalSymbols(ast: AST): void {
     for (const node of ast) node.accept(this);
   }
@@ -98,9 +109,6 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     if (node.equations.some((eq) => eq.patterns.length !== arity))
       throw new FunctionArityMismatch(name);
 
-    let placeholder = new RuntimeFunction(0, []);
-    this.ctx.defineGlobal(name, placeholder);
-
     const equations: EquationRuntime[] = node.equations.map((eq) => ({
       patterns: eq.patterns,
       body: eq.body,
@@ -113,7 +121,10 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       undefined,
       this.ctx.env,
     );
-    this.ctx.defineGlobal(name, runtimeFunc);
+    // The current frame: global when building the program, the body's own
+    // when hoisting a body, so a local function sees its parameters and ends
+    // with the call.
+    this.ctx.define(name, runtimeFunc);
   }
   visitClass(node: Class): void {
     const identifier = node.identifier.value;
@@ -137,7 +148,7 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       mixins,
       superclass,
       collector.fieldInitializers,
-    );
+    ).withConstantFields(collector.constantFields);
 
     this.ctx.defineGlobal(identifier, runtimeClass);
   }
@@ -150,71 +161,29 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     const collector = new OOPCollector(this.ctx);
     node.expression.accept(collector);
 
-    const fields = this.resolveObjectFields(node, collector);
-    const methods = collector.collectedMethods;
-
+    const inherited = inheritedFrom(objectParents(node), this.ctx);
+    const fields = new Map([...inherited.fields, ...collector.collectedFields])
     const runtimeObject = new RuntimeObject(
       identifier,
-      (node as any).extendsSymbol?.value || "",
+      node.extendsSymbol?.value ?? "",
       fields,
-      methods,
+      collector.collectedMethods,
       "declared",
-    );
+    )
+      .withConstantFields(collector.constantFields)
+      .withMixins(node.includes.map((mixin) => mixin.value));
 
-    // Encolamos de forma declarativa la inicialización tardía delegando la tarea
+    // Inherited initializers first, then the object's own ones.
+    const initializers = new Map([...inherited.initializers, ...collector.fieldInitializers])
     const steps = initializationSteps(
-      this.collectAllInitializers(node, collector),
-      namedArguments((node as any).extendsArgs ?? []),
+      initializers,
+      namedArguments(node.extendsArgs ?? []),
     );
     this.deferredInitializations.push(
       new DeferredInitialization(runtimeObject, steps),
     );
 
     this.ctx.defineGlobal(identifier, runtimeObject);
-  }
-
-  private resolveObjectFields(
-    node: Object,
-    collector: OOPCollector,
-  ): Map<string, YuValue> {
-    const fields = collector.collectedFields;
-    const extendsSymbol = (node as any).extendsSymbol?.value;
-
-    if (extendsSymbol) {
-      const classDef = this.ctx.lookup(extendsSymbol);
-      if (classDef && classDef instanceof RuntimeClass) {
-        const inheritedFields = this.getClassFields(classDef);
-        for (const [k, v] of inheritedFields.entries()) {
-          if (!fields.has(k)) fields.set(k, v);
-        }
-      }
-    }
-    return fields;
-  }
-
-  private collectAllInitializers(
-    node: Object,
-    collector: OOPCollector,
-  ): Map<string, ASTNode> {
-    const initializers = new Map<string, ASTNode>();
-    const extendsSymbol = (node as any).extendsSymbol?.value;
-
-    // 1. Heredados de la Clase Madre
-    if (extendsSymbol) {
-      const classDef = this.ctx.lookup(extendsSymbol);
-      if (classDef && classDef instanceof RuntimeClass) {
-        for (const [k, expr] of this.getClassInitializers(classDef).entries()) {
-          initializers.set(k, expr);
-        }
-      }
-    }
-
-    // 2. Definiciones locales del propio Objeto
-    for (const [k, expr] of collector.fieldInitializers.entries()) {
-      initializers.set(k, expr);
-    }
-
-    return initializers;
   }
 
   visitFact(node: Fact): void {
@@ -250,54 +219,6 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       this.ctx.defineGlobal(identifier, predicate);
     }
   }
-  private getClassFields(classDef: RuntimeClass): Map<string, YuValue> {
-    const fields = new Map<string, YuValue>();
-    const collect = (c: RuntimeClass) => {
-      if (c.superclass) {
-        const superDef = this.ctx.lookup(c.superclass);
-        if (superDef && superDef instanceof RuntimeClass) {
-          collect(superDef);
-        }
-      }
-      for (const mixin of c.mixins) {
-        const mixinDef = this.ctx.lookup(mixin);
-        if (mixinDef && mixinDef instanceof RuntimeClass) {
-          collect(mixinDef);
-        }
-      }
-      for (const [k, v] of c.fields.entries()) {
-        fields.set(k, v);
-      }
-    };
-    collect(classDef);
-    return fields;
-  }
-
-  private getClassInitializers(classDef: RuntimeClass): Map<string, any> {
-    const initializers = new Map<string, any>();
-    const collect = (c: RuntimeClass) => {
-      if (c.superclass) {
-        const superDef = this.ctx.lookup(c.superclass);
-        if (superDef && superDef instanceof RuntimeClass) {
-          collect(superDef);
-        }
-      }
-      for (const mixin of c.mixins) {
-        const mixinDef = this.ctx.lookup(mixin);
-        if (mixinDef && mixinDef instanceof RuntimeClass) {
-          collect(mixinDef);
-        }
-      }
-      const cInitializers = c.fieldInitializers;
-      if (cInitializers) {
-        for (const [k, v] of cInitializers.entries()) {
-          initializers.set(k, v);
-        }
-      }
-    };
-    collect(classDef);
-    return initializers;
-  }
 
   visitVariable(node: Variable): void {
     const identifier = node.identifier.value;
@@ -305,8 +226,6 @@ export class EnvBuilderVisitor extends TraverseVisitor {
     if (this.ctx.config.debug)
       console.log(`[EnvBuilder] Defining variable: ${identifier}`);
 
-    // Defined in the current frame: global when building the program, local
-    // when hoisting the declarations of a method body or a let expression.
     const visitor = new InterpreterVisitor(this.ctx);
     const kernel = new YukigoKernel(visitor);
     this.ctx.define(identifier, kernel.run(new EvalCommand(node.expression)));
@@ -368,6 +287,7 @@ export class OOPCollector extends TraverseVisitor {
   public collectedMethods: Map<string, RuntimeFunction> = new Map();
   public collectedFields: Map<string, YuValue> = new Map();
   public fieldInitializers: Map<string, ASTNode> = new Map();
+  public constantFields = new Set<string>();
 
   constructor(private ctx: RuntimeContext) {
     super();
@@ -377,7 +297,15 @@ export class OOPCollector extends TraverseVisitor {
     const name = node.identifier.value;
     const arity = node.equations[0].patterns.length;
     const key = `${name}/${arity}`;
-    const runtimeMethod = new RuntimeFunction(arity, [...node.equations], name);
+    // Methods close over the environment where their object or class is
+    // defined; dispatch adds the receiver's scope on top of it.
+    const runtimeMethod = new RuntimeFunction(
+      arity,
+      [...node.equations],
+      name,
+      undefined,
+      this.ctx.env,
+    );
     this.collectedMethods.set(key, runtimeMethod);
   }
 
@@ -385,6 +313,9 @@ export class OOPCollector extends TraverseVisitor {
     const fieldName = node.identifier.value;
     // Registramos la expresión diferida
     this.fieldInitializers.set(fieldName, node.expression);
+    if (node.constant) {
+      this.constantFields.add(fieldName);
+    }
 
     // Inicializamos transitoriamente el campo con YuNil para reservar su espacio en la firma
     const initialPlaceholder = (global as any).YuNil?.getInstance() || null;

@@ -1,0 +1,22 @@
+[
+  {
+    "id": 9201,
+    "guideId": 902,
+    "lesson": "nth0 and nth1 with an unbound index",
+    "language": "prolog",
+    "solution": "x.\n",
+    "extra": null,
+    "test": "test('nth0 with an unbound index finds the position') :- nth0(I, [a,b,c], c), I =:= 2.\ntest('nth0 enumerates every position') :- findall(I, nth0(I, [a,b,c], _), L), L = [0, 1, 2].\ntest('nth0 finds every position of a repeated element') :- findall(I, nth0(I, [a,b,a], a), L), L = [0, 2].\ntest('nth1 with an unbound index finds the position') :- nth1(I, [a,b,c], b), I =:= 2.\ntest('nth1 enumerates every position') :- findall(I, nth1(I, [a,b], _), L), L = [1, 2].\ntest('nth0 with a bound index still gets the element') :- nth0(1, [a,b,c], E), E = b.\ntest('an index past the end fails', fail) :- nth1(3, [a,b], _).\n",
+    "expectations": []
+  },
+  {
+    "id": 9202,
+    "guideId": 902,
+    "lesson": "list_to_set",
+    "language": "prolog",
+    "solution": "x.\n",
+    "extra": null,
+    "test": "test('list_to_set removes repeated atoms keeping the first') :- list_to_set([a,b,a,c,b], S), S = [a,b,c].\ntest('list_to_set removes repeated numbers') :- list_to_set([1,2,1], S), S = [1,2].\ntest('list_to_set keeps a list without repetitions') :- list_to_set([c,a,b], S), S = [c,a,b].\ntest('list_to_set of the empty list is empty') :- list_to_set([], S), S = [].\n",
+    "expectations": []
+  }
+]

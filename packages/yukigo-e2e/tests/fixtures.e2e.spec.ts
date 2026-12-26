@@ -13,6 +13,12 @@ const analyzer = new Analyzer({ ...DefaultInspectionSet, ...DefaultSmellsSet });
 
 const buildMessage = (content: unknown) => JSON.stringify(content, null, 2);
 
+const countNames = (names: string[]): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return counts;
+};
+
 for (const language of readdirSync(FIXTURES_ROOT)) {
   if (filter.language && language !== filter.language) continue;
   const guideConfig = guideConfigs[language];
@@ -44,10 +50,21 @@ for (const language of readdirSync(FIXTURES_ROOT)) {
                 buildMessage(analysisFailures),
               ).toHaveLength(0);
 
-              const testFailures = testReports.filter(
-                (r) => r.status !== "passed",
+              // A listed test must not pass: it may fail or end in an error.
+              // Names are counted: two tests may share one, and only one of them fail.
+              const failed = countNames(
+                testReports.filter((r) => r.status !== "passed").map((r) => r.name),
               );
-              expect(testFailures, buildMessage(testFailures)).toHaveLength(0);
+              const mustFail = countNames(fixture.failingTests ?? []);
+              const mismatches = [...new Set([...failed.keys(), ...mustFail.keys()])]
+                .filter((name) => failed.get(name) !== mustFail.get(name))
+                .map((name) => ({
+                  name,
+                  failed: failed.get(name) ?? 0,
+                  expected: mustFail.get(name) ?? 0,
+                  reports: testReports.filter((r) => r.name === name),
+                }));
+              expect(mismatches, buildMessage(mismatches)).toHaveLength(0);
             },
             30000,
           );

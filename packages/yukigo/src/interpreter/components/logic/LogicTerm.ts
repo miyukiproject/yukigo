@@ -1,18 +1,13 @@
 import {
   YuValue,
   YuString,
-  YuNumber,
-  YuNil,
   RuntimeObject,
   YuArray,
-  YuSequence,
-  Sequence,
   YuBoolean,
 } from "../../primitives/index.js";
 import { boolean, error, raise } from "../../utils.js";
 import {
   ExecutionCommand,
-  StepCommand,
   BindCommand,
 } from "../kernel/commands.js";
 import {
@@ -160,7 +155,6 @@ export class ConstantTerm extends LogicTerm {
 
   unify(other: LogicTerm, env: Substitution): ExecutionCommand {
     const r2 = other.resolve(env);
-    if (r2.logicTermType === "Wildcard") return boolean(true);
     if (r2.logicTermType === "Variable") {
       env.set((r2 as VariableTerm).id, this);
       return boolean(true);
@@ -217,7 +211,6 @@ export class CompoundTerm extends LogicTerm {
 
   unify(other: LogicTerm, env: Substitution): ExecutionCommand {
     const r2 = other.resolve(env);
-    if (r2.logicTermType === "Wildcard") return boolean(true);
     if (r2.logicTermType === "Variable") {
       const v2 = r2 as VariableTerm;
       if (this.occurs(v2, env)) return boolean(false);
@@ -257,50 +250,6 @@ export class CompoundTerm extends LogicTerm {
 }
 
 /**
- * Represents the wildcard pattern (_).
- */
-export class WildcardTerm extends LogicTerm {
-  readonly logicTermType = "Wildcard";
-
-  equals(other: YuValue): ExecutionCommand {
-    return boolean(other instanceof WildcardTerm);
-  }
-  compare(other: YuValue): ExecutionCommand {
-    return new StepCommand(new YuNumber(0));
-  }
-  getType(): string {
-    return "Wildcard";
-  }
-  toJSON(): unknown {
-    return "_";
-  }
-
-  resolve(): LogicTerm {
-    return this;
-  }
-
-  occurs(): boolean {
-    return false;
-  }
-
-  unify(other: LogicTerm, env: Substitution): ExecutionCommand {
-    return boolean(true);
-  }
-
-  instantiate(): LogicTerm {
-    return this;
-  }
-
-  toPrimitive(): YuValue {
-    return YuNil.getInstance();
-  }
-
-  toString(): string {
-    return "_";
-  }
-}
-
-/**
  * Represents a List [x, y, z].
  */
 export class ListTerm extends LogicTerm {
@@ -326,7 +275,6 @@ export class ListTerm extends LogicTerm {
 
   unify(other: LogicTerm, env: Substitution): ExecutionCommand {
     const r2 = other.resolve(env);
-    if (r2.logicTermType === "Wildcard") return boolean(true);
     if (r2.logicTermType === "Variable") {
       const v2 = r2 as VariableTerm;
       if (this.occurs(v2, env)) return boolean(false);
@@ -397,7 +345,6 @@ export class ConsTerm extends LogicTerm {
 
       if (r1.logicTermType === "Cons") {
         const c1 = r1 as ConsTerm;
-        if (r2.logicTermType === "Wildcard") return boolean(true);
         if (r2.logicTermType === "Variable") {
           const v2 = r2 as VariableTerm;
           if (c1.occurs(v2, env)) return boolean(false);
