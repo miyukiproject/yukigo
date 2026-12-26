@@ -15,6 +15,8 @@ import {
   UnguardedBody,
   Sequence,
   VariablePattern,
+  Cut,
+  Disjunction,
 } from "yukigo-ast";
 import {
   Analyzer,
@@ -150,6 +152,12 @@ describe("Logic Inspections", () => {
       const rule = createRule("foo", [], [createCall("bar")]);
       expect(runSingleRule([rule], "UsesNot", false)).to.be.true;
     });
+
+    it("counts \\= as a negation", () => {
+      const notUnify = new UnifyOperation("NotUnify", createSymbol("X"), createNumber(4));
+      const rule = createRule("foo", [], [notUnify]);
+      expect(runSingleRule([rule], "UsesNot", true)).to.be.true;
+    });
   });
 
   describe("UsesUnificationOperator", () => {
@@ -164,6 +172,12 @@ describe("Logic Inspections", () => {
         .be.true;
     });
 
+    it("does not count \\=", () => {
+      const notUnify = new UnifyOperation("NotUnify", createSymbol("X"), createNumber(4));
+      const rule = createRule("baz", [], [notUnify]);
+      expect(runSingleRule([rule], "UsesUnificationOperator", false, "baz")).to.be.true;
+    });
+
     it("is False when no equal", () => {
       const rule = createRule("baz", [], [createCall("other")]);
       expect(runSingleRule([rule], "UsesUnificationOperator", false, "baz")).to
@@ -173,7 +187,7 @@ describe("Logic Inspections", () => {
 
   describe("UsesCut", () => {
     it("detects usage of cut (!)", () => {
-      const cut = createCall("!");
+      const cut = new Cut();
       const rule = createRule("baz", [], [cut]);
       expect(runSingleRule([rule], "UsesCut", true, "baz")).to.be.true;
     });
@@ -181,6 +195,19 @@ describe("Logic Inspections", () => {
     it("is False when not used", () => {
       const rule = createRule("baz");
       expect(runSingleRule([rule], "UsesCut", false, "baz")).to.be.true;
+    });
+  });
+
+  describe("UsesDisjunction", () => {
+    it("detects a disjunction", () => {
+      const disjunction = new Disjunction([createCall("a"), createCall("b")]);
+      const rule = createRule("baz", [], [disjunction]);
+      expect(runSingleRule([rule], "UsesDisjunction", true, "baz")).to.be.true;
+    });
+
+    it("is False when not used", () => {
+      const rule = createRule("baz", [], [createCall("a")]);
+      expect(runSingleRule([rule], "UsesDisjunction", false, "baz")).to.be.true;
     });
   });
 

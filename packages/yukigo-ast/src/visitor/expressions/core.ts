@@ -5,16 +5,22 @@ import type {
   Generator,
   LetInExpression,
   ListComprehension,
+  MapPrimitive,
   NamedArgument,
   RangeExpression,
+  RecordUpdate,
+  SetPrimitive,
   TupleExpression,
 } from "../../globals/expressions.js";
 import type { TraverserClass, VisitorConstructor } from "../base.js";
 
 export interface ExpressionCoreVisitor<TReturn> {
   visitTupleExpr(node: TupleExpression): TReturn;
+  visitSetPrimitive(node: SetPrimitive): TReturn;
+  visitMapPrimitive(node: MapPrimitive): TReturn;
   visitFieldExpr(node: FieldExpression): TReturn;
   visitDataExpr(node: DataExpression): TReturn;
+  visitRecordUpdate(node: RecordUpdate): TReturn;
   visitConsExpr(node: ConsExpression): TReturn;
   visitLetInExpr(node: LetInExpression): TReturn;
   visitListComprehension(node: ListComprehension): TReturn;
@@ -26,19 +32,22 @@ export interface ExpressionCoreVisitor<TReturn> {
 export function ExpressionCoreTraverser<TBase extends VisitorConstructor>(
   Base: TBase,
 ): TraverserClass<TBase, ExpressionCoreVisitor<void>> {
-  abstract class ExpressionCoreTraverser
-    extends Base
-    implements ExpressionCoreVisitor<void>
-  {
+  abstract class ExpressionCoreTraverser extends Base implements ExpressionCoreVisitor<void> {
     visitTupleExpr(node: TupleExpression): void {
       this.traverseCollection(node.elements);
     }
+    visitSetPrimitive(node: SetPrimitive): void { this.traverseCollection(node.elements); }
+    visitMapPrimitive(node: MapPrimitive): void { this.traverseCollection(node.entries.flat()); }
     visitFieldExpr(node: FieldExpression): void {
       node.name.accept(this);
       node.expression.accept(this);
     }
     visitDataExpr(node: DataExpression): void {
       node.name.accept(this);
+      this.traverseCollection(node.contents);
+    }
+    visitRecordUpdate(node: RecordUpdate): void {
+      node.expression.accept(this);
       this.traverseCollection(node.contents);
     }
     visitConsExpr(node: ConsExpression): void {
@@ -67,8 +76,5 @@ export function ExpressionCoreTraverser<TBase extends VisitorConstructor>(
       node.expression.accept(this);
     }
   }
-  return ExpressionCoreTraverser as unknown as TraverserClass<
-    TBase,
-    ExpressionCoreVisitor<void>
-  >;
+  return ExpressionCoreTraverser as unknown as TraverserClass<TBase, ExpressionCoreVisitor<void>>;
 }

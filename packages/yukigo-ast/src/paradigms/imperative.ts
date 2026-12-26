@@ -142,11 +142,14 @@ export class While extends ASTNode {
   public body: Expression;
   /** @hidden */
   public condition: Expression;
+  /** The name `break` and `continue` use to target this statement, when the language has labels. */
+  public label?: SymbolPrimitive;
 
-  constructor(condition: Expression, body: Expression, loc?: SourceLocation) {
+  constructor(condition: Expression, body: Expression, loc?: SourceLocation, label?: SymbolPrimitive) {
     super(loc);
     this.condition = condition;
     this.body = body;
+    this.label = label;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitWhile);
@@ -156,6 +159,7 @@ export class While extends ASTNode {
       type: "While",
       condition: this.condition.toJSON(),
       body: this.body.toJSON(),
+      ...(this.label && { label: this.label.toJSON() }),
     };
   }
 }
@@ -168,11 +172,14 @@ export class Repeat extends ASTNode {
   public body: Expression;
   /** @hidden */
   public count: Expression;
+  /** The name `break` and `continue` use to target this statement, when the language has labels. */
+  public label?: SymbolPrimitive;
 
-  constructor(count: Expression, body: Expression, loc?: SourceLocation) {
+  constructor(count: Expression, body: Expression, loc?: SourceLocation, label?: SymbolPrimitive) {
     super(loc);
     this.count = count;
     this.body = body;
+    this.label = label;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitRepeat);
@@ -182,6 +189,7 @@ export class Repeat extends ASTNode {
       type: "Repeat",
       count: this.count.toJSON(),
       body: this.body.toJSON(),
+      ...(this.label && { label: this.label.toJSON() }),
     };
   }
 }
@@ -199,6 +207,8 @@ export interface ForLoopOptions {
   update: Expression;
   /** The loop body. */
   body: Expression;
+  /** The loop's label, when the language has labels. */
+  label?: SymbolPrimitive;
 }
 
 /**
@@ -214,6 +224,8 @@ export class ForLoop extends ASTNode {
   public condition: Expression;
   /** @hidden */
   public initialization: Expression;
+  /** The name `break` and `continue` use to target this statement, when the language has labels. */
+  public label?: SymbolPrimitive;
 
   constructor(options: ForLoopOptions, loc?: SourceLocation) {
     super(loc);
@@ -221,6 +233,7 @@ export class ForLoop extends ASTNode {
     this.condition = options.condition;
     this.update = options.update;
     this.body = options.body;
+    this.label = options.label;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitForLoop);
@@ -232,6 +245,7 @@ export class ForLoop extends ASTNode {
       condition: this.condition.toJSON(),
       update: this.update.toJSON(),
       body: this.body.toJSON(),
+      ...(this.label && { label: this.label.toJSON() }),
     };
   }
 }

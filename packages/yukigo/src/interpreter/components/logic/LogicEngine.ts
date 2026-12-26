@@ -15,6 +15,9 @@ import {
   Assert,
   Call,
   If,
+  Disjunction,
+  Cut,
+  ComparisonOperation,
 } from "yukigo-ast";
 import { solveGoalKernel } from "./LogicResolver.js";
 import { LogicTranslator } from "./LogicTranslator.js";
@@ -29,7 +32,8 @@ import {
   BacktrackCommand,
 } from "../kernel/commands.js";
 import { IfThenElseCommand } from "../kernel/IfThenElseCommand.js";
-import { VariableTerm, CompoundTerm, ConstantTerm } from "./LogicTerm.js";
+import { type CutBarrier, CutBarrierCommand, CutCommand } from "../kernel/CutCommands.js";
+import { type VariableTerm, CompoundTerm, ConstantTerm } from "./LogicTerm.js";
 import { error, isTrue, raise } from "../../utils.js";
 import { YuValue } from "../../primitives/YuValue.js";
 import {
@@ -43,7 +47,10 @@ import {
   isLogicResult,
   YuNil,
   YuString,
+  YuAtom,
 } from "../../primitives/index.js";
+import { expandEvaluableTerms } from "./evaluableTerms.js";
+import { identical, variant } from "./termComparison.js";
 import { Evaluator } from "../evaluators/BaseEvaluator.js";
 import { InterpreterVisitor } from "../evaluators/index.js";
 
@@ -57,9 +64,19 @@ export type LogicExecutable =
   | Not
   | Assert
   | Call
-  | If;
+  | If
+  | Disjunction
+  | Cut;
 
-export type Scope = Map<string, VariableTerm>;
+/**
+ * The variables of one activation of a clause (or of a query), by name, and
+ * the barrier a cut in it cuts back to.
+ */
+export type Scope = Map<string, VariableTerm> & { cutBarrier?: CutBarrier };
+
+/** A new scope whose cuts cut back to `cutBarrier`. */
+export const scopeWithBarrier = (cutBarrier: CutBarrier): Scope =>
+  Object.assign(new Map<string, VariableTerm>(), { cutBarrier });
 
 /**
  * The class of an AST node, whatever its constructor's parameters. The
@@ -72,6 +89,42 @@ type NodeSolver = (
   substs: Substitution,
   scope?: Scope,
 ) => ExecutionCommand;
+
+/** The comparisons a logic constraint makes on terms, never on values. */
+const TERM_COMPARISONS = new Map<string, (a: LogicTerm, b: LogicTerm, substs: Substitution) => boolean>([
+  ["Same", identical],
+  ["NotSame", (a, b, substs) => !identical(a, b, substs)],
+  ["Similar", variant],
+  ["NotSimilar", (a, b, substs) => !variant(a, b, substs)],
+]);
+
+/** A goal that held, with the bindings it leaves. */
+const succeed = (substs: Substitution): ExecutionCommand =>
+  new StepCommand(new LogicResult([new LogicAnswer(true, substs)]));
+
+/** Whether a condition's value lets the goal hold: true, a successful logic result, or nil. */
+const conditionHolds = (result: YuValue): boolean =>
+  (result instanceof YuBoolean && result.value) ||
+  (result instanceof LogicResult && result.success) ||
+  result instanceof YuNil;
+
+/**
+ * The predicate and arguments `call/N` calls: a compound's functor with its
+ * arguments before the extra ones, or an atom's (or string's) name.
+ */
+const callTarget = (
+  callee: LogicTerm,
+  extra: LogicTerm[],
+): { predicate: string; args: LogicTerm[] } | undefined => {
+  if (callee instanceof CompoundTerm) {
+    return { predicate: callee.functor, args: [...callee.args, ...extra] };
+  }
+  const value = callee instanceof ConstantTerm ? callee.value : undefined;
+  if (value instanceof YuAtom) {
+    return { predicate: value.name, args: extra };
+  }
+  return value instanceof YuString ? { predicate: value.value, args: extra } : undefined;
+};
 
 export class LogicEngine {
   private translator: LogicTranslator;
@@ -116,29 +169,11 @@ export class LogicEngine {
       ],
       [
         LogicConstraint,
-        (node, substs, scope) =>
-          this.solveConjunction(
-            [(node as LogicConstraint).expression],
-            substs,
-            scope,
-          ),
+        (node, substs, scope) => this.solveConstraint(node as LogicConstraint, substs, scope),
       ],
       [
         UnifyOperation,
-        (node, substs, scope) => {
-          const op = node as UnifyOperation;
-          return new BindCommand(
-            this.unifyExpr(op.left, op.right, substs, scope),
-            (res) => {
-              const isMatch = res instanceof YuBoolean && res.value;
-              if (isMatch)
-                return new StepCommand(
-                  new LogicResult([new LogicAnswer(true, substs)]),
-                );
-              return new BacktrackCommand();
-            },
-          );
-        },
+        (node, substs, scope) => this.solveUnify(node as UnifyOperation, substs, scope),
       ],
       [
         AssignOperation,
@@ -163,6 +198,16 @@ export class LogicEngine {
       ],
       [If, (node, substs, scope) => this.solveIf(node as If, substs, scope)],
       [
+        Disjunction,
+        (node, substs, scope) =>
+          this.solveDisjunction(node as Disjunction, substs, scope),
+      ],
+      [
+        Cut,
+        (_node, substs, scope) =>
+          new CutCommand(scope?.cutBarrier, () => succeed(substs)),
+      ],
+      [
         Call,
         (node, substs, scope) => {
           const callNode = node as Call;
@@ -177,25 +222,11 @@ export class LogicEngine {
                 (argsRes) => {
                   const resolvedArgs = (argsRes as YuArray)
                     .items as LogicTerm[];
-                  let targetPredicate: string;
-                  let targetArgs: LogicTerm[];
-
-                  if (calleeTerm.logicTermType === "Compound") {
-                    const comp = calleeTerm as CompoundTerm;
-                    targetPredicate = comp.functor;
-                    targetArgs = [...comp.args, ...resolvedArgs];
-                  } else if (calleeTerm.logicTermType === "Constant") {
-                    const constTerm = calleeTerm as ConstantTerm;
-                    const val = constTerm.value;
-                    if (val instanceof YuString) {
-                      targetPredicate = val.value;
-                      targetArgs = resolvedArgs;
-                    } else {
-                      return new BacktrackCommand();
-                    }
-                  } else {
+                  const target = callTarget(calleeTerm, resolvedArgs);
+                  if (target === undefined) {
                     return new BacktrackCommand();
                   }
+                  const { predicate: targetPredicate, args: targetArgs } = target;
 
                   return solveGoalKernel(
                     this.context,
@@ -237,9 +268,63 @@ export class LogicEngine {
   }
 
   public solveQuery(node: Query): ExecutionCommand {
-    const scope: Scope = new Map();
-    const compiled = this.solveConjunction(node.expressions, new Map(), scope);
-    return this.aggregateResults(compiled, scope);
+    return new CutBarrierCommand((barrier) => {
+      const scope = scopeWithBarrier(barrier);
+      const compiled = this.solveConjunction(node.expressions, new Map(), scope);
+      return this.aggregateResults(compiled, scope);
+    });
+  }
+
+  /** Solves the goals of a body of their own, such as a test's: a cut in them cuts back to their start. */
+  public solveBody(goals: LogicExecutable[]): ExecutionCommand {
+    return new CutBarrierCommand((barrier) =>
+      this.solveConjunction(goals, new Map(), scopeWithBarrier(barrier)),
+    );
+  }
+
+  /** A constraint: a comparison of terms is made on terms, anything else is solved as a goal. */
+  private solveConstraint(node: LogicConstraint, substs: Substitution, scope?: Scope): ExecutionCommand {
+    const { expression } = node;
+    return expression instanceof ComparisonOperation && TERM_COMPARISONS.has(expression.operator)
+      ? this.solveTermComparison(expression, substs, scope)
+      : this.solveConjunction([expression], substs, scope);
+  }
+
+  /** `=` unifies; `\=` holds when unifying fails, and works on a copy so that it binds nothing. */
+  private solveUnify(op: UnifyOperation, substs: Substitution, scope?: Scope): ExecutionCommand {
+    const expectsUnified = op.operator === "Unify";
+    const tried = expectsUnified ? substs : new Map(substs);
+    return new BindCommand(this.unifyExpr(op.left, op.right, tried, scope), (res) =>
+      isTrue(res) === expectsUnified ? succeed(substs) : new BacktrackCommand(),
+    );
+  }
+
+  /** `==`, `\==`, `=@=` and `\=@=`: compares the two terms, binding nothing. */
+  private solveTermComparison(
+    node: ComparisonOperation,
+    substs: Substitution,
+    scope?: Scope,
+  ): ExecutionCommand {
+    return new BindCommand(this.translator.expressionToTerm(node.left, scope), (left) =>
+      new BindCommand(this.translator.expressionToTerm(node.right, scope), (right) => {
+        const compare = TERM_COMPARISONS.get(node.operator);
+        const holds = isLogicTerm(left) && isLogicTerm(right) && compare?.(left, right, substs) === true;
+        return holds ? succeed(substs) : new BacktrackCommand();
+      }),
+    );
+  }
+
+  /** Each alternative in order, with the bindings from before the disjunction. */
+  private solveDisjunction(
+    node: Disjunction,
+    substs: Substitution,
+    scope?: Scope,
+  ): ExecutionCommand {
+    return new ChoiceCommand(
+      node.alternatives.map((alternative) =>
+        this.solveConjunction([alternative], substs, scope),
+      ),
+    );
   }
 
   public solveGoalLike(
@@ -307,7 +392,8 @@ export class LogicEngine {
     isolatedContext.setEnv({ head: localEnv, tail: this.context.env });
     const localEvaluator = new InterpreterVisitor(isolatedContext);
 
-    return new BindCommand(localEvaluator.evaluate(op.right), (val) => {
+    const right = expandEvaluableTerms(op.right, this.context.config.logic?.evaluable, substs, scope);
+    return new BindCommand(localEvaluator.evaluate(right), (val) => {
       const resultTerm = this.translator.primitiveToTerm(val);
       return new BindCommand(
         this.translator.expressionToTerm(op.left, scope),
@@ -404,15 +490,14 @@ export class LogicEngine {
     isolatedContext.setEnv({ head: localEnv, tail: this.context.env });
     const localEvaluator = new InterpreterVisitor(isolatedContext);
 
-    return new BindCommand(localEvaluator.evaluate(expr), (result: YuValue) => {
-      // fail if result is falsy
-      const holds =
-        (result instanceof YuBoolean && result.value) ||
-        (result instanceof LogicResult && result.success) ||
-        result instanceof YuNil;
-      if (!holds) return new BacktrackCommand();
-
-      return new StepCommand(new LogicResult([new LogicAnswer(true, substs)]));
+    const evaluated = expandEvaluableTerms(
+      expr,
+      this.context.config.logic?.evaluable,
+      substs,
+      scope,
+    );
+    return new BindCommand(localEvaluator.evaluate(evaluated), (result: YuValue) => {
+      return conditionHolds(result) ? succeed(substs) : new BacktrackCommand();
     });
   }
 

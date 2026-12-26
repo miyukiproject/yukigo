@@ -1,0 +1,13 @@
+[
+  {
+    "id": 54,
+    "guideId": 20,
+    "lesson": "tests do not run the entry point",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(var counted 0)\n(main (set counted 1) (raise \"the entry point ran\"))\n",
+    "extra": null,
+    "test": "(test \"the entry point did not run while building\" (assert-equals 0 counted))\n(test \"nor while testing\" (assert-equals 0 counted))\n",
+    "expectations": []
+  }
+]

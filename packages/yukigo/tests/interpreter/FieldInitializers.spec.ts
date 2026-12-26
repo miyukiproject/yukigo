@@ -13,6 +13,7 @@ import {
 } from "yukigo-ast";
 import { Interpreter } from "../../src/interpreter/index.js";
 import { RuntimeObject } from "../../src/interpreter/primitives/index.js";
+import { bareLanguage } from "../bareLanguage.js";
 
 const sym = (name: string) => new SymbolPrimitive(name);
 const num = (value: number) => new NumberPrimitive(value);
@@ -35,7 +36,7 @@ const fieldOf = (target: unknown, field: string): number => {
 
 describe("Field initializers", () => {
   it("can read sibling fields of a named object", () => {
-    const interpreter = new Interpreter([
+    const interpreter = new Interpreter(bareLanguage(), [
       object("o", [attr("a", num(1)), attr("b", plus(sym("a"), num(1)))]),
     ]);
 
@@ -43,7 +44,7 @@ describe("Field initializers", () => {
   });
 
   it("can read inherited fields of a named object", () => {
-    const interpreter = new Interpreter([
+    const interpreter = new Interpreter(bareLanguage(), [
       klass("K", [attr("a", num(2))]),
       object("w", [attr("c", plus(sym("a"), num(1)))], "K"),
     ]);
@@ -52,7 +53,7 @@ describe("Field initializers", () => {
   });
 
   it("can read sibling fields of an instance", () => {
-    const interpreter = new Interpreter([
+    const interpreter = new Interpreter(bareLanguage(), [
       klass("K", [attr("a", num(2)), attr("b", plus(sym("a"), num(10)))]),
     ]);
 
@@ -60,7 +61,7 @@ describe("Field initializers", () => {
   });
 
   it("sees named arguments and does not run initializers of given fields", () => {
-    const interpreter = new Interpreter([
+    const interpreter = new Interpreter(bareLanguage(), [
       klass("P", [
         attr("x", num(0)),
         attr("y", num(0)),

@@ -75,9 +75,9 @@ describe("OOP Inspections", () => {
   ): Class => {
     const identifier = createSymbol(name);
     const extendsSymbol = extendsName ? createSymbol(extendsName) : undefined;
-    const implementsNode = implementsName
-      ? new Implement(createSymbol(implementsName))
-      : undefined;
+    const implementsNodes = implementsName
+      ? [new Implement(createSymbol(implementsName))]
+      : [];
     const includesMixin = includes
       ? includes.map((sym) => createSymbol(sym))
       : [];
@@ -86,7 +86,7 @@ describe("OOP Inspections", () => {
     return new Class({
       identifier,
       extendsSymbol,
-      implementsNode,
+      implementsNodes,
       includes: includesMixin,
       expression,
     });

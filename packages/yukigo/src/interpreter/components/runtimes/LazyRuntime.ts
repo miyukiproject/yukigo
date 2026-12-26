@@ -16,7 +16,6 @@ import { EqualityComparer } from "../EqualityComparer.js";
 import { YuValue } from "../../primitives/YuValue.js";
 import { YuSequence } from "../../primitives/capabilities.js";
 import { YuNil } from "../../primitives/scalars/YuNil.js";
-import { YuNumber } from "../../primitives/scalars/YuNumber.js";
 import { YuArray } from "../../primitives/sequences/YuArray.js";
 import { YuString } from "../../primitives/sequences/YuString.js";
 import {
@@ -71,7 +70,7 @@ export class LazyRuntime {
 
           return new LazyList((): ExecutionCommand => {
             const tail = createLazyRange(val + step, end);
-            return new StepCommand(new LazyStepResult(new YuNumber(val), tail));
+            return new StepCommand(new LazyStepResult(this.context.number(val), tail));
           }, `Range(${val})`);
         };
         // if the list is infinite
@@ -94,7 +93,7 @@ export class LazyRuntime {
           const result: YuValue[] = [];
           let current = startNum;
           while (cond(current, endNum)) {
-            result.push(new YuNumber(current));
+            result.push(this.context.number(current));
             current += step;
           }
           return new StepCommand(new YuArray(result));

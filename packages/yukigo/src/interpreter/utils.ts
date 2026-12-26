@@ -19,20 +19,8 @@ export const boolean = (condition: boolean) =>
 export const number = (num: number): StepCommand =>
   new StepCommand(new YuNumber(num));
 
-/**
- * Rounds a number to `precision` decimal digits other values, and every value when
- * no precision is set, are returned unchanged.
- */
-export function withPrecision(value: YuValue, precision?: number): YuValue {
-  if (
-    precision === undefined ||
-    !(value instanceof YuNumber) ||
-    Number.isInteger(value.value)
-  ) {
-    return value;
-  }
-  return new YuNumber(Number(value.value.toFixed(precision)));
-}
+/** Orders two texts by UTF-16 code unit, as JS's `<` does: negative, zero or positive (C5). */
+export const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export const not = (command: ExecutionCommand): ExecutionCommand =>
   new BindCommand(command, (res) => res.asLogic?.not() || boolean(false));

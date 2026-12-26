@@ -1,24 +1,17 @@
 import grammar from "./parser/grammar.cjs";
 import nearley from "nearley";
-import { groupFunctionDeclarations } from "./utils/helpers.js";
+import { type Lowered, lower, primFunction, withPreludeEquations } from "./lowering.js";
 import { TypeChecker } from "./typechecker/checker.js";
 import {
-  AST,
-  Equation,
-  Expression,
+  type AST,
+  type ASTNode,
+  type Expression,
   Function,
-  Instance,
-  NativeBody,
-  SimpleType,
-  SymbolPrimitive,
-  Type,
-  TypePattern,
-  VariablePattern,
-  YukigoParser,
+  TypeSignature,
+  type YukigoParser,
 } from "yukigo-ast";
 import { preludeCode } from "./prelude.js";
 import { PRIMS } from "./prims.js";
-import { typeMappings } from "./utils/types.js";
 import { Token } from "moo";
 
 interface NearleyError {
@@ -48,60 +41,13 @@ export class TypeError extends Error {
 }
 
 
-/** `name x = <native>`: a prim of the prelude. */
-const primFunction = (name: string): Function =>
-  new Function(new SymbolPrimitive(name), [
-    new Equation(
-      [new VariablePattern(new SymbolPrimitive("x"))],
-      new NativeBody(undefined, name),
-    ),
-  ]);
-
-const resolveYukigoType = (t: Type): Type => {
-  if (t instanceof SimpleType) {
-    const mapped = typeMappings[t.value];
-    if (mapped) {
-      const runtimeTypeName = mapped.replace(/^Yu/, "");
-      return new SimpleType(runtimeTypeName, t.constraints, t.loc);
-    }
-  }
-  return t;
-};
-
-/** An instance's functions as functions whose first pattern is the instance's type. */
-const instanceFunctions = (instance: Instance): Function[] => {
-  const yukigoType = resolveYukigoType(instance.type);
-  return instance.functions.map((func) => {
-    const overloadedEquations = func.equations.map(
-      (eq) =>
-        new Equation(
-          [new TypePattern(yukigoType, eq.patterns[0]), ...eq.patterns.slice(1)],
-          eq.body,
-          eq.returnExpr,
-          eq.loc,
-        ),
-    );
-    return new Function(func.identifier, overloadedEquations, func.loc);
-  });
-};
-
-/** Instances become overloaded functions, placed first, and equations of one function are grouped. */
-const lower = (nodes: AST): AST => {
-  const instances: AST = [];
-  const rest: AST = [];
-  for (const node of nodes) {
-    if (node instanceof Instance) {
-      instances.unshift(...instanceFunctions(node).reverse());
-    } else {
-      rest.push(node);
-    }
-  }
-  return groupFunctionDeclarations([...instances, ...rest]);
-};
+/** The function a node declares or signs, if any. */
+const declaredName = (node: ASTNode): string | undefined =>
+  node instanceof Function || node instanceof TypeSignature ? node.identifier.value : undefined;
 
 export class YukigoHaskellParser implements YukigoParser {
   public errors: string[] = [];
-  private preludeAst?: AST;
+  private preludeCache?: Lowered;
   private checker?: TypeChecker;
 
   private preprocessor(code: string): string {
@@ -110,13 +56,18 @@ export class YukigoHaskellParser implements YukigoParser {
 
   /** The user's code only: the prelude is the language's, see `prelude`. */
   public parse(code: string): AST {
-    return lower(this.feedParser(this.preprocessor(code)));
+    return withPreludeEquations(lower(this.feedParser(this.preprocessor(code)), this.preludeLowered.classes), this.prelude);
+  }
+
+  /** The prelude lowered, with its prims, on first use. */
+  private get preludeLowered(): Lowered {
+    this.preludeCache ??= lower([...PRIMS.map(primFunction), ...this.feedParser(preludeCode)]);
+    return this.preludeCache;
   }
 
   /** The Haskell prelude with its prims, parsed on first use. */
   public get prelude(): AST {
-    this.preludeAst ??= lower([...PRIMS.map(primFunction), ...this.feedParser(preludeCode)]);
-    return this.preludeAst;
+    return this.preludeLowered.ast;
   }
 
   /**
@@ -125,8 +76,20 @@ export class YukigoHaskellParser implements YukigoParser {
    */
   public check(program: AST): string[] {
     this.checker = new TypeChecker();
-    this.errors = this.checker.check(program);
+    this.errors = this.checker.check(this.withoutShadowedPrelude(program));
     return this.errors;
+  }
+
+  /**
+   * A program's own function replaces the prelude's of that name, as it does
+   * at run time: a student may define `fromMaybe` or `isDigit` themselves.
+   */
+  private withoutShadowedPrelude(program: AST): AST {
+    const prelude = new Set<ASTNode>(this.prelude);
+    const own = new Set(
+      program.filter((node) => !prelude.has(node)).map(declaredName).filter((name) => name !== undefined),
+    );
+    return program.filter((node) => !prelude.has(node) || !own.has(declaredName(node) ?? ""));
   }
 
   /** Parses and type checks `code` with the prelude, and throws on a type error. */

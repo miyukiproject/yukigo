@@ -31,6 +31,9 @@ import {
   Equation,
   UnguardedBody,
   LogicConstraint,
+  Cut,
+  Disjunction,
+  LogicVariable,
 } from "yukigo-ast";
 import { stdCode } from "../src/std.js";
 
@@ -164,7 +167,7 @@ describe("Parser Test", () => {
           new UnguardedBody(
             new Sequence([
               new Exist(new SymbolPrimitive("fail"), []),
-              new Exist(new SymbolPrimitive("!"), []),
+              new Cut(),
             ]),
           ),
         ),
@@ -378,7 +381,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new ComparisonOperation(
                   "GreaterThan",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new NumberPrimitive(4),
                 ),
               ),
@@ -398,7 +401,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new ComparisonOperation(
                   "LessThan",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new NumberPrimitive(4),
                 ),
               ),
@@ -418,7 +421,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new ComparisonOperation(
                   "GreaterOrEqualThan",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new NumberPrimitive(4),
                 ),
               ),
@@ -438,7 +441,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new ComparisonOperation(
                   "LessOrEqualThan",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new NumberPrimitive(4),
                 ),
               ),
@@ -456,9 +459,9 @@ describe("Parser Test", () => {
           new UnguardedBody(
             new Sequence([
               new LogicConstraint(
-                new ComparisonOperation(
-                  "NotSame",
-                  new SymbolPrimitive("X"),
+                new UnifyOperation(
+                  "NotUnify",
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new NumberPrimitive(4),
                 ),
               ),
@@ -478,7 +481,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new UnifyOperation(
                   "Unify",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new NumberPrimitive(4),
                 ),
               ),
@@ -498,7 +501,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new NumberPrimitive(4),
                 ),
               ),
@@ -518,7 +521,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new NumberPrimitive(4),
                 ),
               ),
@@ -551,10 +554,10 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new ArithmeticBinaryOperation(
                     "Minus",
-                    new SymbolPrimitive("Y"),
+                    new LogicVariable(new SymbolPrimitive("Y")),
                     new NumberPrimitive(5),
                   ),
                 ),
@@ -578,10 +581,10 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new ArithmeticBinaryOperation(
                     "Plus",
-                    new SymbolPrimitive("Y"),
+                    new LogicVariable(new SymbolPrimitive("Y")),
                     new NumberPrimitive(5),
                   ),
                 ),
@@ -605,8 +608,8 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new ComparisonOperation(
                   "Equal",
-                  new SymbolPrimitive("X"),
-                  new SymbolPrimitive("Y"),
+                  new LogicVariable(new SymbolPrimitive("X")),
+                  new LogicVariable(new SymbolPrimitive("Y")),
                 ),
               ),
             ]),
@@ -628,8 +631,8 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new ComparisonOperation(
                   "Same",
-                  new SymbolPrimitive("X"),
-                  new SymbolPrimitive("Y"),
+                  new LogicVariable(new SymbolPrimitive("X")),
+                  new LogicVariable(new SymbolPrimitive("Y")),
                 ),
               ),
             ]),
@@ -651,12 +654,12 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new ArithmeticBinaryOperation(
                     "Plus",
                     new ArithmeticBinaryOperation(
                       "Divide",
-                      new SymbolPrimitive("Y"),
+                      new LogicVariable(new SymbolPrimitive("Y")),
                       new NumberPrimitive(5),
                     ),
                     new NumberPrimitive(20),
@@ -682,7 +685,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new Exist(new SymbolPrimitive("f"), [
                     new VariablePattern(new SymbolPrimitive("Y")),
                   ]),
@@ -707,7 +710,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new ArithmeticUnaryOperation(
                     "Round",
                     new NumberPrimitive(3.5),
@@ -733,7 +736,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new ArithmeticUnaryOperation(
                     "Absolute",
                     new ArithmeticUnaryOperation(
@@ -762,7 +765,7 @@ describe("Parser Test", () => {
               new LogicConstraint(
                 new AssignOperation(
                   "Assign",
-                  new SymbolPrimitive("X"),
+                  new LogicVariable(new SymbolPrimitive("X")),
                   new ArithmeticUnaryOperation(
                     "Sqrt",
                     new NumberPrimitive(3.5),
@@ -787,7 +790,7 @@ describe("Parser Test", () => {
                   "GreaterThan",
                   new ArithmeticBinaryOperation(
                     "Plus",
-                    new SymbolPrimitive("X"),
+                    new LogicVariable(new SymbolPrimitive("X")),
                     new NumberPrimitive(50),
                   ),
                   new ArithmeticBinaryOperation(
@@ -822,18 +825,20 @@ describe("Parser Test", () => {
       ]),
     ]);
   });
-  it("rule/1 with multiple conditions", () => {
+  it("rule/1 with a disjunction", () => {
     assert.deepEqual(parser.parse("baz(bar):-foo(bar) ; goo(bar)."), [
       new Rule(new SymbolPrimitive("baz"), [
         new Equation(
           [new LiteralPattern(new SymbolPrimitive("bar"))],
           new UnguardedBody(
             new Sequence([
-              new Exist(new SymbolPrimitive("foo"), [
-                new LiteralPattern(new SymbolPrimitive("bar")),
-              ]),
-              new Exist(new SymbolPrimitive("goo"), [
-                new LiteralPattern(new SymbolPrimitive("bar")),
+              new Disjunction([
+                new Exist(new SymbolPrimitive("foo"), [
+                  new LiteralPattern(new SymbolPrimitive("bar")),
+                ]),
+                new Exist(new SymbolPrimitive("goo"), [
+                  new LiteralPattern(new SymbolPrimitive("bar")),
+                ]),
               ]),
             ]),
           ),
@@ -898,14 +903,14 @@ describe("Parser Test", () => {
                 new LogicConstraint(
                   new ComparisonOperation(
                     "GreaterThan",
-                    new SymbolPrimitive("X"),
+                    new LogicVariable(new SymbolPrimitive("X")),
                     new NumberPrimitive(0),
                   ),
                 ),
                 new LogicConstraint(
                   new UnifyOperation(
                     "Unify",
-                    new SymbolPrimitive("Classification"),
+                    new LogicVariable(new SymbolPrimitive("Classification")),
                     new SymbolPrimitive("positive"),
                   ),
                 ),
@@ -913,21 +918,21 @@ describe("Parser Test", () => {
                   new LogicConstraint(
                     new ComparisonOperation(
                       "LessThan",
-                      new SymbolPrimitive("X"),
+                      new LogicVariable(new SymbolPrimitive("X")),
                       new NumberPrimitive(0),
                     ),
                   ),
                   new LogicConstraint(
                     new UnifyOperation(
                       "Unify",
-                      new SymbolPrimitive("Classification"),
+                      new LogicVariable(new SymbolPrimitive("Classification")),
                       new SymbolPrimitive("negative"),
                     ),
                   ),
                   new LogicConstraint(
                     new UnifyOperation(
                       "Unify",
-                      new SymbolPrimitive("Classification"),
+                      new LogicVariable(new SymbolPrimitive("Classification")),
                       new SymbolPrimitive("zero"),
                     ),
                   ),
@@ -1039,7 +1044,7 @@ foo.`;
                 new LogicConstraint(
                   new UnifyOperation(
                     "Unify",
-                    new SymbolPrimitive("X"),
+                    new LogicVariable(new SymbolPrimitive("X")),
                     new ListPrimitive([
                       new NumberPrimitive(1),
                       new NumberPrimitive(2),
@@ -1063,12 +1068,12 @@ foo.`;
                 new LogicConstraint(
                   new UnifyOperation(
                     "Unify",
-                    new SymbolPrimitive("X"),
+                    new LogicVariable(new SymbolPrimitive("X")),
                     new ConsExpression(
                       new NumberPrimitive(1),
                       new ConsExpression(
                         new NumberPrimitive(2),
-                        new SymbolPrimitive("T"),
+                        new LogicVariable(new SymbolPrimitive("T")),
                       ),
                     ),
                   ),

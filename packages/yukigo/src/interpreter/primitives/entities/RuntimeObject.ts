@@ -1,15 +1,16 @@
-import {
-  ExecutionCommand,
-} from "../../components/kernel/commands.js";
+import type { Visibility } from "yukigo-ast";
+import type { ExecutionCommand } from "../../components/kernel/commands.js";
 import { InterpreterError } from "../../errors.js";
 import { boolean, error, raise, type EnvStack } from "../../utils.js";
 import { YuValue } from "../YuValue.js";
-import { RuntimeClass } from "./RuntimeClass.js";
-import { RuntimeFunction } from "./RuntimeFunction.js";
+import type { RuntimeClass } from "./RuntimeClass.js";
+import type { RuntimeFunction } from "./RuntimeFunction.js";
 
-type OOPMatch = {
+export type OOPEntity = RuntimeClass | RuntimeObject;
+
+export type OOPMatch = {
   method: RuntimeFunction;
-  holder: RuntimeObject | RuntimeClass;
+  holder: OOPEntity;
 };
 
 /**
@@ -25,9 +26,21 @@ export class RuntimeObject extends YuValue {
   public constantFields: ReadonlySet<string> = new Set();
   /** Mixins of the object, in lookup order. */
   public mixins: readonly string[] = [];
+  /** For an instance of an inner class, the instance of the enclosing class it belongs to. */
+  public outer?: RuntimeObject;
 
   public withConstantFields(names: ReadonlySet<string>): this {
     this.constantFields = names;
+    return this;
+  }
+
+  /** The fields it declares private or protected. */
+  public fieldVisibility: ReadonlyMap<string, Visibility> = new Map();
+
+  public withFieldVisibility(
+    visibility: ReadonlyMap<string, Visibility>,
+  ): this {
+    this.fieldVisibility = visibility;
     return this;
   }
 
@@ -37,6 +50,9 @@ export class RuntimeObject extends YuValue {
   }
 
   /** Names of the parents, in lookup order: mixins, then the class. */
+  /** Where its class and mixins are found by name. Unset when they are global. */
+  public scope?: EnvStack;
+
   public getHierarchy(): string[] {
     return this.className === ""
       ? [...this.mixins]
@@ -110,19 +126,23 @@ export class RuntimeObject extends YuValue {
    * Scope a method runs in, innermost first: the object's own fields (the
    * live map, so reads see current values and assignments write to the
    * object), then `self` and the method's context, then `outer`, the
-   * environment where the method was defined.
+   * environment where the method was defined. With `fieldsInScope` false
+   * (a language without implicit `self`), the fields are left out: they are
+   * reached only through `self`.
    */
   public createDispatchScope(
     match: OOPMatch,
     targetName: YuValue,
     outer: EnvStack,
     constants: ReadonlySet<string>,
+    fieldsInScope = true,
   ): EnvStack {
     const context = new Map<string, YuValue>([
       ["self", this],
       ["__CONTEXT_CLASS__", match.holder],
       ["__METHOD_NAME__", targetName],
     ]);
+    if (!fieldsInScope) return { head: context, tail: outer };
     return {
       head: this.fields,
       constants,
@@ -134,10 +154,10 @@ export class RuntimeObject extends YuValue {
     const seen = keyOrSeen instanceof Set ? keyOrSeen : new Set<YuValue>();
     if (seen.has(this)) return { identifier: this.identifier, circular: true };
     seen.add(this);
-    
+
     const fieldsJSON: Record<string, unknown> = {};
     for (const [key, val] of this.fields) fieldsJSON[key] = val.toJSON(seen);
-    
+
     seen.delete(this);
     return {
       identifier: this.identifier,
@@ -147,7 +167,8 @@ export class RuntimeObject extends YuValue {
   }
 
   public toString(seen = new Set<YuValue>()): string {
-    if (seen.has(this)) return this.identifier || this.className || "object (circular)";
+    if (seen.has(this))
+      return this.identifier || this.className || "object (circular)";
     seen.add(this);
 
     const fieldsArray: string[] = [];

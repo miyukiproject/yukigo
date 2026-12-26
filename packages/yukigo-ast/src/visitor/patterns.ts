@@ -11,6 +11,8 @@ import type {
   ConstructorPattern,
   ConsPattern,
   TypePattern,
+  RestPattern,
+  DefaultPattern,
 } from "../globals/patterns.js";
 import type { TraverserClass, VisitorConstructor } from "./base.js";
 
@@ -27,6 +29,8 @@ export interface PatternVisitor<TReturn> {
   visitConstructorPattern(node: ConstructorPattern): TReturn;
   visitConsPattern(node: ConsPattern): TReturn;
   visitTypePattern(node: TypePattern): TReturn;
+  visitRestPattern(node: RestPattern): TReturn;
+  visitDefaultPattern(node: DefaultPattern): TReturn;
 }
 
 export function PatternTraverser<TBase extends VisitorConstructor>(
@@ -71,6 +75,13 @@ export function PatternTraverser<TBase extends VisitorConstructor>(
     visitTypePattern(node: TypePattern): void {
       node.targetType.accept(this);
       node.innerPattern?.accept(this);
+    }
+    visitRestPattern(node: RestPattern): void {
+      node.name.accept(this);
+    }
+    visitDefaultPattern(node: DefaultPattern): void {
+      node.pattern.accept(this);
+      node.value.accept(this);
     }
   }
   return PatternTraverser as unknown as TraverserClass<TBase, PatternVisitor<void>>;

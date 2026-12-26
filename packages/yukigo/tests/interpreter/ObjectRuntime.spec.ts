@@ -14,6 +14,7 @@ import {
 import { createGlobalEnv, EnvStack } from "../../src/interpreter/utils.js";
 import { RuntimeContext } from "../../src/interpreter/components/RuntimeContext.js";
 import { YukigoKernel } from "../../src/interpreter/components/kernel/index.js";
+import type { ExecutionCommand } from "../../src/interpreter/components/kernel/commands.js";
 import {
   YuValue,
   RuntimeFunction,
@@ -98,35 +99,28 @@ describe("ctx.objRuntime", () => {
     });
   });
 
-  describe("Field Access (Get/Set)", () => {
-    it("getField debe devolver el valor de un campo existente", () => {
-      const val = ctx.objRuntime.getField(objectInstance, "count");
-      expect(val.toJSON()).to.equal(10);
+  describe("Field Access (readField/writeField)", () => {
+    const run = (command: ExecutionCommand) => kernel.run(command) as YuValue;
+
+    it("readField answers an existing field", () => {
+      expect(run(ctx.objRuntime.readField(objectInstance, "count")).toJSON()).to.equal(10);
     });
 
-    it("getField debe lanzar error si el campo no existe", () => {
-      expect(() => {
-        ctx.objRuntime.getField(objectInstance, "non_existent");
-      }).to.throw(/Field 'non_existent' not found/);
+    it("readField raises for a missing field", () => {
+      expect(() => run(ctx.objRuntime.readField(objectInstance, "non_existent"))).to.throw(/has no field 'non_existent'/);
     });
 
-    it("getField debe lanzar error si el target no es un objeto", () => {
-      expect(() => {
-        ctx.objRuntime.getField(new YuNumber(123) as any, "count");
-      }).to.throw(/Target is not an object/);
+    it("readField raises when the target is not an object", () => {
+      expect(() => run(ctx.objRuntime.readField(new YuNumber(123), "count"))).to.throw(/Target is not an object/);
     });
 
-    it("setField debe actualizar el valor de un campo existente", () => {
-      ctx.objRuntime.setField(objectInstance, "count", new YuNumber(20));
-      expect((objectInstance.fields.get("count") as YuValue).toJSON()).to.equal(
-        20,
-      );
+    it("writeField updates an existing field and answers the value", () => {
+      expect(run(ctx.objRuntime.writeField(objectInstance, "count", new YuNumber(20))).toJSON()).to.equal(20);
+      expect((objectInstance.fields.get("count") as YuValue).toJSON()).to.equal(20);
     });
 
-    it("setField debe lanzar error si intentas crear un campo nuevo (strict mode)", () => {
-      expect(() => {
-        ctx.objRuntime.setField(objectInstance, "newProp", new YuNumber(99));
-      }).to.throw(/Cannot set unknown field/);
+    it("writeField raises for a field the object does not declare", () => {
+      expect(() => run(ctx.objRuntime.writeField(objectInstance, "newProp", new YuNumber(99)))).to.throw(/has no field 'newProp'/);
     });
   });
 

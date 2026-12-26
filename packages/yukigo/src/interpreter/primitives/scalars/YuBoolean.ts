@@ -26,50 +26,15 @@ export class YuBoolean extends YuValue implements Logic, Comparable {
   }
 
   public equals(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return boolean(false);
-    return c.equalsWithBoolean(this);
+    return boolean(other instanceof YuBoolean && other.value === this.value);
   }
 
-  public equalsWithNumber(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithBoolean(left: YuBoolean): ExecutionCommand {
-    return boolean(left.value === this.value);
-  }
-  public equalsWithString(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithArray(): ExecutionCommand {
-    return boolean(false);
-  }
-  public equalsWithNil(): ExecutionCommand {
-    return boolean(false);
-  }
 
   public compare(other: YuValue): ExecutionCommand {
-    const c = other.asComparable;
-    if (!c) return raise(new UnsupportedOperation(other, "compare"));
-    return c.compareWithBoolean(this);
+    if (!(other instanceof YuBoolean)) return raise(new UnsupportedOperation(other, "compare"));
+    return new StepCommand(new YuNumber(Number(this.value) - Number(other.value)));
   }
 
-  public compareWithNumber(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithBoolean(left: YuBoolean): ExecutionCommand {
-    return new StepCommand(
-      new YuNumber((left.value ? 1 : 0) - (this.value ? 1 : 0)),
-    );
-  }
-  public compareWithString(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithArray(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
-  public compareWithNil(): ExecutionCommand {
-    return raise(new UnsupportedOperation(this, "compare"));
-  }
 
   public toString(): string {
     return this.value.toString();

@@ -6,11 +6,10 @@ import {
 import { YukigoKernel } from "./components/kernel/index.js";
 import { EvalCommand } from "./components/kernel/commands.js";
 import { YuValue } from "./primitives/index.js";
-import { InterpreterConfig } from "../utils/helpers.js";
+import { InterpreterError } from "./errors.js";
 import { InterpreterVisitor } from "./components/evaluators/index.js";
 import {
   assemble,
-  isLanguageDefinition,
   type LanguageDefinition,
   type RunOptions,
 } from "../language/index.js";
@@ -25,6 +24,13 @@ export {
 } from "./components/RuntimeContext.js";
 export type { YukigoHook } from "./components/hooks/YukigoHook.js";
 export { EqualityComparer } from "./components/EqualityComparer.js";
+export {
+  VariableTerm,
+  ConstantTerm,
+  CompoundTerm,
+  ListTerm,
+  ConsTerm,
+} from "./components/logic/LogicTerm.js";
 export { raise, error, type NativeExtension } from "./utils.js";
 export {
   nativeResolver,
@@ -55,24 +61,8 @@ export class Interpreter {
    * prelude before the program and runs with its semantics.
    * @param program The user's program, as the language's `syntax.parse` returns it.
    */
-  constructor(
-    language: LanguageDefinition,
-    program: AST,
-    options?: Partial<RunOptions>,
-  );
-  /**
-   * @deprecated Pass a `LanguageDefinition` instead.
-   * @param ast The whole program, prelude included.
-   */
-  constructor(ast: AST, config?: Partial<InterpreterConfig>);
-  constructor(
-    first: LanguageDefinition | AST,
-    second: AST | Partial<InterpreterConfig> = {},
-    options: Partial<RunOptions> = {},
-  ) {
-    const { ast, config } = isLanguageDefinition(first)
-      ? assemble(first, second as AST, options)
-      : { ast: first, config: second as Partial<InterpreterConfig> };
+  constructor(language: LanguageDefinition, program: AST, options: Partial<RunOptions> = {}) {
+    const { ast, config } = assemble(language, program, options);
     this.context = new RuntimeContext(config);
     const builder = new EnvBuilderVisitor(this.context);
     builder.build(ast);
@@ -89,6 +79,19 @@ export class Interpreter {
     const outputMode = this.context.config.outputMode;
     const kernel = new YukigoKernel(visitor, outputMode);
     return kernel.run(new EvalCommand(expr));
+  }
+
+  /**
+   * Runs the program's entry point in the global environment, after every
+   * declaration is defined, and answers its value: what a `return` in it
+   * gives, or nil.
+   */
+  public run(): YuValue {
+    const entryPoint = this.context.entryPoint;
+    if (entryPoint === undefined) {
+      throw new InterpreterError("Run", "The program has no entry point");
+    }
+    return this.evaluate(entryPoint.expression);
   }
 
   public getContext(): RuntimeContext {

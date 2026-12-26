@@ -7,7 +7,8 @@ import {
   SymbolPrimitive,
   Fact,
   LiteralPattern,
-  FunctorPattern
+  FunctorPattern,
+  AtomPrimitive,
 } from "yukigo-ast";
 
 describe("Prolog Test Parsing", () => {
@@ -22,7 +23,7 @@ describe("Prolog Test Parsing", () => {
     
     const test = ast[0] as Test;
     expect(test.name).to.be.instanceOf(StringPrimitive);
-    expect((test.name as StringPrimitive).value).to.equal("'socrates es persona'");
+    expect((test.name as StringPrimitive).value).to.equal("socrates es persona");
     
     expect(test.body.statements).to.have.lengthOf(1);
     expect(test.body.statements[0]).to.be.instanceOf(Exist);
@@ -60,14 +61,14 @@ test('es persona'):- persona(socrates).
     expect(ast[0]).to.be.instanceOf(Test);
     
     const test = ast[0] as Test;
-    // An unquoted atom names the test with its text.
+    // An atom names the test with its text.
     expect(test.name).to.be.instanceOf(StringPrimitive);
     expect((test.name as StringPrimitive).value).to.equal("caba_esta_decidida_por_plis");
     
     expect(test.args[0]).to.be.instanceOf(LiteralPattern);
     const args = test.args[0] as LiteralPattern;
-    expect(args.name).to.be.instanceOf(SymbolPrimitive);
-    expect((args.name as SymbolPrimitive).value).to.equal("nondet");
+    expect(args.name).to.be.instanceOf(AtomPrimitive);
+    expect((args.name as AtomPrimitive).value).to.equal("nondet");
   });
 
   it("should parse a complex test rule with options", () => {

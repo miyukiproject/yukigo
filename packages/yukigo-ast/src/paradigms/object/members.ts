@@ -15,6 +15,12 @@ import type { Visitor } from "../../visitor/index.js";
  * }
  * @category OOP
  */
+/**
+ * Who can reach a member: only code of the class that declares it
+ * (`private`), or also of its subclasses (`protected`). Unset is public.
+ */
+export type Visibility = "private" | "protected";
+
 export class Method extends ASTNode {
   /** @hidden */
   public equations: Equation[];
@@ -27,18 +33,30 @@ export class Method extends ASTNode {
    * JS `static`, Python `@classmethod` and `@staticmethod`, Ruby `def self.m`).
    */
   public isStatic: boolean;
+  /** Who can send it. Unset is public. */
+  public visibility?: Visibility;
+  /**
+   * Which overload it is, when the language overloads by parameter type:
+   * text the language chooses (Java's erased parameter types, `"(int,String)"`)
+   * and the core only compares. Unset: the overload of its arity.
+   */
+  public signature?: string;
   constructor(
     identifier: SymbolPrimitive,
     equations: Equation[],
     loc?: SourceLocation,
     isAbstract: boolean = false,
     isStatic: boolean = false,
+    visibility?: Visibility,
+    signature?: string,
   ) {
     super(loc);
     this.identifier = identifier;
     this.equations = equations;
     this.isAbstract = isAbstract;
     this.isStatic = isStatic;
+    this.visibility = visibility;
+    this.signature = signature;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitMethod);
@@ -49,6 +67,8 @@ export class Method extends ASTNode {
       identifier: this.identifier.toJSON(),
       equations: this.equations.map((eq) => eq.toJSON()),
       ...(this.isStatic && { isStatic: true }),
+      ...(this.visibility && { visibility: this.visibility }),
+      ...(this.signature !== undefined && { signature: this.signature }),
     };
   }
 }
@@ -68,14 +88,22 @@ export class ObjectConstructor extends ASTNode {
   public equations: Equation[];
   /** The language's name for it ("initialize", "__init__"), for messages and native keys. */
   public identifier: SymbolPrimitive | undefined;
+  /**
+   * Which overload it is, when the language overloads by parameter type:
+   * text the language chooses (Java's erased parameter types, `"(int,String)"`)
+   * and the core only compares. Unset: the overload of its arity.
+   */
+  public signature?: string;
   constructor(
     equations: Equation[],
     identifier?: SymbolPrimitive,
     loc?: SourceLocation,
+    signature?: string,
   ) {
     super(loc);
     this.equations = equations;
     this.identifier = identifier;
+    this.signature = signature;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitObjectConstructor);
@@ -85,6 +113,7 @@ export class ObjectConstructor extends ASTNode {
       type: "ObjectConstructor",
       ...(this.identifier && { identifier: this.identifier.toJSON() }),
       equations: this.equations.map((eq) => eq.toJSON()),
+      ...(this.signature !== undefined && { signature: this.signature }),
     };
   }
 }
@@ -100,17 +129,25 @@ export class Attribute extends ASTNode {
   public identifier: SymbolPrimitive;
   /** Whether the attribute can be reassigned after its initialization. */
   public constant: boolean;
+  /** Who can read and assign it from outside `self`. Unset is public. */
+  public visibility?: Visibility;
+  /** Whether it belongs to the class itself (a static field) rather than to each instance. */
+  public isStatic: boolean;
 
   constructor(
     identifier: SymbolPrimitive,
     expression: Expression,
     loc?: SourceLocation,
     constant = false,
+    visibility?: Visibility,
+    isStatic = false,
   ) {
     super(loc);
     this.identifier = identifier;
     this.expression = expression;
     this.constant = constant;
+    this.visibility = visibility;
+    this.isStatic = isStatic;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitAttribute);
@@ -121,6 +158,8 @@ export class Attribute extends ASTNode {
       identifier: this.identifier.toJSON(),
       expression: this.expression.toJSON(),
       ...(this.constant && { constant: true }),
+      ...(this.visibility && { visibility: this.visibility }),
+      ...(this.isStatic && { isStatic: true }),
     };
   }
 }

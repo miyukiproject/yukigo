@@ -1,7 +1,7 @@
 import { YukigoHaskellParser } from "./index.js"
 
-export const preludeCode = `data Ordering  = LT | EQ | GT
-data Maybe a = Nothing | Just a
+export const preludeCode = `data Ordering  = LT | EQ | GT deriving (Eq, Ord, Show)
+data Maybe a = Nothing | Just a deriving (Eq, Ord, Show)
 id :: a -> a
 id x = x
 const :: a -> b -> a
@@ -23,10 +23,10 @@ const x _ = x
 (||) :: Bool -> Bool -> Bool
 (&&) x y = x && y
 (||) x y = x || y
-(==) :: (Ord a) => a -> a -> Boolean
-(==) x y = x == y
-(/=) :: (Ord a) => a -> a -> Boolean
-(/=) x y = x /= y
+(==) :: (Eq a) => a -> a -> Bool
+x == y = primEq x y
+(/=) :: (Eq a) => a -> a -> Bool
+x /= y = not (x == y)
 (<) :: (Ord a) => a -> a -> Boolean
 (<) x y = x < y
 (>) :: (Ord a) => a -> a -> Boolean
@@ -60,24 +60,16 @@ not True = False
 not False = True
 quot :: Integral a => a -> a -> a
 quot _ 0 = error "divide by zero"
-quot 0 _ = 0
-quot a b = let { absA = abs a; absB = abs b; result = quotPositive absA absB } in if (a < 0) == (b < 0) then result else -result
+quot a b = primQuot a b
 rem :: Integral a => a -> a -> a
 rem _ 0 = error "divide by zero"
-rem 0 _ = 0
-rem a b = let { absA = abs a; absB = abs b; remainder = remPositive absA absB } in if a < 0 then -remainder else remainder
-quotPositive :: Integral a => a -> a -> a
-quotPositive n d | n < d = 0 | otherwise = 1 + quotPositive (n - d) d
-remPositive :: Integral a => a -> a -> a
-remPositive n d | n < d = n | otherwise = remPositive (n - d) d
+rem a b = primRem a b
 div :: Integral a => a -> a -> a
 div _ 0 = error "divide by zero"
-div 0 _ = 0
-div a b = let { q = quot a b; r = rem a b } in if r == 0 || (a < 0) == (b < 0) then q else q - 1
+div a b = primDiv a b
 mod :: Integral a => a -> a -> a
 mod _ 0 = error "divide by zero"
-mod 0 _ = 0
-mod a b = a - (div a b) * b
+mod a b = primMod a b
 signum :: (Num a) => a -> a
 signum x | x == 0 = 0 | x > 0 = 1 | otherwise = -1
 abs :: (Num a) => a -> a
@@ -138,7 +130,7 @@ product xs = foldl (*) 1 xs
 concat :: [[a]] -> [a]
 concat xss = foldr (++) [] xss
 concatMap :: (a -> [b]) -> [a] -> [b]
-concatMap f xs = (concat . map) f xs
+concatMap f xs = concat (map f xs)
 take :: Int -> [a] -> [a]
 take n _ | n <= 0 = []
 take _ [] = []
@@ -223,9 +215,9 @@ snd (_,y) = y
 between :: Ord a => a -> a -> a -> Bool
 between m n p | n >= m && n <= p = True | otherwise = False
 truncate :: (Num a, Integral b) => a -> b
-truncate x = quot x 1
+truncate x = primTruncate x
 floor :: (Num a, Integral b) => a -> b
-floor x = div x 1
+floor x = primFloor x
 negate :: Num a => a -> a
 negate n = 0 - n
 ceiling :: (Num a, Integral b) => a -> b
@@ -250,6 +242,50 @@ fromIntegral :: (Integral a, Num b) => a -> b
 fromIntegral x = x 
 
 anyException = ""
+
+ord :: Char -> Int
+ord c = primOrd c
+chr :: Int -> Char
+chr n = primChr n
+isDigit :: Char -> Bool
+isDigit c = c >= '0' && c <= '9'
+isUpper :: Char -> Bool
+isUpper c = c >= 'A' && c <= 'Z'
+isLower :: Char -> Bool
+isLower c = c >= 'a' && c <= 'z'
+isAlpha :: Char -> Bool
+isAlpha c = isUpper c || isLower c
+isAlphaNum :: Char -> Bool
+isAlphaNum c = isAlpha c || isDigit c
+isSpace :: Char -> Bool
+isSpace c = c == ' ' || c == '\\t' || c == '\\n' || c == '\\r'
+toUpper :: Char -> Char
+toUpper c = if isLower c then chr (ord c - 32) else c
+toLower :: Char -> Char
+toLower c = if isUpper c then chr (ord c + 32) else c
+digitToInt :: Char -> Int
+digitToInt c = ord c - ord '0'
+
+maybe :: b -> (a -> b) -> Maybe a -> b
+maybe d _ Nothing = d
+maybe _ f (Just x) = f x
+fromMaybe :: a -> Maybe a -> a
+fromMaybe d Nothing = d
+fromMaybe _ (Just x) = x
+isJust :: Maybe a -> Bool
+isJust (Just _) = True
+isJust Nothing = False
+isNothing :: Maybe a -> Bool
+isNothing m = not (isJust m)
+fromJust :: Maybe a -> a
+fromJust (Just x) = x
+catMaybes :: [Maybe a] -> [a]
+catMaybes ms = concatMap maybeToList ms
+maybeToList :: Maybe a -> [a]
+maybeToList Nothing = []
+maybeToList (Just x) = [x]
+mapMaybe :: (a -> Maybe b) -> [a] -> [b]
+mapMaybe f xs = catMaybes (map f xs)
 evaluate x = x
 
 class Show a where
@@ -262,21 +298,69 @@ instance Show Bool where
   show True = "True"
   show False = "False"
 
-instance Show Ordering where
-  show LT = "LT"
-  show EQ = "EQ"
-  show GT = "GT"
-
-instance Show (Maybe a) where
-  show Nothing = "Nothing"
-  show (Just x) = "Just " ++ show x
-
 instance Show Char where
   show c = '\\'' : c : '\\'' : []
+
+instance Show [a] where
+  show xs = '[' : (intercalate "," (map show xs) ++ "]")
 
 instance Show String where
   show s = primShowString s
 
-instance Show [a] where
-  show xs = '[' : (intercalate "," (map show xs) ++ "]")
+class Monoid a where
+  mempty :: a
+  mappend :: a -> a -> a
+
+instance Monoid [a] where
+  mempty = []
+  mappend xs ys = xs ++ ys
+
+instance Monoid String where
+  mempty = ""
+  mappend xs ys = xs ++ ys
+
+class Bounded a where
+  minBound :: a
+  maxBound :: a
+
+instance Bounded Bool where
+  minBound = False
+  maxBound = True
+
+instance Bounded Char where
+  minBound = chr 0
+  maxBound = chr 1114111
+
+instance Bounded Ordering where
+  minBound = LT
+  maxBound = GT
+
+instance Bounded Int where
+  minBound = -9223372036854775808
+  maxBound = 9223372036854775807
+
+class Read a where
+  read :: String -> a
+
+instance Read Int where
+  read s = primReadNumber s
+
+instance Read Bool where
+  read "True" = True
+  read "False" = False
+
+class Functor f where
+  fmap :: (a -> b) -> f a -> f b
+
+-- Lists are \`[a]\` here: the grammar has no \`[]\` type constructor.
+instance Functor [a] where
+  fmap f xs = map f xs
+
+instance Functor Maybe where
+  fmap _ Nothing = Nothing
+  fmap f (Just x) = Just (f x)
+
+showData :: a -> String
+showData x = primConName x ++ concatMap showField (primFields x)
+showField f = ' ' : (if primNeedsParens f then "(" ++ show f ++ ")" else show f)
 `

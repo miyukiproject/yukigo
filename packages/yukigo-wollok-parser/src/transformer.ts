@@ -39,7 +39,7 @@ const ARITHMETIC_BINARY_OPS: Record<string, Yu.ArithmeticBinaryOperator> = {
   "-": "Minus",
   "*": "Multiply",
   "/": "Divide",
-  "%": "Modulo",
+  "%": "Remainder",
   "**": "Power",
 };
 
@@ -229,13 +229,14 @@ export class WollokToYukigoTransformer {
     return new Yu.Assignment(identifier, expression, mapLocation(node));
   }
 
-  private visitNew(node: New): Yu.New {
-    const className = new Yu.SymbolPrimitive(
-      simpleName(node.instantiated.name),
-      mapLocation(node),
-    );
+  private visitNew(node: New): Yu.Expression {
+    const name = simpleName(node.instantiated.name);
     const args = (node.args || []).map((arg: any) => this.visit(arg));
-
+    // `new Set()` is an empty core set, as `#{}` is.
+    if (name === "Set" && args.length === 0) {
+      return new Yu.SetPrimitive([], mapLocation(node));
+    }
+    const className = new Yu.SymbolPrimitive(name, mapLocation(node));
     return new Yu.New(className, args, mapLocation(node));
   }
 
@@ -450,9 +451,12 @@ export class WollokToYukigoTransformer {
     return new Yu.UnguardedBody(bodySequence, mapLocation(body));
   }
 
-  private visitParameter(node: Parameter): Yu.VariablePattern {
+  /** A parameter; a variable-argument one (`xs...`) is a rest parameter. */
+  private visitParameter(node: Parameter): Yu.VariablePattern | Yu.RestPattern {
     const nameSymbol = new Yu.SymbolPrimitive(node.name, mapLocation(node));
-    return new Yu.VariablePattern(nameSymbol, mapLocation(node));
+    return node.isVarArg
+      ? new Yu.RestPattern(nameSymbol, mapLocation(node))
+      : new Yu.VariablePattern(nameSymbol, mapLocation(node));
   }
   private visitReturn(node: Return): Yu.Return {
     const value = node.value;
@@ -462,9 +466,10 @@ export class WollokToYukigoTransformer {
     return new Yu.Return(expression, mapLocation(node));
   }
 
+  /** Every Wollok body is a block: what it declares ends with it. */
   private visitBody(node: Body): Yu.Sequence {
     const statements = node.sentences.map((s: any) => this.visit(s));
-    return new Yu.Sequence(statements, mapLocation(node));
+    return new Yu.Sequence(statements, mapLocation(node), true);
   }
 
   private visitSend(node: Send): Yu.Expression {
@@ -505,15 +510,11 @@ export class WollokToYukigoTransformer {
     return new Yu.Self(mapLocation(node));
   }
 
-  private visitLiteral(node: Literal): Yu.Primitive {
+  private visitLiteral(node: Literal): Yu.Primitive | Yu.SetPrimitive {
     const val = node.value;
     const loc = mapLocation(node);
 
-    if (isCollection(val))
-      return new Yu.ListPrimitive(
-        val[1].map((element) => this.visit(element)),
-        loc,
-      );
+    if (isCollection(val)) return this.visitCollection(val, loc);
     if (typeof val === "number") return new Yu.NumberPrimitive(val, loc);
     if (typeof val === "boolean") return new Yu.BooleanPrimitive(val, loc);
     if (val === null) return new Yu.NilPrimitive(null, loc);
@@ -521,8 +522,16 @@ export class WollokToYukigoTransformer {
     return new Yu.StringPrimitive(String(val), loc);
   }
 
-  private visitProgram(node: Program): Yu.Sequence {
-    return this.visit(node.body);
+  /** `#{...}` is a core set (C7); `[...]` a list. */
+  private visitCollection([type, items]: WollokList, loc: Yu.SourceLocation | undefined): Yu.ListPrimitive | Yu.SetPrimitive {
+    const elements: Yu.Expression[] = items.map((element): Yu.Expression => this.visit(element) as Yu.Expression);
+    return type.name === "wollok.lang.Set" ? new Yu.SetPrimitive(elements, loc) : new Yu.ListPrimitive(elements, loc);
+  }
+
+  /** A `program` is where `Interpreter.run` starts. */
+  private visitProgram(node: Program): Yu.EntryPoint {
+    const loc = mapLocation(node);
+    return new Yu.EntryPoint(new Yu.SymbolPrimitive(node.name, loc), this.visit(node.body), loc);
   }
 
   private visitDescribe(node: Describe): Yu.TestGroup {

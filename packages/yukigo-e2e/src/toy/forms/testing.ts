@@ -6,13 +6,15 @@ import {
   Equality,
   Failure,
   type Sequence,
+  SimpleType,
   StringPrimitive,
   Test,
   TestGroup,
   Truth,
+  TypePattern,
 } from "yukigo-ast";
 import type { SExpr } from "../reader.js";
-import { checkArity, fail, type Form, type FormContext, optional } from "../syntax.js";
+import { checkArity, fail, type Form, type FormContext, optional, symbolName } from "../syntax.js";
 
 /** The statements of `(setup e...)`, or undefined if `expr` is something else. */
 const isSetup = (expr: SExpr | undefined): expr is Extract<SExpr, { kind: "list" }> =>
@@ -52,10 +54,15 @@ export const TESTING_FORMS: Record<string, Form> = {
     checkArity(args, form, 1);
     return assertion(new Truth(ctx.expression(args[0])));
   },
-  "assert-throws": (args, form, ctx) => {
+  "assert-throws": (all, form, ctx) => {
+    // `:type T` at the end checks the raised value's type.
+    const typeAt = all.findIndex((a) => a.kind === "symbol" && a.name === ":type");
+    const args = typeAt === -1 ? all : all.slice(0, typeAt);
+    const pattern =
+      typeAt === -1 ? undefined : new TypePattern(new SimpleType(symbolName(all[typeAt + 1], "a type name"), []));
     checkArity(args, form, 1, 2);
     // Without a message, any error passes: every message contains "".
     const message = optional(args, 1, ctx, () => new StringPrimitive(""));
-    return assertion(new Failure(ctx.expression(args[0]), message));
+    return assertion(new Failure(ctx.expression(args[0]), message, undefined, pattern));
   },
 };

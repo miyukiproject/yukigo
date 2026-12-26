@@ -9,10 +9,13 @@ import {
   Visitor,
   Sequence,
   Exist,
+  Disjunction,
+  Cut,
   LogicConstraint,
   Not,
   Findall,
   Forall,
+  type Expression,
 } from "yukigo-ast";
 import { LogicEngine } from "./logic/LogicEngine.js";
 import {
@@ -21,21 +24,20 @@ import {
   BindCommand,
   FailCommand,
 } from "./kernel/commands.js";
+import { judgeFailure } from "./failure.js";
 import { LazyRuntime } from "./runtimes/LazyRuntime.js";
-import { InterpreterError, UnexpectedNode } from "../errors.js";
+import { UnexpectedNode } from "../errors.js";
 import { YukigoKernel } from "./kernel/index.js";
 import { EqualityComparer } from "./EqualityComparer.js";
 import { YuValue } from "../primitives/YuValue.js";
 import { YuBoolean } from "../primitives/scalars/YuBoolean.js";
 import { YuNil } from "../primitives/scalars/YuNil.js";
-import { YuString } from "../primitives/sequences/YuString.js";
 import { isTrue } from "../utils.js";
 import { LogicResult } from "../primitives/entities/LogicResult.js";
-import { RuntimeFunction } from "../primitives/entities/RuntimeFunction.js";
 import { Evaluator } from "./evaluators/BaseEvaluator.js";
 import { InterpreterVisitor } from "./evaluators/index.js";
 
-const LOGIC_NODES = [Exist, LogicConstraint, Not, Findall, Forall];
+const LOGIC_NODES = [Exist, LogicConstraint, Not, Findall, Forall, Disjunction, Cut];
 
 const isGoal = (stmt: ASTNode): boolean =>
   LOGIC_NODES.some((node) => stmt instanceof node);
@@ -78,84 +80,30 @@ export class FailedAssert extends Error {
 
 class AssertionVisitor implements Visitor<ExecutionCommand> {
   constructor(
-    private interpreter: Evaluator,
-    private negated: boolean,
+    private readonly interpreter: Evaluator,
+    private readonly negated: boolean,
   ) {}
 
   visitFailure(node: Failure): ExecutionCommand {
-    let threw = false;
-    let actualError: YuString | undefined;
-
-    try {
-      new YukigoKernel(this.interpreter).run(
-        this.interpreter.evaluate(node.func),
-      );
-    } catch (error) {
-      threw = true;
-      actualError = new YuString((error as Error).message);
-    }
-
-    if (!node.message) {
-      if (this.negated === threw) {
-        return new FailCommand(
-          new FailedAssert(
-            actualError,
-            undefined,
-            threw
-              ? `Expected code NOT to fail, but it failed with "${actualError?.value}"`
-              : `Expected code to fail, but it succeeded`,
-          ),
-        );
-      }
-      return new StepCommand(YuNil.getInstance());
-    }
-
-    return new BindCommand(
-      this.interpreter.evaluate(node.message),
-      (expectedError) => {
-        const isAnyException =
-          expectedError instanceof RuntimeFunction ||
-          (expectedError && String(expectedError).includes("anyException"));
-
-        const expMsg =
-          isAnyException || expectedError instanceof YuNil || !expectedError
-            ? undefined
-            : expectedError instanceof YuString
-              ? expectedError.value
-              : expectedError.toString();
-
-        const passed =
-          threw &&
-          (expMsg === undefined || actualError?.value?.includes(expMsg));
-
-        if (this.negated === passed) {
-          if (!threw) {
-            return new FailCommand(
-              new FailedAssert(
-                undefined,
-                expectedError,
-                "Expected code to fail, but it succeeded",
-              ),
-            );
-          } else {
-            return new FailCommand(
-              new FailedAssert(
-                actualError,
-                expectedError,
-                `Expected error message to contain "${expMsg}", but got "${actualError?.value}"`,
-              ),
-            );
-          }
-        }
-        return new StepCommand(YuNil.getInstance());
-      },
+    return judgeFailure(this.interpreter, node, this.negated, (verdict) =>
+      verdict === undefined
+        ? new StepCommand(YuNil.getInstance())
+        : new FailCommand(new FailedAssert(verdict.actual, verdict.expected, verdict.message)),
     );
   }
 
+  /**
+   * Compares the value with the expected one. Both are forced first (a
+   * zero-arity function is its value, as a Haskell binding `f = ...`), so a
+   * failure reports the values that were compared.
+   */
   visitEquality(node: Equality): ExecutionCommand {
-    return new BindCommand(this.interpreter.evaluate(node.value), (value) => {
+    const ctx = this.interpreter.getContext();
+    const forced = (expr: Expression): ExecutionCommand =>
+      new BindCommand(this.interpreter.evaluate(expr), (value) => ctx.forceValue(value));
+    return new BindCommand(forced(node.value), (value) => {
       return new BindCommand(
-        this.interpreter.evaluate(node.expected),
+        forced(node.expected),
         (expected) => {
           return new BindCommand(
             EqualityComparer.compare(
@@ -250,10 +198,7 @@ export class TestRunner implements Visitor<ExecutionCommand> {
           this.interpreter,
           this.interpreter.getContext(),
         );
-        const scope = new Map();
-        return new SolveTestGoalCommand(
-          engine.solveConjunction(node.body.statements, new Map(), scope),
-        );
+        return new SolveTestGoalCommand(engine.solveBody(node.body.statements));
       }
     }
     return this.interpreter.evaluate(node.body);

@@ -16,7 +16,7 @@ import {
 import { InterpreterVisitor } from "../evaluators/index.js";
 import { RaiseSignal, type Signal } from "./signals.js";
 
-export { RaiseSignal, ReturnSignal, Signal } from "./signals.js";
+export { BreakSignal, ContinueSignal, RaiseSignal, ReturnSignal, Signal } from "./signals.js";
 
 /**
  * A Continuation is a function that receives a value and decides what is the next Command to execute
@@ -156,15 +156,17 @@ export class BarrierCommand implements ExecutionCommand {
   constructor(
     public readonly handler: SignalHandler,
     public readonly innerCommand: ExecutionCommand,
+    /** Whether it is the barrier of a function application, which counts toward the call depth. */
+    public readonly isCall = false,
   ) {}
   execute(kernel: YukigoKernel): ExecutionCommand {
-    const barrier = kernel.pushBarrier(this.handler);
+    const barrier = kernel.pushBarrier(this.handler, this.isCall);
     return new BindCommand(this.innerCommand, (result) => {
       kernel.removeBarrier(barrier);
       return new StepCommand(result);
     });
   }
-  createTraceEntry() {}
+  createTraceEntry(): void { /* not traced */ }
 }
 
 /**

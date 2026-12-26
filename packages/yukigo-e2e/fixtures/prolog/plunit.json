@@ -8,7 +8,7 @@
     "extra": null,
     "test": "test('a goal that holds passes') :- p(1).\ntest('a goal that does not hold fails') :- p(3).\n",
     "failingTests": [
-      "'a goal that does not hold fails'"
+      "a goal that does not hold fails"
     ],
     "expectations": []
   },
@@ -21,8 +21,8 @@
     "extra": null,
     "test": "test('nondet passes when the goal holds', nondet) :- p(X).\ntest('nondet fails when the goal does not hold', nondet) :- p(3).\ntest('[nondet] fails when the goal does not hold', [nondet]) :- p(3).\n",
     "failingTests": [
-      "'nondet fails when the goal does not hold'",
-      "'[nondet] fails when the goal does not hold'"
+      "nondet fails when the goal does not hold",
+      "[nondet] fails when the goal does not hold"
     ],
     "expectations": []
   },
@@ -35,7 +35,7 @@
     "extra": null,
     "test": "test('fail passes when the goal does not hold', fail) :- p(3).\ntest('fail fails when the goal holds', fail) :- p(1).\ntest('[fail] passes when the goal does not hold', [fail]) :- p(3).\n",
     "failingTests": [
-      "'fail fails when the goal holds'"
+      "fail fails when the goal holds"
     ],
     "expectations": []
   },
@@ -48,7 +48,7 @@
     "extra": null,
     "test": "test('true passes when the condition holds after the goal', true(X == 1)) :- X = 1.\ntest('true fails when the condition does not hold', true(X == 2)) :- X = 1.\n",
     "failingTests": [
-      "'true fails when the condition does not hold'"
+      "true fails when the condition does not hold"
     ],
     "expectations": []
   },
@@ -61,8 +61,21 @@
     "extra": null,
     "test": "test('set passes with every solution in any order', set(X == [2, 1])) :- p(X).\ntest('set ignores repeated solutions', set(X == [1])) :- member(X, [1, 1]).\ntest('set fails when a solution is missing', set(X == [1])) :- p(X).\ntest('set fails when there is an extra value', set(X == [1, 2, 3])) :- p(X).\n",
     "failingTests": [
-      "'set fails when a solution is missing'",
-      "'set fails when there is an extra value'"
+      "set fails when a solution is missing",
+      "set fails when there is an extra value"
+    ],
+    "expectations": []
+  },
+  {
+    "id": 9006,
+    "guideId": 900,
+    "lesson": "assertion with is compares, it never assigns",
+    "language": "prolog",
+    "solution": "precio(4).\n",
+    "extra": null,
+    "test": "test('assertion holds when is gives the bound value', nondet) :- precio(X), assertion(X is 2 + 2).\ntest('assertion fails when is gives another value', nondet) :- precio(X), assertion(X is 5).\n",
+    "failingTests": [
+      "assertion fails when is gives another value"
     ],
     "expectations": []
   }

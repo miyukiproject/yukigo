@@ -10,10 +10,12 @@ import {
   ASTNode,
   UnguardedBody,
   NativeBody,
+  Import,
 } from "yukigo-ast";
 import { InferenceEngine, PatternVisitor } from "./inference.js";
 import { CoreHM } from "./core.js";
 import { DeclarationCollectorVisitor } from "./DeclarationCollector.js";
+import { HASKELL_MODULES } from "../modules.js";
 import { typeClasses as staticTypeClasses, YUTYPES } from "../utils/types.js";
 
 export interface TypeVar {
@@ -187,7 +189,7 @@ export class FunctionCheckerVisitor implements Visitor<void> {
       );
       if (!returnNode) return;
 
-      const returnResult = returnNode.accept(inferenceEngine);
+      const returnResult = inferCatching(returnNode, inferenceEngine);
       if (returnResult.success === false) {
         this.errors.push(
           `Type error in '${functionName}': ${returnResult.error}`,
@@ -287,11 +289,31 @@ export class FunctionCheckerVisitor implements Visitor<void> {
   fallback(node: ASTNode): void {}
 }
 
+/** The names an `Import` takes: the listed ones, or all its module exports. */
+const importedNames = (node: Import): readonly string[] =>
+  node.names === undefined ? (HASKELL_MODULES.get(node.module.value) ?? []) : node.names.map((name) => name.value);
+
+/** `prefix.name` has the type of `name`, for every name an `Import` binds. */
+const bindImports = (ast: AST, env: Environment): void => {
+  for (const node of ast.filter((n): n is Import => n instanceof Import)) {
+    const prefix = (node.alias ?? node.module).value;
+    for (const name of importedNames(node)) {
+      const scheme = env.get(name);
+      if (scheme !== undefined) {
+        env.set(`${prefix}.${name}`, scheme);
+      }
+    }
+  }
+};
+
 export class TypeChecker {
   private signatureMap: Map<string, TypeScheme>;
   private errors: string[];
   private typeAliasMap = new Map<string, Type>();
-  private coreHM = new CoreHM(this.typeAliasMap, new Map(staticTypeClasses));
+  private coreHM = new CoreHM(
+    this.typeAliasMap,
+    new Map([...staticTypeClasses].map(([name, types]) => [name, [...types]])),
+  );
 
   constructor() {
     this.signatureMap = new Map<string, TypeScheme>();
@@ -318,10 +340,12 @@ export class TypeChecker {
       }
     }
 
+    this.errors.push(...collector.superclassErrors());
     if (this.errors.length > 0) return this.errors;
 
     // Phase 2: Infer and check functions
     this.inferencePass(ast);
+    this.errors.push(...this.coreHM.resultMethodUses.resolve());
 
     return this.errors;
   }
@@ -354,6 +378,7 @@ export class TypeChecker {
     for (const node of ast) {
       node.accept(visitor1);
     }
+    bindImports(ast, globalEnv);
     // Step 2: Infer and check each function
     const visitor2 = new FunctionCheckerVisitor(
       [globalEnv],
@@ -366,6 +391,15 @@ export class TypeChecker {
     }
   }
 }
+
+/** The type of `node`, with an error the inference throws (an unmet constraint) as a failed result. */
+const inferCatching = (node: ASTNode, engine: InferenceEngine): Result<Type> => {
+  try {
+    return node.accept(engine);
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+};
 
 type SeenTypeNames = Map<number, string>;
 

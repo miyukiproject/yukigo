@@ -1,14 +1,14 @@
 import { ExecutionCommand } from "../components/kernel/commands.js";
 import { YuValue } from "./YuValue.js";
+import type { BitwiseOperator } from "../components/values/domains.js";
 
 
 /**
- * Capability for addition and concatenation.
-*/
+ * Capability for addition and concatenation, with a value of the same kind:
+ * `+` across kinds is the core's (`components/values/crossKind.ts`).
+ */
 export interface Summable {
-  plus(other: YuValue): ExecutionCommand; 
-  plusWithNumber(left: YuValue): ExecutionCommand;
-  plusWithString(left: YuValue): ExecutionCommand;
+  plus(other: YuValue): ExecutionCommand;
 }
 export type YuSummable = YuValue & Summable
 
@@ -18,10 +18,16 @@ export type YuSummable = YuValue & Summable
 */
 export interface Numeric extends Summable {
   readonly value: number;
+  readonly raw: number | bigint;
   minus(other: YuValue): ExecutionCommand;
   multiply(other: YuValue): ExecutionCommand;
   divide(other: YuValue): ExecutionCommand;
+  quotient(other: YuValue): ExecutionCommand;
+  remainder(other: YuValue): ExecutionCommand;
+  floorDivide(other: YuValue): ExecutionCommand;
   modulo(other: YuValue): ExecutionCommand;
+  bitwise(op: BitwiseOperator, other: YuValue): ExecutionCommand;
+  bitNot(): ExecutionCommand;
   power(other: YuValue): ExecutionCommand;
   min(other: YuValue): ExecutionCommand;
   max(other: YuValue): ExecutionCommand;
@@ -33,13 +39,6 @@ export interface Numeric extends Summable {
   negation(): ExecutionCommand
   sqrt(): ExecutionCommand
 
-  minusWithNumber(left: YuValue): ExecutionCommand;
-  multiplyWithNumber(left: YuValue): ExecutionCommand;
-  divideWithNumber(left: YuValue): ExecutionCommand;
-  moduloWithNumber(left: YuValue): ExecutionCommand;
-  powerWithNumber(left: YuValue): ExecutionCommand;
-  minWithNumber(left: YuValue): ExecutionCommand;
-  maxWithNumber(left: YuValue): ExecutionCommand;
 }
 
 export type YuNumeric = YuValue & Numeric
@@ -79,23 +78,12 @@ export type YuLogic = YuValue & Logic
 
 
 /**
- * Capability for comparisons.
+ * Capability for comparisons. Each value compares only with its own kind:
+ * `equals` is false for any other, and `compare` an error (C3).
  */
 export interface Comparable {
   equals(other: YuValue): ExecutionCommand;
   compare(other: YuValue): ExecutionCommand;
-
-  equalsWithNumber(left: YuValue): ExecutionCommand;
-  equalsWithBoolean(left: YuValue): ExecutionCommand;
-  equalsWithString(left: YuValue): ExecutionCommand;
-  equalsWithArray(left: YuValue): ExecutionCommand;
-  equalsWithNil(left: YuValue): ExecutionCommand;
-
-  compareWithNumber(left: YuValue): ExecutionCommand;
-  compareWithBoolean(left: YuValue): ExecutionCommand;
-  compareWithString(left: YuValue): ExecutionCommand;
-  compareWithArray(left: YuValue): ExecutionCommand;
-  compareWithNil(left: YuValue): ExecutionCommand;
 }
 
 export type YuComparable = YuValue & Comparable

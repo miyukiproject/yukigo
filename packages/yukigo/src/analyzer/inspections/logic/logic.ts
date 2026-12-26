@@ -1,13 +1,20 @@
-import {
+import type {
+  Disjunction,
   Exist,
   Fact,
   Findall,
   Forall,
   Not,
   Rule,
-  StopTraversalException,
+  UnifyOperation,
 } from "yukigo-ast";
-import { AutoScoped, ScopedVisitor, VisitorConstructor, InspectionVisitor } from "../../utils.js";
+import { StopTraversalException } from "yukigo-ast";
+import {
+  AutoScoped,
+  ScopedVisitor,
+  InspectionVisitor,
+  type VisitorConstructor,
+} from "../../utils.js";
 
 export class DeclaresFact extends InspectionVisitor {
   constructor(private readonly target?: string) {
@@ -15,8 +22,9 @@ export class DeclaresFact extends InspectionVisitor {
   }
   visitFact(node: Fact): void {
     const bindingName = node.identifier.value;
-    if (!this.target || bindingName === this.target)
+    if (this.target == null || bindingName === this.target) {
       throw new StopTraversalException();
+    }
   }
 }
 export class DeclaresRule extends InspectionVisitor {
@@ -25,8 +33,9 @@ export class DeclaresRule extends InspectionVisitor {
   }
   visitRule(node: Rule): void {
     const bindingName = node.identifier.value;
-    if (!this.target || bindingName === this.target)
+    if (this.target == null || bindingName === this.target) {
       throw new StopTraversalException();
+    }
   }
 }
 export class DeclaresPredicate extends InspectionVisitor {
@@ -42,43 +51,50 @@ export class DeclaresPredicate extends InspectionVisitor {
 }
 @AutoScoped
 export class UsesFindall extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
-  visitFindall(node: Findall): void {
+  visitFindall(_: Findall): void {
     throw new StopTraversalException();
   }
 }
 @AutoScoped
 export class UsesForall extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
-  visitForall(node: Forall): void {
+  visitForall(_: Forall): void {
     throw new StopTraversalException();
   }
 }
 @AutoScoped
 export class UsesNot extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
-  visitNot(node: Not): void {
+  visitNot(_: Not): void {
     throw new StopTraversalException();
   }
   visitExist(node: Exist): void {
-    if (node.identifier.value === "not") throw new StopTraversalException();
+    if (node.identifier.value === "not") {
+      throw new StopTraversalException();
+    }
+  }
+  /** `X \= Y` is a negation too: `\+ X = Y`. */
+  visitUnifyOperation(node: UnifyOperation): void {
+    if (node.operator === "NotUnify") {
+      throw new StopTraversalException();
+    }
+  }
+}
+
+@AutoScoped
+export class UsesDisjunction extends ScopedVisitor {
+  visitDisjunction(_node: Disjunction): void {
+    throw new StopTraversalException();
   }
 }
 
 export const logicInspections: Record<string, VisitorConstructor> = {
-  DeclaresFact: DeclaresFact,
-  DeclaresRule: DeclaresRule,
-  DeclaresPredicate: DeclaresPredicate,
-  UsesFindall: UsesFindall,
+  DeclaresFact,
+  DeclaresRule,
+  DeclaresPredicate,
+  UsesFindall,
   HasFindall: UsesFindall,
-  UsesForall: UsesForall,
+  UsesForall,
   HasForall: UsesForall,
-  UsesNot: UsesNot,
+  UsesNot,
   HasNot: UsesNot,
+  UsesDisjunction,
 };

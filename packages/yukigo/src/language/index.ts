@@ -9,8 +9,10 @@ import type { YuValue } from "../interpreter/primitives/index.js";
 import type { NativeExtension } from "../interpreter/utils.js";
 import type { MethodResolver } from "../interpreter/components/dispatch/MethodResolver.js";
 import type {
+  Display,
   InterpreterConfig,
   LogicSearchMode,
+  LogicSemantics,
   RedefinableOperator,
 } from "../utils/helpers.js";
 
@@ -29,14 +31,52 @@ export interface LanguageSemantics {
   mutability: boolean;
   /** Operators an object can redefine, mapped to the selector of its method. */
   operatorSelectors?: Partial<Record<RedefinableOperator, string>>;
-  /** Decimal digits numbers keep. Unset keeps full double precision. */
-  numericPrecision?: number;
   /**
    * Resolvers asked, in order, for messages sent to values that are not
    * objects, and for those an object does not understand by itself. Default:
    * `defaultMethodResolvers()`, the natives keyed `"<kind>.<selector>"` and nil answering nil.
    */
   methodResolvers?: MethodResolver[];
+  /**
+   * The language's unit value: what a function or method body that ends
+   * without `return` answers (Python `None`, Wollok `void`). Default: nil.
+   */
+  unit?(ctx: RuntimeContext): YuValue;
+  /**
+   * Whether assigning a field an object does not declare creates it (Python,
+   * JS). Default: false, it is an error.
+   */
+  openObjects?: boolean;
+  /**
+   * Whether a method sees its receiver's fields as bare names (Java, Wollok).
+   * Default: true. With false (Python, JS, Ruby) fields are reached only
+   * with a `FieldAccess` on `self`.
+   */
+  implicitSelf?: boolean;
+  /**
+   * How a value is written as text, as `Print` and `+` with a string write it
+   * (Python `None`, Haskell `True`): its text, or undefined to leave the value
+   * to the core, which writes lists, sets and the rest through it again.
+   * Default: the core's text for every value.
+   */
+  display?: Display;
+  /** How the language's logic programs behave. Default: see `LogicSemantics`. */
+  logic?: LogicSemantics;
+  /**
+   * How many function and method applications can be running at once. A call
+   * past it raises a `StackOverflow` error the program can catch (Java's
+   * `StackOverflowError`). Default: no limit.
+   */
+  maxCallDepth?: number;
+  /**
+   * Where a class's mixins go in method lookup: before its superclass
+   * (`"mixins-first"`, the default, as in Wollok), or after its whole
+   * superclass chain (`"superclass-first"`: Java, where a class's method wins
+   * over an interface's default method).
+   */
+  linearization?: InterpreterConfig["linearization"];
+  /** How the language's values behave where languages differ (docs/design/values.md). */
+  values?: InterpreterConfig["values"];
 }
 
 /** Everything the core needs to run programs of one language. */
@@ -58,6 +98,11 @@ export interface LanguageDefinition {
     readonly ast: AST;
     /** The natives the prelude and the language's values need. */
     readonly natives: ReadonlyMap<string, NativeExtension>;
+    /**
+     * The modules an `Import` can name, each with the prelude declarations
+     * it exports. The prelude stays reachable without importing them.
+     */
+    readonly modules?: ReadonlyMap<string, readonly string[]>;
   };
   semantics: LanguageSemantics;
   /** How an error of the core becomes a value of the language. */
@@ -86,11 +131,6 @@ export class UnsupportedLanguage extends Error {
   }
 }
 
-/** Tells a definition from a plain AST, for the constructors that take either. */
-export const isLanguageDefinition = (
-  value: LanguageDefinition | AST,
-): value is LanguageDefinition => !Array.isArray(value);
-
 const errorHook = (language: LanguageDefinition): YukigoHook[] => {
   const errors = language.errors;
   if (errors === undefined) {
@@ -109,8 +149,15 @@ const semanticsConfig = (
   lazyLoading: semantics.evaluation === "lazy",
   mutability: semantics.mutability,
   operatorSelectors: semantics.operatorSelectors,
-  numericPrecision: semantics.numericPrecision,
   methodResolvers: semantics.methodResolvers,
+  unit: semantics.unit,
+  openObjects: semantics.openObjects,
+  implicitSelf: semantics.implicitSelf,
+  display: semantics.display,
+  logic: semantics.logic,
+  maxCallDepth: semantics.maxCallDepth,
+  linearization: semantics.linearization,
+  values: semantics.values,
 });
 
 const runConfig = (
@@ -135,6 +182,7 @@ export function assemble(
     ast: [...language.prelude.ast, ...program],
     config: {
       nativeProviders: new Map(language.prelude.natives),
+      modules: language.prelude.modules,
       ...semanticsConfig(language.semantics),
       ...runConfig(language, options),
     },

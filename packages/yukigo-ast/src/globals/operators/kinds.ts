@@ -2,7 +2,15 @@ export type ArithmeticBinaryOperator =
   | "Plus"
   | "Minus"
   | "Multiply"
+  /** Real division, whatever the operands' types. */
   | "Divide"
+  /** Integer division rounded toward zero (Java's `/` on ints, Haskell's `quot`, Prolog's `//`). */
+  | "Quotient"
+  /** The remainder with the sign of the dividend (Java's and JS's `%`, Haskell's `rem`). */
+  | "Remainder"
+  /** Integer division rounded toward negative infinity (Haskell's `div`, Python's `//`). */
+  | "FloorDivide"
+  /** The modulo with the sign of the divisor (Haskell's `mod`, Python's `%`). */
   | "Modulo"
   | "Power"
   | "Max"
@@ -58,7 +66,7 @@ export type ListBinaryOperator =
 
 export type ListUnaryOperator = "Size" | "DetectMax" | "DetectMin" | "Flatten";
 
-export type UnifyOperator = "Unify";
+export type UnifyOperator = "Unify" | "NotUnify";
 
 export type AssignOperator = "Assign";
 

@@ -16,6 +16,7 @@ import {
   ConsPattern,
   ConstructorPattern,
   DataExpression,
+  type RecordUpdate,
   FieldExpression,
   For,
   FunctorPattern,
@@ -85,6 +86,7 @@ import { CoreHM } from "./core.js";
 import { TypeBuilder } from "./TypeBuilder.js";
 import { UnexpectedNode } from "../utils/helpers.js";
 import { YUTYPES } from "../utils/types.js";
+import { classVariable } from "./resultMethods.js";
 
 export class PatternVisitor implements Visitor<void> {
   constructor(
@@ -353,6 +355,9 @@ export class PatternVisitor implements Visitor<void> {
   }
 }
 
+/** The comparison operators that need only an Eq instance. */
+const EQUALITY_OPERATORS: ReadonlySet<string> = new Set(["Equal", "NotEqual"]);
+
 export class InferenceEngine implements Visitor<Result<Type>> {
   constructor(
     private signatureMap: Map<string, TypeScheme>,
@@ -436,7 +441,12 @@ export class InferenceEngine implements Visitor<Result<Type>> {
     const name = node.value;
     const searchRes = searchInEnvironments(this.envs, name);
     if (searchRes.success === false) return searchRes;
-    return { success: true, value: this.coreHM.instantiate(searchRes.value) };
+    const type = this.coreHM.instantiate(searchRes.value);
+    const className = this.coreHM.resultMethods.get(name);
+    if (className !== undefined) {
+      this.coreHM.resultMethodUses.watch(node, classVariable(type, className), this.coreHM);
+    }
+    return { success: true, value: type };
   }
   visitArithmeticUnaryOperation(node: ArithmeticUnaryOperation): Result<Type> {
     const operandResult = node.operand.accept(this);
@@ -859,11 +869,14 @@ export class InferenceEngine implements Visitor<Result<Type>> {
         error: `Comparison operands must have the same type`,
       };
     }
+    return this.comparable(node.operator, leftResult.value);
+  }
 
-    return {
-      success: true,
-      value: booleanType,
-    };
+  /** Booleans, if the operands' type has the class the operator needs: Eq for `==` and `/=`, Ord for the orderings. */
+  private comparable(operator: string, operandType: Type): Result<Type> {
+    const className = EQUALITY_OPERATORS.has(operator) ? "Eq" : "Ord";
+    const comparable = this.coreHM.unify(operandType, this.coreHM.freshVar([className]));
+    return comparable.success ? { success: true, value: booleanType } : { success: false, error: comparable.error };
   }
   visitLogicalBinaryOperation(node: LogicalBinaryOperation): Result<Type> {
     const operator = node.operator;
@@ -939,50 +952,59 @@ export class InferenceEngine implements Visitor<Result<Type>> {
   visitFieldExpr(node: FieldExpression): Result<Type> {
     throw new Error("Method not implemented.");
   }
+  /** `C { f = e... }`: the constructor's type, with each field typed by its selector. */
   visitDataExpr(node: DataExpression): Result<Type> {
     const ctorScheme = this.signatureMap.get(node.name.value);
-    if (!ctorScheme) {
-      return {
-        success: false,
-        error: `Unknown constructor: ${node.name.value}`,
-      };
+    if (ctorScheme === undefined) {
+      return { success: false, error: `Unknown constructor: ${node.name.value}` };
     }
-
-    const ctorType = this.coreHM.instantiate(ctorScheme);
-
-    // Data constructors should be functions
-    if (!isFunctionType(ctorType))
-      return { success: false, error: "Constructors should be FunctionType" };
-
-    // Check arguments
-    let currentType: Type = ctorType;
-    for (const arg of node.contents) {
-      const argResult = arg.expression.accept(this);
-      if (!argResult.success) return argResult;
-
-      if (!isFunctionType(currentType)) {
-        return {
-          success: false,
-          error: `Too many arguments to constructor ${node.name.value}`,
-        };
-      }
-
-      const unifyResult = this.coreHM.unify(
-        argResult.value,
-        currentType.args[0],
-      );
-      if (!unifyResult.success) {
-        return {
-          success: false,
-          error: `Argument type mismatch for constructor ${node.name.value}`,
-        };
-      }
-
-      currentType = currentType.args[1];
+    let dataType: Type = this.coreHM.instantiate(ctorScheme);
+    while (isFunctionType(dataType)) {
+      dataType = dataType.args[1];
     }
-
-    return { success: true, value: currentType };
+    return this.typeFields(dataType, node.contents, node.name.value);
   }
+
+  /** `e { f = v... }`: the type of `e`, whose selectors type each field. */
+  visitRecordUpdate(node: RecordUpdate): Result<Type> {
+    const record = node.expression.accept(this);
+    if (!record.success) return record;
+    return this.typeFields(record.value, node.contents, "a record update");
+  }
+
+  /** Unifies each field's value with its selector's result, and the selector's argument with `dataType`. */
+  private typeFields(dataType: Type, fields: FieldExpression[], where: string): Result<Type> {
+    for (const field of fields) {
+      const typed = this.typeField(dataType, field, where);
+      if (!typed.success) return typed;
+    }
+    return { success: true, value: dataType };
+  }
+
+  private typeField(dataType: Type, field: FieldExpression, where: string): Result<Type> {
+    const name = field.name.value;
+    const selector = this.selectorType(name);
+    if (selector === undefined) {
+      return { success: false, error: `Unknown field '${name}' in ${where}` };
+    }
+    const value = field.expression.accept(this);
+    return value.success ? this.unifyField(selector, dataType, value.value, `Field '${name}' has the wrong type in ${where}`) : value;
+  }
+
+  /** The type of the field selector `name`, a function from the record. */
+  private selectorType(name: string): TypeConstructor | undefined {
+    const scheme = this.signatureMap.get(name);
+    const selector = scheme === undefined ? undefined : this.coreHM.instantiate(scheme);
+    return selector !== undefined && isFunctionType(selector) ? selector : undefined;
+  }
+
+  /** Unifies a selector's argument with the record's type and its result with the field's value. */
+  private unifyField(selector: TypeConstructor, dataType: Type, value: Type, error: string): Result<Type> {
+    const sameRecord = this.coreHM.unify(selector.args[0], dataType);
+    const sameField = sameRecord.success ? this.coreHM.unify(value, selector.args[1]) : sameRecord;
+    return sameField.success ? { success: true, value: selector.args[1] } : { success: false, error };
+  }
+
   visitConsExpr(node: ConsExpression): Result<Type> {
     const headResult = node.head.accept(this);
     if (!headResult.success) return headResult;
@@ -1210,11 +1232,15 @@ export class InferenceEngine implements Visitor<Result<Type>> {
       ? node.body.accept(this)
       : { success: false, error: "Return body is undefined" };
   }
+  /** `e :: T`: `e` must have the type `T`, which a method dispatched by its result may need. */
   visitTypeCast(node: TypeCast): Result<Type> {
-    return {
-      success: true,
-      value: new TypeBuilder(this.coreHM).build(node.body).type,
-    };
+    const type = new TypeBuilder(this.coreHM).build(node.body).type;
+    const expression = node.expression.accept(this);
+    if (!expression.success) {
+      return expression;
+    }
+    const unified = this.coreHM.unify(expression.value, type);
+    return unified.success ? { success: true, value: type } : { success: false, error: unified.error };
   }
   visitPrint(node: Print): Result<Type> {
     const exprResult = node.expression.accept(this);

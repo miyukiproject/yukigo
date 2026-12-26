@@ -1,3 +1,4 @@
+import { truthOf } from "../values/truthiness.js";
 import {
   Assignment,
   Attribute,
@@ -16,12 +17,33 @@ import {
   Super,
   Try,
   Variable,
+  Break,
+  Continue,
+  For,
+  ForLoop,
+  Repeat,
+  Switch,
+  While,
+  Class,
+  AssignOperation,
 } from "yukigo-ast";
 import {
   Constructor as EvaluatorConstructor,
   EvaluatorBase,
 } from "./BaseEvaluator.js";
 import { evaluateTry } from "./tryStatement.js";
+import { assign } from "./assignment.js";
+import { EqualityComparer } from "../EqualityComparer.js";
+import { displayText } from "../values/display.js";
+import {
+  evaluateBreak,
+  evaluateContinue,
+  evaluateFor,
+  evaluateForLoop,
+  evaluateRepeat,
+  evaluateSwitch,
+  evaluateWhile,
+} from "./loops.js";
 import {
   BacktrackCommand,
   BindCommand,
@@ -37,14 +59,14 @@ import {
   LogicAnswer,
   LogicResult,
   RuntimeObject,
-  YuBoolean,
   YuNil,
   YuString,
   YuValue,
 } from "../../primitives/index.js";
 import { InterpreterError } from "../../errors.js";
 import { boolean, isTrue } from "../../utils.js";
-import { OOPCollector } from "../EnvBuilder.js";
+import { buildClass, EnvBuilderVisitor, OOPCollector, withMemberClasses } from "../EnvBuilder.js";
+import { initializeClassFields } from "../classState.js";
 import {
   inheritedFrom,
   objectParents,
@@ -64,6 +86,9 @@ export function StatementEvaluator<
     implements Partial<StatementVisitor<ExecutionCommand>>
   {
     visitSequence(node: Sequence): ExecutionCommand {
+      if (node.opensScope) {
+        return this.evaluateBlock(node);
+      }
       if (node.statements.length === 0)
         return new StepCommand(YuNil.getInstance());
 
@@ -80,6 +105,33 @@ export function StatementEvaluator<
       };
 
       return evaluateNext(0, YuNil.getInstance());
+    }
+    /**
+     * A block with its own scope: it runs in a new frame, with the functions
+     * it declares hoisted there, and the environment is restored when it
+     * ends. A signal leaving it is restored by the barrier that catches it.
+     */
+    evaluateBlock(node: Sequence): ExecutionCommand {
+      const outer = this.context.env;
+      this.context.pushEnv();
+      new EnvBuilderVisitor(this.context).hoistFunctions(node.statements);
+      const unscoped = new Sequence(node.statements, node.loc);
+      return new BindCommand(this.visitSequence(unscoped), (result) => {
+        this.context.setEnv(outer);
+        return new StepCommand(result);
+      });
+    }
+    /**
+     * Logic's `is` outside the logic engine (a plunit `assertion`, where every
+     * variable is already bound): it holds when the left side equals the
+     * value of the right one. It never assigns.
+     */
+    isHolds(node: AssignOperation): ExecutionCommand {
+      return new BindCommand(this.evaluate(node.left), (left) =>
+        new BindCommand(this.evaluate(node.right), (right) =>
+          EqualityComparer.compare(left, right, this.context),
+        ),
+      );
     }
     visitSelf(node: Self): ExecutionCommand {
       try {
@@ -109,6 +161,7 @@ export function StatementEvaluator<
           return this.context.objRuntime.dispatchSuper(
             methodName.toJSON(),
             args,
+            node.signature,
           );
         }
         return new BindCommand(this.evaluate(node.args[index]), (val) => {
@@ -120,14 +173,14 @@ export function StatementEvaluator<
     }
     visitIf(node: If): ExecutionCommand {
       return new BindCommand(this.evaluate(node.condition), (condition) => {
-        if (!(condition instanceof YuBoolean))
+        const isTrue = truthOf(condition, this.context);
+        if (isTrue === undefined)
           return new FailCommand(
             new InterpreterError(
               "If",
               `Expected boolean in condition and got ${condition.getType()}`,
             ),
           );
-        const isTrue = condition.value;
         return isTrue ? this.evaluate(node.then) : this.evaluate(node.elseExpr);
       });
     }
@@ -143,6 +196,27 @@ export function StatementEvaluator<
     visitFunction(node: Function): ExecutionCommand {
       return new StepCommand(YuNil.getInstance());
     }
+    visitWhile(node: While): ExecutionCommand {
+      return evaluateWhile(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitRepeat(node: Repeat): ExecutionCommand {
+      return evaluateRepeat(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitForLoop(node: ForLoop): ExecutionCommand {
+      return evaluateForLoop(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitFor(node: For): ExecutionCommand {
+      return evaluateFor(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitSwitch(node: Switch): ExecutionCommand {
+      return evaluateSwitch(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitBreak(node: Break): ExecutionCommand {
+      return evaluateBreak(node, (expr) => this.evaluate(expr));
+    }
+    visitContinue(node: Continue): ExecutionCommand {
+      return evaluateContinue(node);
+    }
     visitTry(node: Try): ExecutionCommand {
       return evaluateTry(node, this.context, (expr) => this.evaluate(expr));
     }
@@ -153,43 +227,30 @@ export function StatementEvaluator<
         (raised) => new RaiseCommand(raised),
       );
     }
+    /** Writes the value as the language displays it, and a newline. */
     visitPrint(node: Print): ExecutionCommand {
       return new BindCommand(this.evaluate(node.expression), (res) => {
-        console.log(res);
+        console.log(displayText(res, this.context));
         return new StepCommand(YuNil.getInstance());
       });
     }
     visitVariable(node: Variable): ExecutionCommand {
       const name = node.identifier.value;
       return new BindCommand(this.evaluate(node.expression), (value) => {
+        // A name is declared once per local scope; the global one can be
+        // redefined, as a REPL does.
+        const frame = this.context.env;
+        if (frame.tail !== null && frame.head.has(name)) {
+          return new RaiseCommand(
+            new InterpreterError("Variable", `'${name}' is already declared in this scope`),
+          );
+        }
         this.context.define(name, value, node.constant);
         return boolean(true);
       });
     }
     visitAssignment(node: Assignment): ExecutionCommand {
-      if (!this.context.config.mutability) {
-        return new FailCommand(
-          new InterpreterError(
-            "Assignment",
-            `Cannot reassign variable '${node.identifier.value}': mutability is disabled`,
-          ),
-        );
-      }
-
-      const name = node.identifier.value;
-      return new BindCommand(this.evaluate(node.expression), (value) => {
-        // A field is assigned like any variable: a method's scope holds the
-        // receiver's own fields map (see RuntimeObject.createDispatchScope).
-        if (!this.context.replace(name, value))
-          return new FailCommand(
-            new InterpreterError(
-              "Assignment",
-              `Cannot assign to undefined variable: ${name}`,
-            ),
-          );
-
-        return new StepCommand(value);
-      });
+      return assign(this.context, node.identifier.value, this.evaluate(node.expression));
     }
 
     visitQuery(node: Query): ExecutionCommand {
@@ -201,6 +262,20 @@ export function StatementEvaluator<
         this.context.define(name, value, node.constant);
         return boolean(true);
       });
+    }
+    /**
+     * A class declared in a body is local to it: defined in the current frame,
+     * with methods that close over it, and parents found by name there.
+     */
+    visitClass(node: Class): ExecutionCommand {
+      const runtimeClass = buildClass(node, this.context).withScope(this.context.env);
+      this.context.define(node.identifier.value, runtimeClass);
+      const classes = withMemberClasses(runtimeClass);
+      const initialize = (index: number): ExecutionCommand =>
+        index >= classes.length
+          ? new StepCommand(runtimeClass)
+          : new BindCommand(initializeClassFields(this, this.context, classes[index]), () => initialize(index + 1));
+      return initialize(0);
     }
     visitObject(node: Object): ExecutionCommand {
       const identifier = node.identifier.value;
@@ -218,7 +293,9 @@ export function StatementEvaluator<
         "literal",
       )
         .withConstantFields(collector.constantFields)
+        .withFieldVisibility(collector.fieldVisibility)
         .withMixins(node.includes.map((mixin) => mixin.value));
+      runtimeObject.scope = this.context.env;
 
       // Inherited initializers first, then the object's own ones, which
       // override inherited fields with the same name.
@@ -238,7 +315,12 @@ export function StatementEvaluator<
       );
     }
     visitLogicConstraint(node: LogicConstraint): ExecutionCommand {
-      return new BindCommand(this.evaluate(node.expression), (val) => {
+      const expression = node.expression;
+      const holds =
+        expression instanceof AssignOperation
+          ? this.isHolds(expression)
+          : this.evaluate(expression);
+      return new BindCommand(holds, (val) => {
         if (isTrue(val))
           return new StepCommand(
             new LogicResult([new LogicAnswer(true, new Map())]),

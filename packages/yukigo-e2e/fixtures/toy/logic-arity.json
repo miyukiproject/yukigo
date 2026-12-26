@@ -1,0 +1,133 @@
+[
+ {
+  "id": 70,
+  "guideId": 27,
+  "lesson": "a predicate is its name and its arity (F6)",
+  "language": "toy",
+  "solution": "(fact f \"a\" \"b\")\n(fact f \"a\" \"b\" \"c\")\n(fact f \"x\" \"y\")\n(rule g (X) (exist f X \"b\"))\n(rule g (X Y) (exist f X Y \"c\"))\n",
+  "extra": null,
+  "test": "(test \"the two-argument predicate answers\" (exist f \"a\" X) (unify X \"b\"))\n(test \"the three-argument predicate answers\" (exist f \"a\" \"b\" X) (unify X \"c\"))\n(test \"each arity keeps its clause order\" (findall X (exist f X Y) L) (unify L (list \"a\" \"x\")))\n(test \"rules of two arities are apart\" (exist g \"a\") (exist g \"a\" \"b\"))\n(test \"an arity the name does not have fails\" (exist f \"a\"))\n",
+  "failingTests": [
+   "an arity the name does not have fails"
+  ],
+  "expectations": []
+ },
+ {
+  "id": 71,
+  "guideId": 27,
+  "lesson": "disjunction and cut (F3, F4)",
+  "language": "toy",
+  "solution": "(fact p 1)\n(fact p 2)\n(fact p 3)\n(rule d (X) (either (unify X 1) (unify X 2)))\n(rule both (X Y) (either (seq (unify X 1) (unify Y \"a\")) (seq (unify X 2) (unify Y \"b\"))))\n(rule first (X) (exist p X) (cut))\n(rule cutClauses (X) (unify X \"one\") (cut))\n(rule cutClauses (X) (unify X \"two\"))\n(rule inDisjunction (X) (either (seq (exist p X) (cut)) (unify X 9)))\n(rule beforeCut (X Y) (exist p X) (cut) (exist p Y))\n",
+  "extra": null,
+  "test": "(test \"the first alternative holds\" (exist d 1))\n(test \"the second alternative holds\" (exist d 2))\n(test \"the alternatives come in order\" (findall X (exist d X) L) (unify L (list 1 2)))\n(test \"an alternative can be a sequence\" (findall Y (exist both X Y) L) (unify L (list \"a\" \"b\")))\n(test \"a cut keeps the first solution\" (findall X (exist first X) L) (unify L (list 1)))\n(test \"a cut drops the other clauses\" (findall X (exist cutClauses X) L) (unify L (list \"one\")))\n(test \"a cut is transparent to a disjunction\" (findall X (exist inDisjunction X) L) (unify L (list 1)))\n(test \"goals after a cut still backtrack\" (findall Y (exist beforeCut X Y) L) (unify L (list 1 2 3)))\n(test \"no third alternative\" (exist d 3))\n",
+  "failingTests": [
+   "no third alternative"
+  ],
+  "expectations": [
+   {
+    "inspection": "UsesCut",
+    "expected": true,
+    "args": [],
+    "binding": "first"
+   },
+   {
+    "inspection": "UsesCut",
+    "expected": false,
+    "args": [],
+    "binding": "d"
+   },
+   {
+    "inspection": "UsesDisjunction",
+    "expected": true,
+    "args": [],
+    "binding": "d"
+   },
+   {
+    "inspection": "UsesDisjunction",
+    "expected": false,
+    "args": [],
+    "binding": "first"
+   }
+  ]
+ },
+ {
+  "id": 72,
+  "guideId": 27,
+  "lesson": "atoms, logic variables and terms (F7, F10)",
+  "language": "toy",
+  "solution": "(fact named (atom member))\n(fact origin (term point 0 0))\n(rule x (P X) (unify P (term point X Y)))\n(rule g (X) (unify X 1))\n",
+  "extra": null,
+  "test": "(test \"an atom named like a predicate is an atom\" (unify X (atom member)) (unify X (atom member)))\n(test \"a predicate name as a fact argument\" (exist named X) (unify X (atom member)))\n(test \"a compound term is built and taken apart\" (exist origin P) (exist x P X) (unify X 0))\n(test \"a term in a list\" (unify L (list (term f 1))) (unify L (list (term f A))) (unify A 1))\n(test \"an atom is not a string\" (unify (atom abc) \"abc\"))\n(test \"terms of other functors do not unify\" (unify (term f 1) (term g 1)))\n",
+  "failingTests": [
+   "an atom is not a string",
+   "terms of other functors do not unify"
+  ],
+  "expectations": []
+ },
+ {
+  "id": 73,
+  "guideId": 27,
+  "lesson": "logic comparisons (F11)",
+  "language": "toy",
+  "solution": "(rule distinct (X Y) (disunify X Y))\n",
+  "extra": null,
+  "test": "(test \"different atoms do not unify\" (disunify (atom a) (atom b)))\n(test \"not unifying binds nothing\" (disunify (term f X (atom b)) (term f (atom a) (atom c))) (unify X (atom z)))\n(test \"identical lists\" (unify X (list (atom a))) (identical X (list (atom a))))\n(test \"a variable is identical to itself\" (identical X X))\n(test \"variants up to renaming\" (variant (term f X Y X) (term f A B A)))\n(test \"a rule with disunify\" (exist distinct 1 2))\n(test \"an unbound variable unifies with anything\" (disunify X 1))\n(test \"an unbound variable is not identical to an atom\" (identical X (atom a)))\n(test \"not variants when sharing differs\" (variant (term f X Y X) (term f A B B)))\n",
+  "failingTests": [
+   "an unbound variable unifies with anything",
+   "an unbound variable is not identical to an atom",
+   "not variants when sharing differs"
+  ],
+  "expectations": [
+   {
+    "inspection": "UsesNot",
+    "expected": true,
+    "args": [],
+    "binding": "distinct"
+   }
+  ]
+ },
+ {
+  "id": 74,
+  "guideId": 27,
+  "lesson": "native predicates (F5)",
+  "language": "toy",
+  "solution": "(native-rule half (N H))\n(native-rule digit (D))\n(rule quarter (N Q) (exist half N H) (exist half H Q))\n",
+  "extra": null,
+  "test": "(test \"a native predicate binds its result\" (exist half 8 H) (unify H 4))\n(test \"a rule calls a native predicate\" (exist quarter 8 Q) (unify Q 2))\n(test \"a native predicate gives several solutions\" (findall D (exist digit D) L) (unify L (list 0 1 2)))\n(test \"a native predicate checks a bound argument\" (exist digit 1))\n(test \"a native predicate with no solution fails\" (exist digit 7))\n",
+  "failingTests": [
+   "a native predicate with no solution fails"
+  ],
+  "expectations": []
+ },
+ {
+  "id": 75,
+  "guideId": 27,
+  "lesson": "default logic policies (F12)",
+  "language": "toy",
+  "solution": "(fact p 1)\n(rule q (X) (exist undefinedPredicate X))\n",
+  "extra": null,
+  "test": "(test \"the occurs check is on\" (unify X (term f X)))\n(test \"an unknown predicate fails\" (exist q 1))\n(test \"negating an unknown predicate holds\" (findall X (exist q X) L) (unify L (list)))\n",
+  "failingTests": [
+   "the occurs check is on",
+   "an unknown predicate fails"
+  ],
+  "expectations": []
+ },
+ {
+  "id": 76,
+  "guideId": 27,
+  "lesson": "configured logic policies (F12)",
+  "language": "toy",
+  "solution": "(fact p 1)\n(rule q (X) (exist undefinedPredicate X))\n",
+  "extra": null,
+  "test": "(test \"with the occurs check off a variable can be bound to a term holding it\" (unify X (term f X)))\n(test \"an unknown predicate is an error\" (findall X (exist q X) L))\n",
+  "failingTests": [
+   "an unknown predicate is an error"
+  ],
+  "expectations": [],
+  "logic": {
+   "occursCheck": false,
+   "unknownPredicate": "error"
+  }
+ }
+]

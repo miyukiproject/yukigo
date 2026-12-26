@@ -1,36 +1,30 @@
-import {
-  Fact,
-  Rule,
-  UnguardedBody,
-  Visitor,
-  ASTNode,
-  Pattern,
-  NativeBody,
-  Guard,
-} from "yukigo-ast";
-import { LogicExecutable } from "./LogicEngine.js";
-import { RuntimeContext } from "../RuntimeContext.js";
+import type { Fact, Rule, UnguardedBody, Visitor, ASTNode, Pattern, Guard } from "yukigo-ast";
+import { NativeBody } from "yukigo-ast";
+import { type LogicExecutable, type Scope, scopeWithBarrier } from "./LogicEngine.js";
+import { type CutBarrier, CutBarrierCommand } from "../kernel/CutCommands.js";
+import type { RuntimeContext } from "../RuntimeContext.js";
 import { InterpreterError } from "../../errors.js";
 import {
-  ExecutionCommand,
   StepCommand,
   BindCommand,
   FailCommand,
   ChoiceCommand,
   BacktrackCommand,
+  type ExecutionCommand,
 } from "../kernel/commands.js";
-import { LogicTranslator } from "./LogicTranslator.js";
-import { VariableTerm } from "./LogicTerm.js";
+import type { LogicTranslator } from "./LogicTranslator.js";
+import type { VariableTerm } from "./LogicTerm.js";
 import {
-  LogicTerm,
-  Substitution,
   isLogicResult,
   LogicResult,
   LogicAnswer,
   isRuntimePredicate,
   YuBoolean,
-  YuNil,
+  type LogicTerm,
+  type Substitution,
 } from "../../primitives/index.js";
+import { error, raise } from "../../utils.js";
+import { solveNative } from "./nativePredicates.js";
 
 /**
  * Unified parameter list unification.
@@ -66,12 +60,8 @@ class KernelBodyVisitor implements Visitor<ExecutionCommand> {
   constructor(
     private readonly solveBody: Solver,
     private readonly substs: Substitution,
-    private readonly scope: Map<string, VariableTerm>,
+    private readonly scope: Scope,
   ) {}
-
-  public visitNativeBody(body: NativeBody): ExecutionCommand {
-    return new StepCommand(YuNil.getInstance());
-  }
 
   public visitUnguardedBody(body: UnguardedBody): ExecutionCommand {
     return this.solveBody(body.sequence.statements, this.substs, this.scope);
@@ -81,12 +71,14 @@ class KernelBodyVisitor implements Visitor<ExecutionCommand> {
     return new BindCommand(
       this.solveBody([guard.condition], this.substs, this.scope),
       (res) => {
-        if (!isLogicResult(res) || !res.allSuccessful())
+        if (!isLogicResult(res) || !res.allSuccessful()) {
           return new BacktrackCommand();
+        }
 
         const solutions = res.getSuccessfulSolutions();
-        if (solutions.length === 1)
+        if (solutions.length === 1) {
           return this.solveBody([guard.body], solutions[0], this.scope);
+        }
 
         return new ChoiceCommand(
           solutions.map((s) => this.solveBody([guard.body], s, this.scope)),
@@ -108,20 +100,39 @@ class KernelBodyVisitor implements Visitor<ExecutionCommand> {
 type Solver = (
   expressions: LogicExecutable[],
   env: Substitution,
-  scope?: Map<string, VariableTerm>,
+  scope?: Scope,
 ) => ExecutionCommand;
 
+/** A call of a predicate: what its clauses are tried with. */
+export interface GoalCall {
+  readonly args: LogicTerm[];
+  readonly baseSubst: Substitution;
+  readonly solveBody: Solver;
+  readonly translator: LogicTranslator;
+  readonly cutBarrier: CutBarrier;
+  readonly ctx: RuntimeContext;
+}
+
 export class GoalKernelVisitor implements Visitor<ExecutionCommand> {
-  constructor(
-    private readonly args: LogicTerm[],
-    private readonly baseSubst: Substitution,
-    private readonly solveBody: Solver,
-    private readonly translator: LogicTranslator,
-  ) {}
+  private readonly args: LogicTerm[];
+  private readonly baseSubst: Substitution;
+  private readonly solveBody: Solver;
+  private readonly translator: LogicTranslator;
+  private readonly cutBarrier: CutBarrier;
+
+  constructor(private readonly call: GoalCall) {
+    ({
+      args: this.args,
+      baseSubst: this.baseSubst,
+      solveBody: this.solveBody,
+      translator: this.translator,
+      cutBarrier: this.cutBarrier,
+    } = call);
+  }
 
   public visitFact(fact: Fact): ExecutionCommand {
     const scope = new Map<string, VariableTerm>();
-    const onSuccess = (substs: Substitution) =>
+    const onSuccess = (substs: Substitution): StepCommand =>
       new StepCommand(new LogicResult([new LogicAnswer(true, substs)]));
 
     return unifyParameters(
@@ -142,10 +153,16 @@ export class GoalKernelVisitor implements Visitor<ExecutionCommand> {
       }
 
       const eq = rule.equations[eqIndex];
-      const scope = new Map<string, VariableTerm>();
+      if (eq.body instanceof NativeBody) {
+        return new ChoiceCommand([
+          solveNative(this.call, rule.identifier.value, eq.body),
+          tryEquation(eqIndex + 1),
+        ]);
+      }
+      const scope = scopeWithBarrier(this.cutBarrier);
 
-      const onFailure = () => tryEquation(eqIndex + 1);
-      const onSuccess = (substs: Substitution) => {
+      const onFailure = (): ExecutionCommand => tryEquation(eqIndex + 1);
+      const onSuccess = (substs: Substitution): ExecutionCommand => {
         const bodyVisitor = new KernelBodyVisitor(
           this.solveBody,
           substs,
@@ -193,17 +210,22 @@ export function solveGoalKernel(
 ): ExecutionCommand {
   const pred = ctx.isDefined(predicateName) ? ctx.lookup(predicateName) : null;
 
-  const validPredicate =
-    isRuntimePredicate(pred) && pred.validateArity(args.length);
+  if (!isRuntimePredicate(pred) || !pred.hasArity(args.length)) {
+    return ctx.config.logic?.unknownPredicate === "error"
+      ? raise(error("Logic", `Unknown procedure: ${predicateName}/${args.length}`))
+      : new BacktrackCommand();
+  }
 
-  if (!validPredicate) return new BacktrackCommand();
+  // A cut in one of the clauses cuts back to here, before their alternatives.
+  return new CutBarrierCommand((cutBarrier) => {
+    const visitor = new GoalKernelVisitor({ args, baseSubst, solveBody, translator, cutBarrier, ctx });
+    const choices = pred
+      .apply(visitor, args.length)
+      .filter((c) => !(c instanceof FailCommand));
 
-  const visitor = new GoalKernelVisitor(args, baseSubst, solveBody, translator);
-
-  const choices = pred
-    .apply(visitor)
-    .filter((c) => !(c instanceof FailCommand));
-
-  if (choices.length === 0) return new BacktrackCommand();
-  return choices.length === 1 ? choices[0] : new ChoiceCommand(choices);
+    if (choices.length === 0) {
+      return new BacktrackCommand();
+    }
+    return choices.length === 1 ? choices[0] : new ChoiceCommand(choices);
+  });
 }

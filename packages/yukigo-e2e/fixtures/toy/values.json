@@ -1,0 +1,394 @@
+[
+ {
+  "id": 88,
+  "guideId": 29,
+  "lesson": "strings order by code unit (C5)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"an upper-case letter comes before every lower-case one\" (assert-true (< \"Z\" \"a\")))\n(test \"B comes before a\" (assert-true (< \"B\" \"a\")))\n(test \"a comes before b\" (assert-true (< \"a\" \"b\")))\n(test \"a prefix comes first\" (assert-true (< \"ab\" \"abc\")))\n(test \"the empty string comes first\" (assert-true (< \"\" \"a\")))\n(test \"the first different char decides\" (assert-true (> \"abd\" \"abc\")))\n(test \"chars order by code unit too\" (assert-true (< (char \"Z\") (char \"a\"))))\n",
+  "expectations": []
+ },
+ {
+  "id": 89,
+  "guideId": 29,
+  "lesson": "chars as values of their own (C4)",
+  "language": "toy",
+  "solution": "(fun countA (s) (var n 0) (for ((in c s)) (if (== c (char \"a\")) (set n (+ n 1)))) n)\n",
+  "extra": null,
+  "test": "(test \"a char equals the same char\" (assert-equals true (== (char \"a\") (char \"a\"))))\n(test \"a char differs from another char\" (assert-equals false (== (char \"a\") (char \"b\"))))\n(test \"a char is not a one-character string\" (assert-equals false (== (char \"a\") \"a\")))\n(test \"a one-character string is not a char\" (assert-equals false (== \"a\" (char \"a\"))))\n(test \"the elements of a string are chars\" (assert-equals 4 (call countA \"banana!a\")))\n(test \"ordering a char against a string is an error\" (assert-throws (< (char \"a\") \"b\")))\n(test \"a string equals the list of its chars\" (assert-equals true (== \"ab\" (list (char \"a\") (char \"b\")))))\n(test \"but not a list of one-character strings\" (assert-equals false (== \"ab\" (list \"a\" \"b\"))))\n",
+  "expectations": []
+ },
+ {
+  "id": 90,
+  "guideId": 29,
+  "lesson": "structural sequence equality by default (C6)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a tuple equals a list with the same elements\" (assert-equals true (== (tuple 1 2) (list 1 2))))\n(test \"a list equals a range with the same elements\" (assert-equals true (== (list 1 2 3) (range 1 3))))\n(test \"strings built at run time are the same as equal literals\" (assert-equals true (=== (+ \"a\" \"b\") \"ab\")))\n",
+  "expectations": []
+ },
+ {
+  "id": 91,
+  "guideId": 29,
+  "lesson": "sequences kept apart by kind (C6)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a tuple differs from a list with the same elements\" (assert-equals false (== (tuple 1 2) (list 1 2))))\n(test \"a string differs from the list of its chars\" (assert-equals false (== \"ab\" (list (char \"a\") (char \"b\")))))\n(test \"tuples with the same elements are equal\" (assert-equals true (== (tuple 1 (char \"x\")) (tuple 1 (char \"x\")))))\n(test \"tuples with different elements are not\" (assert-equals false (== (tuple 1 2) (tuple 2 1))))\n(test \"a list still equals a range with the same elements\" (assert-equals true (== (list 1 2 3) (range 1 3))))\n(test \"strings are still compared by text\" (assert-equals true (== (+ \"a\" \"b\") \"ab\")))\n",
+  "expectations": [],
+  "config": {
+   "sequenceEquality": "by-kind"
+  }
+ },
+ {
+  "id": 92,
+  "guideId": 29,
+  "lesson": "strings compared by reference (J5)",
+  "language": "toy",
+  "solution": "(fun built () (+ \"a\" \"b\"))\n(fun same (s) (=== s s))\n",
+  "extra": null,
+  "test": "(test \"equal literals are the same string\" (assert-equals true (=== \"ab\" \"ab\")))\n(test \"a string built at run time is not the same as an equal literal\" (assert-equals false (=== (call built) \"ab\")))\n(test \"two strings built apart are not the same\" (assert-equals false (=== (call built) (call built))))\n(test \"a string is the same as itself\" (assert-equals true (call same (call built))))\n(test \"equality still compares the text\" (assert-equals true (== (call built) \"ab\")))\n(test \"chars are still compared by value\" (assert-equals true (=== (char \"a\") (char \"a\"))))\n",
+  "expectations": [],
+  "config": {
+   "stringIdentity": "reference"
+  }
+ },
+ {
+  "id": 93,
+  "guideId": 29,
+  "lesson": "no equality or order across kinds (C3)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a number is not equal to a string\" (assert-equals false (== 1 \"1\")))\n(test \"a string is not equal to a number\" (assert-equals false (== \"1\" 1)))\n(test \"so they are different\" (assert-equals true (!= 1 \"1\")))\n(test \"a boolean is not equal to a number\" (assert-equals false (== true 1)))\n(test \"nil is not equal to false\" (assert-equals false (== nil false)))\n(test \"numbers are still equal to numbers\" (assert-equals true (== 2 2)))\n(test \"ordering a number against a string is an error\" (assert-throws (< 1 \"2\")))\n(test \"and the other way round\" (assert-throws (> \"2\" 1)))\n(test \"ordering a boolean against a number is an error\" (assert-throws (< true 1)))\n(test \"a function is equal only to itself\" (assert-equals false (== (lambda (x) x) 1)))\n",
+  "expectations": []
+ },
+ {
+  "id": 94,
+  "guideId": 29,
+  "lesson": "plus with a string concatenates by default (C3)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a string plus a number concatenates\" (assert-equals \"a1\" (+ \"a\" 1)))\n(test \"a number plus a string concatenates\" (assert-equals \"1a\" (+ 1 \"a\")))\n(test \"a string plus a boolean concatenates\" (assert-equals \"atrue\" (+ \"a\" true)))\n(test \"a string plus a char concatenates\" (assert-equals \"ab\" (+ \"a\" (char \"b\"))))\n(test \"a char plus a string concatenates\" (assert-equals \"ab\" (+ (char \"a\") \"b\")))\n(test \"two strings concatenate\" (assert-equals \"ab\" (+ \"a\" \"b\")))\n(test \"a number plus a boolean is an error\" (assert-throws (+ 1 true)))\n(test \"two chars do not add without a numeric char type\" (assert-throws (+ (char \"a\") (char \"b\"))))\n(test \"string concatenation writes the other side\" (assert-equals \"a1\" (++ \"a\" 1)))\n",
+  "expectations": []
+ },
+ {
+  "id": 95,
+  "guideId": 29,
+  "lesson": "plus with a string as an error (C3)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a string plus a number is an error\" (assert-throws (+ \"a\" 1)))\n(test \"a number plus a string is an error\" (assert-throws (+ 1 \"a\")))\n(test \"a string plus a char is an error\" (assert-throws (+ \"a\" (char \"b\"))))\n(test \"two strings still concatenate with plus\" (assert-equals \"ab\" (+ \"a\" \"b\")))\n(test \"string concatenation still writes the other side\" (assert-equals \"a1\" (++ \"a\" 1)))\n",
+  "expectations": [],
+  "config": {
+   "stringPlus": "error"
+  }
+ },
+ {
+  "id": 96,
+  "guideId": 29,
+  "lesson": "one real number type by default (C2)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"an integer equals the same real by default\" (assert-true (== 3 3.0)))\n(test \"and is the same number: there is one type\" (assert-true (=== 3 3.0)))\n(test \"dividing integers gives a real\" (assert-equals 3.5 (/ 7 2)))\n(test \"integers past 2^53 lose precision as doubles\" (assert-true (== (+ (** 2 53) 1) (** 2 53))))\n(test \"a size is a number\" (assert-true (=== (size (list 1 2)) 2)))\n",
+  "expectations": []
+ },
+ {
+  "id": 97,
+  "guideId": 29,
+  "lesson": "numeric types as domains (C2)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"an integer equals the same real\" (assert-true (== 3 3.0)))\n(test \"but they are not the same number\" (assert-equals false (=== 3 3.0)))\n(test \"integers of one type are the same\" (assert-true (=== 3 3)))\n(test \"an integer and a real are ordered by value\" (assert-true (< 1 1.5)))\n(test \"dividing integers gives a real\" (assert-true (=== (/ 4 2) 2.0)))\n(test \"an integer plus a real is a real\" (assert-true (=== (+ 1 2.0) 3.0)))\n(test \"unbounded integers stay exact past 2^53\" (assert-equals false (== (+ (** 2 53) 1) (** 2 53))))\n(test \"a big literal keeps its digits\" (assert-true (== (** 2 64) 18446744073709551616)))\n(test \"big integers order\" (assert-true (> (** 2 64) (** 2 63))))\n(test \"big integers multiply exactly\" (assert-true (== (* 4294967296 4294967296) 18446744073709551616)))\n(test \"big integers shrink back\" (assert-true (=== (- (** 2 64) (- (** 2 64) 5)) 5)))\n(test \"a big integer is written in full\" (assert-equals \"n18446744073709551616\" (+ \"n\" (** 2 64))))\n(test \"an int wraps past its bounds\" (assert-true (== (+ (num int 2147483647) (num int 1)) (num int -2147483648))))\n(test \"an int times an int wraps exactly\" (assert-true (== (* (num int 65537) (num int 65537)) (num int 131073))))\n(test \"an int and an unbounded integer promote to the unbounded type\" (assert-true (== (+ (num int 2147483647) 1) 2147483648)))\n(test \"a byte wraps at 8 bits\" (assert-true (== (+ (num byte 127) (num byte 1)) (num byte -128))))\n(test \"an unsigned word wraps below zero\" (assert-true (== (- (num word 0) (num word 1)) (num word 65535))))\n(test \"a long wraps at 64 bits\" (assert-true (== (+ (num long 9223372036854775807) (num long 1)) (num long -9223372036854775808))))\n(test \"a single float is rounded\" (assert-equals false (== (num Float 0.1) 0.1)))\n(test \"unless it fits\" (assert-true (== (num Float 0.5) 0.5)))\n(test \"a single float and a double promote to the double\" (assert-true (=== (+ (num Float 0.5) 0.25) 0.75)))\n(test \"a size takes the integer literal type\" (assert-true (=== (size (list 1 2)) 2)))\n(test \"integers of different types are equal by value\" (assert-true (== (num int 7) 7)))\n(test \"but not the same\" (assert-equals false (=== (num int 7) 7)))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "byte": "bounded(8)",
+     "word": "bounded(16, unsigned)",
+     "long": "bounded(64)",
+     "Float": "real(single)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    },
+    "promotion": [
+     "Double",
+     "Float",
+     "Integer",
+     "long",
+     "int",
+     "word",
+     "byte"
+    ]
+   }
+  }
+ },
+ {
+  "id": 98,
+  "guideId": 29,
+  "lesson": "a decimal numeric type (C1)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"a decimal type rounds results\" (assert-equals 0.33 (/ 1 3)))\n(test \"and literals\" (assert-true (== 1.004 1.0)))\n(test \"a large result keeps its integer part\" (assert-equals 12345553 (* 1234 10004.5)))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Dec": "decimal(2)"
+    },
+    "literals": {
+     "integer": "Dec",
+     "real": "Dec"
+    }
+   }
+  }
+ },
+ {
+  "id": 99,
+  "guideId": 29,
+  "lesson": "integer division: quot, rem, div and mod (C2)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"quot rounds toward zero\" (assert-equals -3 (quot -7 2)))\n(test \"rem has the sign of the dividend\" (assert-equals -1 (rem -7 2)))\n(test \"percent is rem\" (assert-equals 1 (% 7 -2)))\n(test \"div rounds toward negative infinity\" (assert-equals -4 (div -7 2)))\n(test \"div with a negative divisor\" (assert-equals -4 (div 7 -2)))\n(test \"mod has the sign of the divisor\" (assert-equals 1 (mod -7 2)))\n(test \"mod with a negative divisor\" (assert-equals -1 (mod 7 -2)))\n(test \"exact divisions agree\" (assert-equals 0 (mod -8 2)))\n(test \"an integer quotient is an integer\" (assert-true (=== (quot 7 2) 3)))\n(test \"big integers divide exactly\" (assert-true (== (quot (** 2 64) 3) 6148914691236517205)))\n(test \"and take their modulo exactly\" (assert-equals 2 (mod (- 0 (** 2 64)) 3)))\n(test \"an int quotient wraps\" (assert-true (== (quot (num int -2147483648) (num int -1)) (num int -2147483648))))\n(test \"quot by zero is an error\" (assert-throws (quot 1 0)))\n(test \"rem by zero is an error\" (assert-throws (rem 1 0)))\n(test \"div by zero is an error\" (assert-throws (div 1 0)))\n(test \"mod by zero is an error\" (assert-throws (mod 1 0)))\n(test \"real division by zero is infinite\" (assert-true (> (/ 1 0) 1000000)))\n(test \"mod of reals has the sign of the divisor\" (assert-equals 0.5 (mod -5.5 2)))\n(test \"rem of reals has the sign of the dividend\" (assert-equals -1.5 (rem -5.5 2)))\n(test \"quot of reals truncates\" (assert-true (=== (quot 7.5 2) 3.0)))\n(test \"div of reals floors\" (assert-true (=== (div -7.5 2) -4.0)))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "long": "bounded(64)",
+     "byte": "bounded(8)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   }
+  }
+ },
+ {
+  "id": 100,
+  "guideId": 29,
+  "lesson": "bitwise operators by width and on booleans (J8)",
+  "language": "toy",
+  "solution": "(fun boom () (raise \"boom\"))\n",
+  "extra": null,
+  "test": "(test \"and on booleans is a boolean\" (assert-equals false (bit-and true false)))\n(test \"or on booleans is a boolean\" (assert-equals true (bit-or false true)))\n(test \"xor on booleans is a boolean\" (assert-equals false (bit-xor true true)))\n(test \"both sides are evaluated\" (assert-throws (bit-or true (call boom))))\n(test \"a long keeps 64 bits\" (assert-true (== (bit-and (num long 9223372036854775807) (num long -1)) (num long 9223372036854775807))))\n(test \"a long shifts past 32 bits\" (assert-true (== (<< (num long 1) (num long 40)) 1099511627776)))\n(test \"a long shifts right unsigned at 64 bits\" (assert-true (== (>>> (num long -1) (num long 60)) 15)))\n(test \"an int shifts right unsigned at 32 bits\" (assert-true (== (>>> (num int -1) (num int 28)) 15)))\n(test \"an int shifted into the sign bit is negative\" (assert-true (== (<< (num int 1) (num int 31)) -2147483648)))\n(test \"an int shift count is masked to 5 bits\" (assert-true (== (<< (num int 1) (num int 32)) 1)))\n(test \"an unbounded integer shifts without limit\" (assert-true (== (<< 1 70) 1180591620717411303424)))\n(test \"not of an int\" (assert-true (== (bit-not (num int 0)) -1)))\n(test \"a byte keeps 8 bits\" (assert-true (== (bit-xor (num byte 127) (num byte -1)) (num byte -128))))\n(test \"an unbounded and keeps big bits\" (assert-true (== (bit-and (** 2 64) (+ (** 2 64) 1)) (** 2 64))))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "long": "bounded(64)",
+     "byte": "bounded(8)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   }
+  }
+ },
+ {
+  "id": 101,
+  "guideId": 29,
+  "lesson": "division and bitwise operators on the default numbers (C2)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"percent keeps the dividend's sign\" (assert-equals -1 (% -7 2)))\n(test \"mod takes the divisor's sign\" (assert-equals 1 (mod -7 2)))\n(test \"quot of the default reals truncates\" (assert-equals 3 (quot 7 2)))\n(test \"bitwise operators work on 32 bits\" (assert-equals 1 (<< 1 32)))\n(test \"and on numbers\" (assert-equals 1 (bit-and 5 3)))\n",
+  "expectations": []
+ },
+ {
+  "id": 102,
+  "guideId": 29,
+  "lesson": "casts between numeric types and chars (C12)",
+  "language": "toy",
+  "solution": "(fun nan () (/ 0.0 0.0))\n",
+  "extra": null,
+  "test": "(test \"a real to an integral type truncates toward zero\" (assert-equals 3 (cast int 3.9)))\n(test \"and so does a negative one\" (assert-equals -3 (cast int -3.9)))\n(test \"the result has the target type\" (assert-true (=== (cast int 3.9) (num int 3))))\n(test \"an integer narrows by wrapping\" (assert-equals -56 (cast byte 200)))\n(test \"a narrowed value keeps the narrow type\" (assert-equals -2 (* (cast int 2147483647) (num int 2))))\n(test \"an integer widens to a real\" (assert-true (=== (cast Double 3) 3.0)))\n(test \"a real out of range saturates\" (assert-equals 2147483647 (cast int 100000000000000000000.0)))\n(test \"a negative one too\" (assert-equals -128 (cast byte -100000000000000000000.0)))\n(test \"NaN becomes zero\" (assert-equals 0 (cast int (call nan))))\n(test \"a number to the char type is a char\" (assert-equals (char \"a\") (cast Char 97)))\n(test \"a char to a numeric type is its code\" (assert-true (=== (cast int (char \"a\")) (num int 97))))\n(test \"a cast to a type that is not numeric leaves the value\" (assert-equals 3.5 (cast Foo 3.5)))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "long": "bounded(64)",
+     "byte": "bounded(8)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   },
+   "casts": {
+    "saturate": true,
+    "charType": "Char"
+   }
+  }
+ },
+ {
+  "id": 103,
+  "guideId": 29,
+  "lesson": "casts are the identity without a hook (C12)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"without a cast hook a cast leaves the value\" (assert-equals 3.9 (cast int 3.9)))\n(test \"a char too\" (assert-equals (char \"a\") (cast int (char \"a\"))))\n",
+  "expectations": []
+ },
+ {
+  "id": 104,
+  "guideId": 29,
+  "lesson": "casts that wrap instead of saturating (C12)",
+  "language": "toy",
+  "solution": "(fun nan () (/ 0.0 0.0))\n",
+  "extra": null,
+  "test": "(test \"a real out of range wraps instead\" (assert-equals 0 (cast int 4294967296.5)))\n(test \"NaN is zero\" (assert-equals 0 (cast int (call nan))))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()",
+     "int": "bounded(32)",
+     "long": "bounded(64)",
+     "byte": "bounded(8)"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   },
+   "casts": {}
+  }
+ },
+ {
+  "id": 105,
+  "guideId": 29,
+  "lesson": "truthiness through a hook (C11)",
+  "language": "toy",
+  "solution": "(fun countdown (n) (var steps 0) (while n (set n (- n 1)) (set steps (+ steps 1))) (return steps))\n(fun pick (c) (if c \"yes\" \"no\"))\n",
+  "extra": null,
+  "test": "(test \"zero is false\" (assert-equals \"no\" (call pick 0)))\n(test \"another number is true\" (assert-equals \"yes\" (call pick 3)))\n(test \"nil is false\" (assert-equals \"no\" (call pick nil)))\n(test \"a boolean is itself\" (assert-equals \"yes\" (call pick true)))\n(test \"while reads its condition too\" (assert-equals 4 (call countdown 4)))\n(test \"not reads it\" (assert-equals true (not 0)))\n(test \"and answers a boolean\" (assert-equals false (and 1 0)))\n(test \"or answers a boolean\" (assert-equals true (or 0 2)))\n(test \"a value the hook does not read is not a condition\" (assert-throws (call pick \"a\")))\n",
+  "expectations": [],
+  "config": {
+   "truthy": "c"
+  }
+ },
+ {
+  "id": 106,
+  "guideId": 29,
+  "lesson": "only booleans are conditions by default (C11)",
+  "language": "toy",
+  "solution": "(fun countdown (n) (var steps 0) (while n (set n (- n 1)) (set steps (+ steps 1))) (return steps))\n(fun pick (c) (if c \"yes\" \"no\"))\n",
+  "extra": null,
+  "test": "(test \"without a truthy hook a number is not a condition\" (assert-throws (call pick 0)))\n(test \"nor in not\" (assert-throws (not 0)))\n",
+  "expectations": []
+ },
+ {
+  "id": 107,
+  "guideId": 29,
+  "lesson": "reals displayed with a point (C9)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"an integral real displays with a point\" (assert-equals \"x2.0\" (+ \"x\" 2.0)))\n(test \"a fractional real as before\" (assert-equals \"x2.5\" (+ \"x\" 2.5)))\n(test \"an integer without one\" (assert-equals \"x2\" (+ \"x\" 2)))\n(test \"a computed real too\" (assert-equals \"x3.0\" (+ \"x\" (* 1.5 2))))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    },
+    "showRealPoint": true
+   }
+  }
+ },
+ {
+  "id": 108,
+  "guideId": 29,
+  "lesson": "reals displayed without a point by default (C9)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "test": "(test \"without showRealPoint an integral real displays without a point\" (assert-equals \"x2\" (+ \"x\" 2.0)))\n",
+  "expectations": [],
+  "config": {
+   "numbers": {
+    "types": {
+     "Integer": "unbounded()",
+     "Double": "real()"
+    },
+    "literals": {
+     "integer": "Integer",
+     "real": "Double"
+    }
+   }
+  }
+ },
+ {
+  "id": 109,
+  "guideId": 29,
+  "lesson": "sets (C7)",
+  "language": "toy",
+  "solution": "(native-fun set-add (s x))\n(native-fun set-has (s x))\n(native-fun set-remove (s x))\n(fun grow () (var s (set-of 1 2)) (call set-add s 2) (call set-add s 3) (return s))\n(fun shrink () (var s (set-of 1 2 3)) (call set-remove s 2) (return s))\n(fun total (s) (var t 0) (for ((in x s)) (set t (+ t x))) (return t))\n",
+  "extra": null,
+  "test": "(test \"a set literal drops duplicates\" (assert-equals 2 (size (set-of 1 2 1))))\n(test \"adding an element it has leaves the set as it is\" (assert-equals 3 (size (call grow))))\n(test \"a set displays in insertion order\" (assert-equals \"#{1, 2, 3}\" (+ \"\" (call grow))))\n(test \"membership\" (assert-true (call set-has (set-of 1 2) 2)))\n(test \"no membership\" (assert-true (not (call set-has (set-of 1 2) 5))))\n(test \"removing\" (assert-equals \"#{1, 3}\" (+ \"\" (call shrink))))\n(test \"lists as elements compare by structure\" (assert-equals 1 (size (set-of (list 1 2) (list 1 2)))))\n(test \"strings by their text\" (assert-equals 2 (size (set-of \"a\" \"a\" \"b\"))))\n(test \"a char and a string stay apart\" (assert-equals 2 (size (set-of (char \"a\") \"a\"))))\n(test \"sets with the same elements are equal in any order\" (assert-true (== (set-of 1 2) (set-of 2 1))))\n(test \"sets with other elements are not\" (assert-true (!= (set-of 1 2) (set-of 1 3))))\n(test \"a set is not a list\" (assert-true (!= (set-of 1 2) (list 1 2))))\n(test \"a set iterates\" (assert-equals 6 (call total (set-of 1 2 3))))\n",
+  "expectations": []
+ },
+ {
+  "id": 110,
+  "guideId": 29,
+  "lesson": "maps (C7)",
+  "language": "toy",
+  "solution": "(native-fun map-put (m k v))\n(native-fun map-get (m k))\n(native-fun map-remove (m k))\n(native-fun map-keys (m))\n(fun ages () (var m (map-of (\"ana\" 30) (\"beto\" 25))) (call map-put m \"ana\" 31) (call map-put m \"caro\" 40) (return m))\n(fun fewer () (var m (call ages)) (call map-remove m \"beto\") (return m))\n",
+  "extra": null,
+  "test": "(test \"a key gives its value\" (assert-equals 31 (call map-get (call ages) \"ana\")))\n(test \"a missing key gives nil\" (assert-equals nil (call map-get (call ages) \"dora\")))\n(test \"keys in insertion order\" (assert-equals (list \"ana\" \"beto\" \"caro\") (call map-keys (call ages))))\n(test \"a map displays its entries\" (assert-equals \"{ana -> 31, beto -> 25, caro -> 40}\" (+ \"\" (call ages))))\n(test \"a repeated key in a literal keeps the last value\" (assert-equals \"b\" (call map-get (map-of (1 \"a\") (1 \"b\")) 1)))\n(test \"list keys compare by structure\" (assert-equals \"x\" (call map-get (map-of ((list 1 2) \"x\")) (list 1 2))))\n(test \"removing a key\" (assert-equals (list \"ana\" \"caro\") (call map-keys (call fewer))))\n(test \"maps with the same entries are equal in any order\" (assert-true (== (map-of (1 \"a\") (2 \"b\")) (map-of (2 \"b\") (1 \"a\")))))\n(test \"maps with another value are not\" (assert-true (!= (map-of (1 \"a\")) (map-of (1 \"b\")))))\n",
+  "expectations": []
+ },
+ {
+  "id": 111,
+  "guideId": 29,
+  "lesson": "the core's display of nested values (C9)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "expectations": [],
+  "test": "(test \"a list writes its elements\" (assert-equals \"[nil, true]\" (+ \"\" (list nil true))))\n(test \"a tuple in parentheses\" (assert-equals \"(1, 2)\" (+ \"\" (tuple 1 2))))\n(test \"a set of lists\" (assert-equals \"#{[1, 2]}\" (+ \"\" (set-of (list 1 2)))))\n"
+ },
+ {
+  "id": 112,
+  "guideId": 29,
+  "lesson": "a partial display hook reaches nested values (C9)",
+  "language": "toy",
+  "solution": "",
+  "extra": null,
+  "expectations": [],
+  "config": {
+   "display": "python"
+  },
+  "test": "(test \"nil\" (assert-equals \"None\" (+ \"\" nil)))\n(test \"inside a list\" (assert-equals \"[None, True]\" (+ \"\" (list nil true))))\n(test \"inside a set\" (assert-equals \"#{None}\" (+ \"\" (set-of nil))))\n(test \"inside a map\" (assert-equals \"{1 -> False}\" (+ \"\" (map-of (1 false)))))\n(test \"inside a tuple\" (assert-equals \"(None, 1)\" (+ \"\" (tuple nil 1))))\n(test \"nested lists\" (assert-equals \"[[None], 2]\" (+ \"\" (list (list nil) 2))))\n(test \"what the hook leaves stays the core's\" (assert-equals \"[1, a]\" (+ \"\" (list 1 \"a\"))))\n"
+ }
+]

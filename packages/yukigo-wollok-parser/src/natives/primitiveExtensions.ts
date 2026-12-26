@@ -17,7 +17,31 @@ import {
   type RuntimeObject,
   EqualityComparer,
   error,
+  raise,
+  YuMap,
+  YuSet,
+  mapGet,
+  mapPut,
+  mapRemove,
+  setAdd,
+  setHas,
+  setRemove,
 } from "yukigo";
+/** Each dictionary's entries. */
+const dictionaries = new WeakMap<RuntimeObject, YuMap>();
+
+const entriesOf = (dictionary: RuntimeObject): YuMap => {
+  const known = dictionaries.get(dictionary);
+  if (known !== undefined) {
+    return known;
+  }
+  const map = new YuMap();
+  dictionaries.set(dictionary, map);
+  return map;
+};
+
+const voidValue = (): ExecutionCommand => new StepCommand(YuNil.getInstance());
+
 /**
  * Natives implemented directly on yukigo's runtime: messages to yukigo
  * primitives (keyed by their kind, e.g. `Array.add`) and overrides
@@ -93,6 +117,46 @@ export const CorePrimitiveExtensions: Record<
       self.items.splice(0, self.items.length, ...(sorted as YuArray).items);
       return new StepCommand(YuNil.getInstance());
     });
+  },
+
+  // ==================== SET ====================
+  // A set is a core set: adding, removing and membership go through the
+  // core, which finds elements under Wollok's `==`.
+  "Set.add": (self: YuSet, [element], ctx) => new BindCommand(setAdd(self, element, ctx), () => voidValue()),
+  "Set.unsafeAdd": (self: YuSet, [element], ctx) => new BindCommand(setAdd(self, element, ctx), () => voidValue()),
+  "Set.remove": (self: YuSet, [element], ctx) => new BindCommand(setRemove(self, element, ctx), () => voidValue()),
+  "Set.contains": (self: YuSet, [element], ctx) => setHas(self, element, ctx),
+  "Set.clear": (self: YuSet) => {
+    self.items.splice(0, self.items.length);
+    return voidValue();
+  },
+
+  // ==================== DICTIONARY ====================
+  // A dictionary keeps its entries in a core map (C7) instead of wollok-ts' buckets.
+  "Dictionary.initialize": (self: RuntimeObject) => {
+    dictionaries.set(self, new YuMap());
+    return voidValue();
+  },
+  "Dictionary.clear": (self: RuntimeObject) => {
+    dictionaries.set(self, new YuMap());
+    return voidValue();
+  },
+  "Dictionary.put": (self: RuntimeObject, [key, value], ctx) =>
+    key.isNil || value.isNil
+      ? raise(error("put", `${key.isNil ? "_key" : "_value"} should not be null`))
+      : new BindCommand(mapPut(entriesOf(self), key, value, ctx), () => voidValue()),
+  "Dictionary.basicGet": (self: RuntimeObject, [key], ctx) => mapGet(entriesOf(self), key, ctx),
+  "Dictionary.remove": (self: RuntimeObject, [key], ctx) => new BindCommand(mapRemove(entriesOf(self), key, ctx), () => voidValue()),
+  "Dictionary.keys": (self: RuntimeObject) => new StepCommand(new YuArray([...entriesOf(self).keys])),
+  "Dictionary.values": (self: RuntimeObject) => new StepCommand(new YuArray([...entriesOf(self).values])),
+  "Dictionary.forEach": (self: RuntimeObject, [closure], ctx) => {
+    const map = entriesOf(self);
+    const [keys, values] = [[...map.keys], [...map.values]];
+    const next = (index: number): ExecutionCommand =>
+      index >= keys.length
+        ? voidValue()
+        : new BindCommand(ctx.objRuntime.dispatch(closure, "apply", [keys[index], values[index]]), () => next(index + 1));
+    return next(0);
   },
 
   // ==================== DATE ====================

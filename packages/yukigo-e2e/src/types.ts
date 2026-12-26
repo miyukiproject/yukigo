@@ -13,7 +13,7 @@ export const ExerciseFixtureSchema = z.object({
   id: z.number(),
   guideId: z.number(),
   lesson: z.string(),
-  language: z.enum(["haskell", "prolog", "wollok", "toy"]),
+  language: z.enum(["haskell", "prolog", "wollok", "java", "toy"]),
   solution: z.string().nullable(),
   extra: z.string().nullable(),
   test: z.string().nullable(),
@@ -44,6 +44,14 @@ export const ExerciseFixtureSchema = z.object({
   resolvers: z.array(z.enum(["natives", "classes", "class-side", "toy"])).optional(),
   /** Toy only: for the "classes" resolver, the class each value kind maps to. */
   classOf: z.record(z.string(), z.string()).optional(),
+  /** Toy only: a string the language uses as its unit value, instead of nil. */
+  unit: z.string().optional(),
+  /** Toy only: the modules an `import` can name, each with the prelude names it exports. */
+  modules: z.record(z.string(), z.array(z.string())).optional(),
+  /** Toy only: the logic policies the language runs with. */
+  logic: z
+    .object({ occursCheck: z.boolean().optional(), unknownPredicate: z.enum(["fail", "error"]).optional() })
+    .optional(),
   /**
    * Interpreter options this fixture runs with, over its language's defaults.
    * Lets one program be checked under different semantic policies.
@@ -54,6 +62,27 @@ export const ExerciseFixtureSchema = z.object({
       mutability: z.boolean(),
       outputMode: z.enum(["first", "all", "stream"]),
       numericPrecision: z.number().int().nonnegative(),
+      openObjects: z.boolean(),
+      implicitSelf: z.boolean(),
+      maxCallDepth: z.number().int().positive(),
+      linearization: z.enum(["mixins-first", "superclass-first"]),
+      sequenceEquality: z.enum(["structural", "by-kind"]),
+      stringIdentity: z.enum(["value", "reference"]),
+      stringPlus: z.enum(["concat", "error"]),
+      /** Numeric types by factory call (`"bounded(32)"`, `"bounded(16, unsigned)"`, `"unbounded()"`, `"real(single)"`, `"decimal(2)"`). */
+      numbers: z.object({
+        types: z.record(z.string(), z.string()),
+        literals: z.object({ integer: z.string(), real: z.string() }),
+        promotion: z.array(z.string()).optional(),
+        /** A real with no fractional part displays as `3.0`. */
+        showRealPoint: z.boolean().optional(),
+      }),
+      /** `values.truthy`: `"c"` reads a number as true unless it is zero, and nil as false. */
+      truthy: z.enum(["c"]),
+      /** `values.cast` as the core's `numericCast` with these options. */
+      casts: z.object({ saturate: z.boolean().optional(), charType: z.string().optional() }),
+      /** The language's `display`: `"python"` writes nil as `None` and booleans as `True` and `False`. */
+      display: z.enum(["python"]),
     })
     .partial()
     .optional(),

@@ -8,6 +8,7 @@ import {
 } from "yukigo-ast";
 import { Interpreter } from "../../src/interpreter/index.js";
 import { RuntimeObject } from "../../src/interpreter/primitives/index.js";
+import { bareLanguage } from "../bareLanguage.js";
 
 const sym = (name: string) => new SymbolPrimitive(name);
 const object = (name: string) => new YuObject(sym(name), new Sequence([]));
@@ -20,7 +21,7 @@ const kindOf = (value: unknown) => {
 };
 
 describe("Object kinds", () => {
-  const interpreter = new Interpreter([object("pepita"), klass("Ave")]);
+  const interpreter = new Interpreter(bareLanguage(), [object("pepita"), klass("Ave")]);
 
   it("marks objects declared in the program", () => {
     expect(kindOf(interpreter.evaluate(sym("pepita")))).to.equal("declared");

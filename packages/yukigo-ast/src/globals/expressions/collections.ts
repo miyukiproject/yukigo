@@ -31,6 +31,60 @@ export class TupleExpression extends ASTNode {
 }
 
 /**
+ * A set literal: its elements without duplicates, under the language's
+ * equality, in the order they first appear.
+ *
+ * @example
+ * #{1, 2, 3}
+ * @category Expressions
+ */
+export class SetPrimitive extends ASTNode {
+  /** @hidden */
+  public elements: Expression[];
+
+  constructor(elements: Expression[], loc?: SourceLocation) {
+    super(loc);
+    this.elements = elements;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitSetPrimitive);
+  }
+  public toJSON(): SerializeNode {
+    return {
+      type: "SetPrimitive",
+      elements: this.elements.map((expr) => expr.toJSON()),
+    };
+  }
+}
+
+/**
+ * A map literal: keys, compared with the language's equality, and their
+ * values. A repeated key keeps its last value.
+ *
+ * @example
+ * {"a": 1, "b": 2}
+ * @category Expressions
+ */
+export class MapPrimitive extends ASTNode {
+  /** @hidden */
+  public entries: Array<[Expression, Expression]>;
+
+  constructor(entries: Array<[Expression, Expression]>, loc?: SourceLocation) {
+    super(loc);
+    this.entries = entries;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitMapPrimitive);
+  }
+  public toJSON(): SerializeNode {
+    return {
+      type: "MapPrimitive",
+      entries: this.entries.map(([key, value]) => [key.toJSON(), value.toJSON()]),
+    };
+  }
+}
+
+/**
  * Cons expression, represent a concatenation of a head and a tail
  * @example
  * f = x : xs

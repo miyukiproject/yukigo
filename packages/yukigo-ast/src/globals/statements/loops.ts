@@ -3,6 +3,7 @@ import type { Expression } from "../expressions/expression.js";
 import type { SerializeNode, SourceLocation } from "../generics.js";
 import { ASTNode } from "../generics.js";
 import { NilPrimitive } from "../primitives.js";
+import type { SymbolPrimitive } from "../primitives.js";
 import type { Statement } from "./statement.js";
 
 /**
@@ -14,11 +15,14 @@ export class For extends ASTNode {
   public statements: Statement[];
   /** @hidden */
   public body: Expression;
+  /** The name `break` and `continue` use to target this statement, when the language has labels. */
+  public label?: SymbolPrimitive;
 
-  constructor(body: Expression, statements: Statement[], loc?: SourceLocation) {
+  constructor(body: Expression, statements: Statement[], loc?: SourceLocation, label?: SymbolPrimitive) {
     super(loc);
     this.body = body;
     this.statements = statements;
+    this.label = label;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitFor);
@@ -28,6 +32,7 @@ export class For extends ASTNode {
       type: "For",
       body: this.body.toJSON(),
       statements: this.statements.map((stmt) => stmt.toJSON()),
+      ...(this.label && { label: this.label.toJSON() }),
     };
   }
 }
@@ -38,10 +43,13 @@ export class For extends ASTNode {
 export class Break extends ASTNode {
   /** @hidden */
   public body?: Expression;
+  /** The label of the loop or switch to leave; unset targets the innermost one. */
+  public label?: SymbolPrimitive;
 
-  constructor(body: Expression = new NilPrimitive(null), loc?: SourceLocation) {
+  constructor(body: Expression = new NilPrimitive(null), loc?: SourceLocation, label?: SymbolPrimitive) {
     super(loc);
     this.body = body;
+    this.label = label;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitBreak);
@@ -50,6 +58,7 @@ export class Break extends ASTNode {
     return {
       type: "Break",
       body: this.body?.toJSON(),
+      ...(this.label && { label: this.label.toJSON() }),
     };
   }
 }
@@ -60,10 +69,13 @@ export class Break extends ASTNode {
 export class Continue extends ASTNode {
   /** @hidden */
   public body?: Expression;
+  /** The label of the loop to continue; unset targets the innermost one. */
+  public label?: SymbolPrimitive;
 
-  constructor(body: Expression = new NilPrimitive(null), loc?: SourceLocation) {
+  constructor(body: Expression = new NilPrimitive(null), loc?: SourceLocation, label?: SymbolPrimitive) {
     super(loc);
     this.body = body;
+    this.label = label;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitContinue);
@@ -72,6 +84,7 @@ export class Continue extends ASTNode {
     return {
       type: "Continue",
       body: this.body?.toJSON(),
+      ...(this.label && { label: this.label.toJSON() }),
     };
   }
 }

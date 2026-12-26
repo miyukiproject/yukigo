@@ -12,7 +12,6 @@ import {
 } from "yukigo-ast";
 import {
   assemble,
-  isLanguageDefinition,
   type LanguageDefinition,
   UnsupportedLanguage,
 } from "../../src/language/index.js";
@@ -33,7 +32,7 @@ const language = (overrides: Partial<LanguageDefinition> = {}): LanguageDefiniti
   name: "test",
   syntax: { parse: () => [], parseExpression: () => new NumberPrimitive(0) },
   prelude: { ast: [constant("fromPrelude", 1)], natives: new Map() },
-  semantics: { evaluation: "lazy", mutability: false, numericPrecision: 3 },
+  semantics: { evaluation: "lazy", mutability: false, values: { stringPlus: "error" } },
   ...overrides,
 });
 
@@ -51,7 +50,7 @@ describe("Language definitions", () => {
     const { config } = assemble(language(), []);
     expect(config.lazyLoading).to.equal(true);
     expect(config.mutability).to.equal(false);
-    expect(config.numericPrecision).to.equal(3);
+    expect(config.values?.stringPlus).to.equal("error");
   });
 
   it("takes run options apart from the language", () => {
@@ -75,11 +74,6 @@ describe("Language definitions", () => {
     const first = config.hooks?.[0].onInterpreterError?.(error, undefined as never);
     expect(first).to.equal(mapped);
     expect(config.hooks).to.have.lengthOf(2);
-  });
-
-  it("tells a definition from an AST", () => {
-    expect(isLanguageDefinition(language())).to.equal(true);
-    expect(isLanguageDefinition([])).to.equal(false);
   });
 
   it("lets the Interpreter run a program in a language", () => {

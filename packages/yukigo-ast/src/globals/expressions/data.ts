@@ -70,6 +70,39 @@ export class DataExpression extends ASTNode {
 }
 
 /**
+ * A copy of a data value with some of its fields changed
+ * @example
+ * moved p = p { x = 0 }
+ * @category Expressions
+ */
+export class RecordUpdate extends ASTNode {
+  /** @hidden */
+  public contents: FieldExpression[];
+  /** @hidden */
+  public expression: Expression;
+
+  constructor(
+    expression: Expression,
+    contents: FieldExpression[],
+    loc?: SourceLocation
+  ) {
+    super(loc);
+    this.expression = expression;
+    this.contents = contents;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitRecordUpdate);
+  }
+  public toJSON(): SerializeNode {
+    return {
+      type: "RecordUpdate",
+      expression: this.expression.toJSON(),
+      contents: this.contents.map((expr) => expr.toJSON()),
+    };
+  }
+}
+
+/**
  * Represent let...in expressions normally used in Haskell
  * @example
  * f = let x = 2 in x * 4

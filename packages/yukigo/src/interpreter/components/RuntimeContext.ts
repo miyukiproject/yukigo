@@ -1,17 +1,19 @@
 import { FunctionRuntime } from "./runtimes/FunctionRuntime.js";
+import type { EntryPoint } from "yukigo-ast";
 import { LazyRuntime } from "./runtimes/LazyRuntime.js";
 import { ObjectRuntime } from "./runtimes/ObjectRuntime.js";
 import {
   createGlobalEnv,
   Environment,
   EnvStack,
-  withPrecision,
 } from "../utils.js";
 import { InterpreterError, UnboundVariable } from "../errors.js";
 import { YuValue } from "../primitives/YuValue.js";
 import { YukigoHook } from "./hooks/YukigoHook.js";
 
-import { RuntimeFunction } from "../primitives/index.js";
+import { RuntimeFunction, YuNumber } from "../primitives/index.js";
+import type { Raw } from "./values/domains.js";
+import { type NumericTypes, numericTypes } from "./values/numericTypes.js";
 import {
   ExecutionCommand,
   StepCommand,
@@ -77,6 +79,8 @@ export interface LogicState {
 export class RuntimeContext {
   public readonly config: InterpreterConfig = DefaultConfiguration;
   public env: EnvStack;
+  /** Where `Interpreter.run` starts, if the program declares one. */
+  public entryPoint?: EntryPoint;
   public lazyRuntime: LazyRuntime;
   public funcRuntime: FunctionRuntime;
   public objRuntime: ObjectRuntime;
@@ -106,10 +110,16 @@ export class RuntimeContext {
     this.env = createGlobalEnv();
   }
 
-  /** Rounds a number to the language's precision, if it sets one. */
-  public withPrecision(value: YuValue): YuValue {
-    return withPrecision(value, this.config.numericPrecision);
+  /** The language's numeric types */
+  public get numbers(): NumericTypes {
+    return numericTypes(this.config.values?.numbers);
   }
+
+  /** A number of the language: of the named type, else of its integer or real literal type by the value. */
+  public number(raw: Raw, type?: string): YuNumber {
+    return new YuNumber(raw, type === undefined ? this.numbers.literal(raw) : this.numbers.get(type));
+  }
+
 
   public setEnv(env: EnvStack) {
     this.env = env;

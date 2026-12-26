@@ -7,26 +7,31 @@
 import {
   BooleanPrimitive,
   NilPrimitive,
-  NumberPrimitive,
   Self,
   Super,
   Sequence,
   StringPrimitive,
   SymbolPrimitive,
+  LogicVariable,
+  WildcardPattern,
   type AST,
   type ASTNode,
   type Expression,
   type YukigoParser,
 } from "yukigo-ast";
 import { CORE_FORMS } from "./forms/core.js";
+import { DATA_FORMS } from "./forms/data.js";
 import { LOGIC_FORMS } from "./forms/logic.js";
+import { LOOP_FORMS } from "./forms/loops.js";
 import { OBJECT_FORMS } from "./forms/objects.js";
 import { TESTING_FORMS } from "./forms/testing.js";
 import { read, ToySyntaxError, type SExpr } from "./reader.js";
-import { fail, type Form, type FormContext, type ListExpr, symbolName } from "./syntax.js";
+import { fail, type Form, type FormContext, type ListExpr, numberLiteral, symbolName } from "./syntax.js";
 
 const FORMS: Partial<Record<string, Form>> = {
   ...CORE_FORMS,
+  ...DATA_FORMS,
+  ...LOOP_FORMS,
   ...OBJECT_FORMS,
   ...LOGIC_FORMS,
   ...TESTING_FORMS,
@@ -40,9 +45,20 @@ const ATOMS: Partial<Record<string, () => ASTNode>> = {
   super: () => new Super([]),
 };
 
+/** How many logic forms the symbol being translated is inside. */
+let logicDepth = 0;
+
 const context: FormContext = {
   expression: (expr) => translate(expr),
   sequence: (exprs) => new Sequence(exprs.map(translate)),
+  logic: (translateLogic) => {
+    logicDepth++;
+    try {
+      return translateLogic();
+    } finally {
+      logicDepth--;
+    }
+  },
 };
 
 function translateList(expr: ListExpr): ASTNode {
@@ -57,15 +73,26 @@ function translateList(expr: ListExpr): ASTNode {
     : form(args, expr, context);
 }
 
+/** In logic code, `_` and a name that starts with an uppercase letter or `_` are variables. */
+function logicSymbol(name: string): ASTNode | undefined {
+  if (logicDepth === 0) {
+    return undefined;
+  }
+  if (name === "_") {
+    return new WildcardPattern();
+  }
+  return /^[A-Z_]/.test(name) ? new LogicVariable(new SymbolPrimitive(name)) : undefined;
+}
+
 function translateSymbol(name: string): ASTNode {
   const atom = ATOMS[name];
-  return atom === undefined ? new SymbolPrimitive(name) : atom();
+  return atom?.() ?? logicSymbol(name) ?? new SymbolPrimitive(name);
 }
 
 function translate(expr: SExpr): ASTNode {
   switch (expr.kind) {
     case "number":
-      return new NumberPrimitive(expr.value);
+      return numberLiteral(expr);
     case "string":
       return new StringPrimitive(expr.value);
     case "symbol":

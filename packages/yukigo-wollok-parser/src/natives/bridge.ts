@@ -7,6 +7,7 @@ import {
   error,
   raise,
   YuArray,
+  YuSet,
   YuBoolean,
   YuNil,
   YuNumber,
@@ -37,13 +38,6 @@ import {
 type NativeFunction = (this: NativeContext, ...args: any[]) => Generator;
 export type NativeSpecs = Record<string, Record<string, NativeFunction>>;
 
-function voidValue(ctx: RuntimeContext): YuValue {
-  try {
-    return ctx.lookup("void");
-  } catch {
-    return YuNil.getInstance();
-  }
-}
 
 const FROM_JAVASCRIPT: Partial<Record<string, (value: unknown) => YuValue>> = {
   number: (value) => new YuNumber(value as number),
@@ -123,6 +117,12 @@ class NativeContext {
     return viewOf(new YuArray(values), this.ctx);
   }
 
+  /** A set of items that are already distinct, as the upstream `Set.filter` builds one. */
+  public *set(...items: unknown[]): Generator<never, WollokView> {
+    const values = items.map((item) => this.toYukigo(item));
+    return viewOf(new YuSet(values), this.ctx);
+  }
+
   // eslint-disable-next-line require-yield
   public *instantiate(
     module: string | { fullyQualifiedName: string },
@@ -160,7 +160,7 @@ class NativeContext {
       return raw;
     }
     if (raw === null || raw === undefined) {
-      return voidValue(this.ctx);
+      return this.ctx.funcRuntime.unit();
     }
     const create = FROM_JAVASCRIPT[typeof raw];
     if (create === undefined) {

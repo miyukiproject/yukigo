@@ -1,0 +1,12 @@
+[
+ {
+  "id": 9521,
+  "guideId": 952,
+  "lesson": "Integers and Doubles (C2)",
+  "language": "haskell",
+  "solution": "big = 2 ^ 64\nbigPlusOne = 2 ^ 53 + 1\nhalf = 7 / 2\nexact = 6 / 3\nq = quot (-7) 2\nr = rem (-7) 2\nd = div (-7) 2\nm = mod (-7) 2\nbigQuot = quot (2 ^ 64) 3\nfl = floor 2.7\ntr = truncate (-2.7)\nro = round 2.5\nce = ceiling 2.1\nmixed = fromIntegral (length [1, 2, 3]) / 2\n",
+  "extra": null,
+  "test": "it \"powers of integers are exact\" $ do\n  big `shouldBe` 18446744073709551616\n\nit \"integers stay exact past 2^53\" $ do\n  bigPlusOne - 2 ^ 53 `shouldBe` 1\n\nit \"division of integers is real\" $ do\n  half `shouldBe` 3.5\n\nit \"an exact division is still a Double\" $ do\n  exact `shouldBe` 2.0\n\nit \"quot truncates\" $ do\n  q `shouldBe` (-3)\n\nit \"rem has the dividend's sign\" $ do\n  r `shouldBe` (-1)\n\nit \"div floors\" $ do\n  d `shouldBe` (-4)\n\nit \"mod has the divisor's sign\" $ do\n  m `shouldBe` 1\n\nit \"quot of a big integer is exact\" $ do\n  bigQuot `shouldBe` 6148914691236517205\n\nit \"floor gives an integer\" $ do\n  fl `shouldBe` 2\n\nit \"truncate goes toward zero\" $ do\n  tr `shouldBe` (-2)\n\nit \"round goes to the even neighbour\" $ do\n  ro `shouldBe` 2\n\nit \"ceiling rounds up\" $ do\n  ce `shouldBe` 3\n\nit \"an integer literal meets a double\" $ do\n  mixed `shouldBe` 1.5\n\nit \"an integer equals the same double\" $ do\n  (1 == 1.0) `shouldBe` True\n\nit \"show of a big integer\" $ do\n  show big `shouldBe` \"18446744073709551616\"\nit \"show of an integral Double has a point\" $ do\n  show exact `shouldBe` \"2.0\"\n\nit \"show of an Integer has none\" $ do\n  show (div 7 2) `shouldBe` \"3\"\n",
+  "expectations": []
+ }
+]

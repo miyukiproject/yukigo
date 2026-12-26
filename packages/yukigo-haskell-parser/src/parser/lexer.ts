@@ -50,6 +50,10 @@ export const HaskellLexerConfig = {
 
   anonymousVariable: "_",
 
+  // `C.toUpper`, `Data.Char.ord`: a name a qualified import binds. Composition
+  // needs spaces around its dot when its left side is a constructor.
+  qualified: /(?:[A-Z][a-zA-Z0-9']*\.)+[a-z_][a-zA-Z0-9_']*/,
+
   constructor: {
     match: /[A-Z][a-zA-Z0-9']*/,
     type: moo.keywords({ bool: ["True", "False"] }),

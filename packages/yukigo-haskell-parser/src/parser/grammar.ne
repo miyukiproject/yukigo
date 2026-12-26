@@ -21,6 +21,7 @@ const {
   Lambda,
   TupleExpression,
   DataExpression,
+  RecordUpdate,
   Function,
   FieldExpression,
   If,
@@ -57,6 +58,7 @@ const {
   TupleType,
   TypeClass,
   Instance,
+  Import,
   NumberPrimitive,
   CharPrimitive,
   StringPrimitive,
@@ -77,12 +79,29 @@ const filter = d => {
 const loc = (token) => new SourceLocation(token.line, token.col);
 const HSLexer = new HaskellLayoutLexer();
 
+
+// The char a Haskell char literal's body denotes: its escapes decoded.
+const CHAR_ESCAPES = { "'": "'", "\\": "\\", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", "0": "\0" };
+function unescapeChar(body) {
+  if (body.startsWith("\\u")) return String.fromCharCode(parseInt(body.slice(2), 16));
+  return body.startsWith("\\") ? CHAR_ESCAPES[body[1]] ?? body : body;
+}
+
+// A number literal: a Double when written with a point or an exponent, an
+// Integer otherwise, with its digits kept past 2^53.
+const numberLiteral = (n) => {
+  const value = Number(n.value);
+  const real = /[.eE]/.test(n.value) && !/^0[xXoObB]/.test(n.value);
+  const big = !real && /^[0-9]+$/.test(n.value) && !Number.isSafeInteger(value);
+  return new NumberPrimitive(value, loc(n), big ? { real, text: n.value } : { real });
+};
 %}
 @lexer HSLexer
 
 program -> declaration (";" declaration):* ";":? {% (d) => [d[0], ...d[1].map(x => x[1])].flat(Infinity) %}
 
-declaration -> (function_declaration
+declaration -> (import_declaration
+                | function_declaration
                 | function_signature
                 | type_declaration
                 | data_declaration 
@@ -90,6 +109,27 @@ declaration -> (function_declaration
                 | instance_declaration
                 | apply_operator
                 | test_declaration) {% (d) => d[0][0] %}
+
+import_declaration ->
+    "import" "qualified":? module_name ("as" module_name):? import_list:? {% (d) =>
+      new Import(d[2], {
+        qualified: d[1] !== null,
+        ...(d[3] && { alias: d[3][1] }),
+        ...(d[4] && { names: d[4] }),
+      }, loc(d[2]))
+    %}
+    | "import" "qualified":? module_name ("as" module_name):? "hiding" "(" {% () => {
+      throw new Error("Parser: 'import ... hiding' is not supported; list the names to import instead.");
+    } %}
+
+# Data.Char: constructors joined by dots.
+module_name -> constr ("." constr):* {% (d) =>
+  new SymbolPrimitive([d[0].value, ...d[1].map((x) => x[1].value)].join(".")) %}
+
+# The functions listed; types and constructors in the list are not imported.
+import_list -> "(" (import_item ("," import_item):*):? ")" {% (d) =>
+  d[1] === null ? [] : [d[1][0], ...d[1][1].map((x) => x[1])].filter((x) => x !== null) %}
+import_item -> variable {% id %} | constr {% () => null %} | constr "(" ".." ")" {% () => null %}
 
 expression -> 
   (type_cast
@@ -244,6 +284,7 @@ operator_section -> "(" operator ")" {% (d) => new SymbolPrimitive(d[1]) %}
 primary ->
     primitive {% id %}
     | variable {% id %}
+    | %qualified {% ([q]) => new SymbolPrimitive(q.value, loc(q)) %}
     | constr {% id %}
     | tuple_expression {% id %}
     | left_section {% id %}
@@ -252,6 +293,7 @@ primary ->
     | list_literal {% id %}
     | lambda_expression {% id %}
     | data_expression {% id %}
+    | record_update {% id %}
     | list_comprehension {% id %}
     | "(" expression ")" {% (d) => d[1] %}
     | "[" range_expression "]" {% (d) => d[1] %}
@@ -279,6 +321,10 @@ tuple_expression -> "(" expression ("," expression):+ ")" {% (d) => new TupleExp
 
 data_expression -> constr %lbracket fields_expressions %rbracket {% (d) => new DataExpression(d[0], d[2]) %}
 
+record_update ->
+    variable %lbracket fields_expressions %rbracket {% (d) => new RecordUpdate(d[0], d[2]) %}
+    | "(" expression ")" %lbracket fields_expressions %rbracket {% (d) => new RecordUpdate(d[1], d[4]) %}
+
 fields_expressions -> field_exp ("," field_exp):* {% (d) => [d[0], ...d[1].map(x => x[1])] %}
 
 field_exp -> variable "=" expression {% (d) => new FieldExpression(d[0], d[2]) %}
@@ -295,18 +341,25 @@ case_arm -> pattern "->" expression {% (d) => new Case(d[0], d[2]) %}
 
 # Type class rules
 
-typeclass_declaration -> "class" constr variable "where" %lbracket typeclass_body %rbracket {% (d) => new TypeClass(d[1], d[2], d[5]) %}
+typeclass_declaration -> "class" (context "=>"):? constr variable "where" %lbracket class_body %rbracket {% (d) => {
+    const members = d[6];
+    return new TypeClass(d[2], d[3], members.filter((m) => m instanceof TypeSignature))
+      .withSuperclasses(d[1] ? d[1][0] : [])
+      .withDefaults(members.filter((m) => m instanceof Function));
+  } %}
 
-typeclass_body -> function_signature (";" function_signature):* {% (d) => [d[0], ...d[1].map(x => x[1])] %}
+class_body -> (function_declaration | function_signature) (";" (function_declaration | function_signature)):* ";":? {% (d) => [d[0][0], ...d[1].map(x => x[1][0])] %}
 
-instance_declaration -> "instance" constr type "where" %lbracket instance_body %rbracket {% (d) => new Instance(d[1], d[2], d[5]) %}
+instance_declaration -> "instance" (context "=>"):? constr type "where" %lbracket instance_body %rbracket {% (d) =>
+    new Instance(d[2], d[3], d[6]).withContext(d[1] ? d[1][0] : [])
+  %}
 
 instance_body -> (function_declaration | function_signature) (";" (function_declaration | function_signature)):* ";":? {% (d) => [d[0][0], ...d[1].map(x => x[1][0])] %}
 
 # Data rules
 
 data_declaration -> "data" constr type_variable:* "=" constructor_def ("|" constructor_def):* deriving_clause:? {% 
-      (d) => new Record(d[1], [d[4], ...d[5].map(x => x[1])], d[6])
+      (d) => new Record(d[1], [d[4], ...d[5].map(x => x[1])], d[6]).withParameters(d[2].map((v) => new SymbolPrimitive(v.value)))
 %}
 
 deriving_clause -> 
@@ -337,7 +390,17 @@ binding_name ->
 
 function_signature -> binding_name "::" type {% (d) => new TypeSignature(d[0], d[2]) %}
 
-function_declaration -> binding_name equation {% (d) => new Function(d[0], [d[1]]) %}
+function_declaration ->
+    binding_name equation {% (d) => new Function(d[0], [d[1]]) %}
+    | infix_operand definable_operator infix_operand equation_rhs {% (d) => new Function(new SymbolPrimitive(d[1]), [d[3]([d[0], d[2]])]) %}
+
+# An operand of an infix definition, where a constructor needs no parentheses: `V a == V b`.
+infix_operand ->
+    pattern {% id %}
+    | constr pattern:+ {% (d) => new ConstructorPattern(d[0], d[1]) %}
+
+# Operators a program may define infix, as in `Red == Red = True`.
+definable_operator -> ("==" | "/=" | "<" | "<=" | ">" | ">=" | "++" | "+" | "*") {% (d) => d[0][0].value %}
 
 return_expression -> expression {% d => new Return(d[0]) %}
 
@@ -347,18 +410,21 @@ bindings_list ->
   function_declaration ";" bindings_list {% d => [d[0], ...d[2]] %}
   | function_declaration {% d => [d[0]] %}
 
-equation -> 
-  params guarded_rhs where_clause:? {% (d) => {
-      const guardsExpr = new GuardedExpression(d[1]);
-      const locals = d[2] || [];
+equation -> params equation_rhs {% (d) => d[1](d[0]) %}
+
+# The right-hand side of an equation, as a function from its patterns.
+equation_rhs ->
+  guarded_rhs where_clause:? {% (d) => (params) => {
+      const guardsExpr = new GuardedExpression(d[0]);
+      const locals = d[1] || [];
       const returnExpr = new Return(guardsExpr);
       const sequence = new Sequence([...locals, returnExpr]);
       
-      return new Equation(d[0], new UnguardedBody(sequence), returnExpr);
+      return new Equation(params, new UnguardedBody(sequence), returnExpr);
   } %}
-  | params %assign return_expression where_clause:? {% (d) => {
-      const locals = d[3] || [];
-      return new Equation(d[0], new UnguardedBody(new Sequence([...locals, d[2]])), d[2]);
+  | %assign return_expression where_clause:? {% (d) => (params) => {
+      const locals = d[2] || [];
+      return new Equation(params, new UnguardedBody(new Sequence([...locals, d[1]])), d[1]);
   } %}
 
 params -> parameter_list:? {% (d) => d[0] || [] %}
@@ -506,17 +572,15 @@ comparison_operator ->
     | ">=" {% (d) => "GreaterOrEqualThan" %}
 
 primitive -> 
-    %number {% ([n]) => new NumberPrimitive(Number(n.value), loc(n)) %}
-    | %char {% ([c]) => new CharPrimitive(c.value.slice(1, -1), loc(c)) %}
+    %number {% ([n]) => numberLiteral(n) %}
+    | %char {% ([c]) => new CharPrimitive(unescapeChar(c.value.slice(1, -1)), loc(c)) %}
     | %string {% ([s]) => {
         let val = s.value.slice(1, -1);
         // Haskell multiline string continuation: \ whitespace \
         val = val.replace(/\\\s+\\/g, "");
-        // Standard escapes
-        val = val.replace(/\\n/g, "\n")
-                 .replace(/\\t/g, "\t")
-                 .replace(/\\"/g, "\"")
-                 .replace(/\\\\/g, "\\");
+        // Standard escapes, in one pass: "\\n" is a backslash and an n.
+        const escapes = { n: "\n", t: "\t", r: "\r", '"': '"', "\\": "\\", "'": "'" };
+        val = val.replace(/\\([\s\S])/g, (escape, c) => escapes[c] ?? escape);
         return new StringPrimitive(val, loc(s));
     } %}
     | %bool {% ([b]) => new BooleanPrimitive(b.value === 'True' ? true : false, loc(b)) %}

@@ -33,7 +33,12 @@ const {
     TuplePattern,
     Test,
     Assert,
-    Truth 
+    Truth,
+    Disjunction,
+    Cut,
+    LogicVariable,
+    AtomPrimitive,
+    FunctorExpression
 } = require("yukigo-ast")
 
 const { PrologLexer } = require("./lexer.js")
@@ -42,6 +47,41 @@ const asSequence = (d) => {
     if (d instanceof Sequence) return d;
     if (Array.isArray(d)) return d.length === 1 ? d[0] : new Sequence(d);
     return new Sequence([d]);
+};
+
+// A number literal: a float when written with a point or an exponent, an
+// integer otherwise, with its digits kept for integers past 2^53.
+const numberLiteral = (text, negative = false) => {
+    const signed = negative ? "-" + text : text;
+    const real = /^[0-9]+[.eE]/.test(text);
+    const big = /^-?[0-9]+$/.test(signed) && !Number.isSafeInteger(Number(signed));
+    return new NumberPrimitive(Number(signed), undefined, big ? { real, text: signed } : { real });
+};
+
+// A term built by an operator: `1 + 2` in a term position is the term +(1, 2).
+const operatorTerm = (name, args) => new FunctorExpression(new SymbolPrimitive(name), args);
+
+// The list or cons expression of heads and an optional tail.
+const consOf = (heads, tail) => heads.reduceRight((rest, head) => new ConsExpression(head, rest), tail);
+
+const failGoal = () => new Exist(new SymbolPrimitive("fail"), []);
+
+// The goals of a body from its disjuncts, each a conjunction or an
+// if-then (`C -> T`). `;` binds looser than `->`: `C -> T ; E` is an
+// if-then-else, and an if-then with no else fails when C does.
+const foldDisjuncts = (disjuncts) => {
+    const [first, ...rest] = disjuncts;
+    if (rest.length === 0) {
+        return first.condition
+            ? [new If(asSequence(first.condition), asSequence(first.then), failGoal())]
+            : first.goals;
+    }
+    const others = asSequence(foldDisjuncts(rest));
+    if (first.condition) {
+        return [new If(asSequence(first.condition), asSequence(first.then), others)];
+    }
+    const alternatives = others instanceof Disjunction ? others.alternatives : [others];
+    return [new Disjunction([asSequence(first.goals), ...alternatives])];
 };
 
 %}
@@ -63,19 +103,18 @@ equation -> arguments:? _ %colonDash _ body {% (d) => new Equation(d[0] || [], n
 
 query -> %queryOp _ body _ %period {% (d) => new Query(d[2]) %}
 
-body -> expression (_ (%comma | %semicolon) _ expression):* {% (d) => [d[0], ...d[1].map(x => x[3])] %}
+body -> disjunct (_ %semicolon _ disjunct):* {% (d) => foldDisjuncts([d[0], ...d[1].map(x => x[3])]) %}
+
+disjunct ->
+    conjunction {% (d) => ({ goals: d[0] }) %}
+    | conjunction _ "->" _ conjunction {% (d) => ({ condition: d[0], then: d[4] }) %}
+
+conjunction -> expression (_ %comma _ expression):* {% (d) => [d[0], ...d[1].map(x => x[3])] %}
 
 expression -> 
-    (conditional | forall | findall | unification | assignment | comparison | not | exist | assertion) {% (d) => d[0][0] %}
-    | "(" _ body _ ")" {% (d) => new Sequence(d[2]) %}
-
-conditional -> "(" _ body _ "->" _ body _ %semicolon _ body _ ")"  {% (d) => 
-    new If(
-        asSequence(d[2]),  
-        asSequence(d[6]),   
-        asSequence(d[10])
-    )
-%}
+    (forall | findall | unification | assignment | comparison | not | exist | assertion) {% (d) => d[0][0] %}
+    | %cut {% () => new Cut() %}
+    | "(" _ body _ ")" {% (d) => asSequence(d[2]) %}
 
 forall -> %forallRule "(" _ expression _ %comma _ expression _ ")" {% (d) => new Forall(d[3], d[7]) %}
 
@@ -95,23 +134,62 @@ exist ->
         if (["not", "\\+", "call", "assertion"].includes(val)) return reject;
         return new Exist(d[0], d[1] ?? []) 
     } %}
-    | variable {% (d) => new Exist(d[0], []) %}
+    | variable_name {% (d) => new Exist(d[0], []) %}
     
 assertion -> "assertion" %lparen _ expression _ %rparen {% (d) => 
     new Assert(new BooleanPrimitive(false), new Truth(asSequence(d[3]))) 
 %}
 
 assignment -> 
-    addition _ "is" _ addition {% (d) => 
+    term _ "is" _ addition {% (d) => 
         new LogicConstraint(new AssignOperation("Assign", d[0], d[4])) 
     %}
 
-unification -> addition _ "=" _ addition {% (d) => new LogicConstraint(new UnifyOperation("Unify", d[0], d[4])) %}
+unification -> term _ "=" _ term {% (d) => new LogicConstraint(new UnifyOperation("Unify", d[0], d[4])) %}
 
 comparison -> 
-    addition _ comparison_op _ addition {% (d) => 
+    addition _ arithmetic_comparison_op _ addition {% (d) => 
         new LogicConstraint(new ComparisonOperation(d[2], d[0], d[4])) 
     %}
+    | term _ term_comparison_op _ term {% (d) => 
+        new LogicConstraint(new ComparisonOperation(d[2], d[0], d[4])) 
+    %}
+    | term _ "\\=" _ term {% (d) => new LogicConstraint(new UnifyOperation("NotUnify", d[0], d[4])) %}
+
+# Terms: what unification and the term comparisons take. An operator builds a
+# term here; only `is` and the arithmetic comparisons evaluate one.
+term -> term_add {% id %}
+
+term_add ->
+    term_add _ "+" _ term_mul {% (d) => operatorTerm("+", [d[0], d[4]]) %}
+    | term_add _ "-" _ term_mul {% (d) => operatorTerm("-", [d[0], d[4]]) %}
+    | term_mul {% id %}
+
+term_mul ->
+    term_mul _ "*" _ term_primary {% (d) => operatorTerm("*", [d[0], d[4]]) %}
+    | term_mul _ "/" _ term_primary {% (d) => operatorTerm("/", [d[0], d[4]]) %}
+    | term_mul _ "//" _ term_primary {% (d) => operatorTerm("//", [d[0], d[4]]) %}
+    | term_mul _ "mod" _ term_primary {% (d) => operatorTerm("mod", [d[0], d[4]]) %}
+    | term_mul _ "rem" _ term_primary {% (d) => operatorTerm("rem", [d[0], d[4]]) %}
+    | term_mul _ "div" _ term_primary {% (d) => operatorTerm("div", [d[0], d[4]]) %}
+    | term_primary {% id %}
+
+term_primary ->
+    variable {% id %}
+    | %wildcard {% () => new WildcardPattern() %}
+    | atom_literal {% id %}
+    | %number {% (d) => numberLiteral(d[0].value) %}
+    | %string {% (d) => new StringPrimitive(d[0].value) %}
+    | "-" _ %number {% (d) => numberLiteral(d[2].value, true) %}
+    | "-" _ term_primary {% (d, l, reject) => d[2] instanceof NumberPrimitive ? reject : operatorTerm("-", [d[2]]) %}
+    | strict_atom term_arguments {% (d) => new FunctorExpression(d[0], d[1]) %}
+    | "[" _ term_list:? _ "]" {% (d) => new ListPrimitive(d[2] || []) %}
+    | "[" _ term_list _ %consOp _ term _ "]" {% (d) => consOf(d[2], d[6]) %}
+    | "(" _ term _ ")" {% (d) => d[2] %}
+
+term_arguments -> %lparen _ term_list _ %rparen {% (d) => d[2] %}
+
+term_list -> term (_ %comma _ term):* {% (d) => [d[0], ...d[1].map(x => x[3])] %}
 
 addition ->
     addition _ "+" _ multiplication {% (d) => new ArithmeticBinaryOperation("Plus", d[0], d[4]) %}
@@ -121,6 +199,10 @@ addition ->
 multiplication ->
     multiplication _ "*" _ primary {% (d) => new ArithmeticBinaryOperation("Multiply", d[0], d[4]) %}
     | multiplication _ "/" _ primary {% (d) => new ArithmeticBinaryOperation("Divide", d[0], d[4]) %}
+    | multiplication _ "//" _ primary {% (d) => new ArithmeticBinaryOperation("Quotient", d[0], d[4]) %}
+    | multiplication _ "mod" _ primary {% (d) => new ArithmeticBinaryOperation("Modulo", d[0], d[4]) %}
+    | multiplication _ "rem" _ primary {% (d) => new ArithmeticBinaryOperation("Remainder", d[0], d[4]) %}
+    | multiplication _ "div" _ primary {% (d) => new ArithmeticBinaryOperation("FloorDivide", d[0], d[4]) %}
     | primary {% id %}
 
 primary -> 
@@ -168,7 +250,7 @@ pattern ->
     | primary_pattern {% id %}
 
 primary_pattern ->
-    variable {% (d) => new VariablePattern(d[0]) %}
+    variable_name {% (d) => new VariablePattern(d[0]) %}
     | structural_literal {% (d) => new LiteralPattern(d[0]) %}
     | %wildcard {% (d) => new WildcardPattern() %}
     | any_atom arguments {% (d) => new FunctorPattern(d[0], d[1]) %}
@@ -186,7 +268,14 @@ primary_pattern ->
 
 infix_pattern -> primary_pattern _ any_atom _ pattern {% (d) => new FunctorPattern(d[2], [d[0], d[4]]) %}
 
-variable -> %variable {% (d) => new SymbolPrimitive(d[0].value) %}
+variable_name -> %variable {% (d) => new SymbolPrimitive(d[0].value) %}
+
+variable -> variable_name {% (d) => new LogicVariable(d[0]) %}
+
+# An atom as a value: `foo` or `'foo bar'`.
+atom_literal ->
+    %atom {% (d) => new AtomPrimitive(d[0].value) %}
+    | %quotedAtom {% (d) => new AtomPrimitive(d[0].value) %}
 
 strict_atom -> %atom {% (d) => new SymbolPrimitive(d[0].value) %}
              | %primitiveOperator {% (d) => new SymbolPrimitive(d[0].value) %}
@@ -195,21 +284,20 @@ any_atom -> strict_atom {% id %}
           | (%op | %comparisonOp) {% (d) => new SymbolPrimitive(d[0][0].value) %}
 
 arithmetic_literal -> 
-    strict_atom {% id %}
-    | %number {% (d) => new NumberPrimitive(Number(d[0].value)) %}
+    atom_literal {% id %}
+    | %number {% (d) => numberLiteral(d[0].value) %}
     | %string {% (d) => new StringPrimitive(d[0].value) %}
 
 structural_literal -> 
-    any_atom {% id %}
-    | %number {% (d) => new NumberPrimitive(Number(d[0].value)) %}
+    atom_literal {% id %}
+    | %primitiveOperator {% (d) => new AtomPrimitive(d[0].value) %}
+    | (%op | %comparisonOp) {% (d) => new AtomPrimitive(d[0][0].value) %}
+    | %number {% (d) => numberLiteral(d[0].value) %}
     | %string {% (d) => new StringPrimitive(d[0].value) %}
 
-comparison_op ->
+arithmetic_comparison_op ->
     "=:=" {% d => "Equal" %}
     | "=\\=" {% d => "NotEqual" %}
-    | "==" {% d => "Same" %}
-    | "\\==" {% d => "NotSame" %}
-    | "\\=" {% d => "NotSame" %}
     | "@<" {% d => "LessThan" %}
     | "@=<" {% d => "LessOrEqualThan" %}
     | "@>" {% d => "GreaterThan" %}
@@ -218,8 +306,12 @@ comparison_op ->
     | "=<" {% d => "LessOrEqualThan" %}
     | ">" {% d => "GreaterThan" %}
     | ">=" {% d => "GreaterOrEqualThan" %}
-    | "=@=" {% d => "Same" %}
-    | "\\=@=" {% d => "NotSame" %}
+
+term_comparison_op ->
+    "==" {% d => "Same" %}
+    | "\\==" {% d => "NotSame" %}
+    | "=@=" {% d => "Similar" %}
+    | "\\=@=" {% d => "NotSimilar" %}
 
 _ -> %WS:*
 __ -> %WS:?

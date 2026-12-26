@@ -22,13 +22,13 @@ import { PatternMatcher } from "../PatternMatcher.js";
 import type { RuntimeContext } from "../RuntimeContext.js";
 
 /** Evaluates a node with the evaluator, and so the context, of the `try`. */
-type Evaluate = (node: ASTNode) => ExecutionCommand;
+export type Evaluate = (node: ASTNode) => ExecutionCommand;
 
 /**
  * Evaluates `node` only when the kernel reaches this command, so that the
  * barriers installed before it are in place.
  */
-class DeferredEval implements ExecutionCommand {
+export class DeferredEval implements ExecutionCommand {
   readonly name = "DEFERRED_EVAL";
   constructor(
     private readonly evaluate: Evaluate,
@@ -50,7 +50,7 @@ const isEmpty = (expr: Expression): boolean =>
  * the interpreter itself, what the language's `onInterpreterError` hook makes
  * of it (a string with the message when no hook does).
  */
-const exceptionValue = (
+export const exceptionValue = (
   raised: YuValue | InterpreterError,
   ctx: RuntimeContext,
 ): YuValue => {

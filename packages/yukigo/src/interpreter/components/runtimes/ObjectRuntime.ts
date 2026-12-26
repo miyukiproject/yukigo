@@ -1,4 +1,6 @@
-import { InterpreterError } from "../../errors.js";
+import { classFieldFrames, declaringClass } from "../classState.js";
+import { methodForKey } from "./arity.js";
+import { Return, Send, Sequence, SymbolPrimitive, UnguardedBody, VariablePattern, type Visibility } from "yukigo-ast";
 import {
   YuValue,
   RuntimeClass,
@@ -9,10 +11,13 @@ import {
   isRuntimeClass,
   YuBoolean,
   YuNil,
+  YuData,
+  OOPEntity,
+  OOPMatch,
 } from "../../primitives/index.js";
-import { error, raise } from "../../utils.js";
+import { error, raise, type EnvStack } from "../../utils.js";
 import { RuntimeContext } from "../RuntimeContext.js";
-import { CONSTRUCTOR, constructorKey } from "./constructorKey.js";
+import { CONSTRUCTOR, constructorKey, methodKey } from "./constructorKey.js";
 import {
   defaultMethodResolvers,
   type DispatchRequest,
@@ -26,23 +31,31 @@ import {
   StepCommand,
 } from "../kernel/commands.js";
 
-type OOPEntity = RuntimeClass | RuntimeObject;
-
 /** Bound in a class-side method's scope, so that `super` continues on the class side. */
 const CLASS_SIDE = "__CLASS_SIDE__";
 
 /** Bound in a primitive's method scope: the class its receiver was mapped to, where `super` looks up. */
 const RECEIVER_CLASS = "__RECEIVER_CLASS__";
 
-type OOPMatch = {
-  method: RuntimeFunction;
-  holder: RuntimeObject | RuntimeClass;
-};
+/** How a message is sent: the overload the language chose, and whether it is sent to self with no receiver written. */
+export interface DispatchOptions {
+  signature?: string;
+  /** A message to self an inner instance does not understand goes on to its enclosing instance. */
+  toSelf?: boolean;
+}
+
+/** The outermost class `entity` is declared in, or itself. */
+const outermost = (entity: OOPEntity): OOPEntity =>
+  isRuntimeClass(entity) && entity.enclosing !== undefined ? outermost(entity.enclosing) : entity;
+
+/** Whether two classes are nestmates: declared in the same outermost class, so they share private access. */
+const sameNest = (a: OOPEntity, b: OOPEntity): boolean =>
+  isRuntimeClass(a) && isRuntimeClass(b) && (a.enclosing !== undefined || b.enclosing !== undefined) && outermost(a) === outermost(b);
 
 export class ObjectRuntime {
   private readonly resolvers: MethodResolver[];
 
-  constructor(private context: RuntimeContext) {
+  constructor(private readonly context: RuntimeContext) {
     this.resolvers = context.config.methodResolvers ?? defaultMethodResolvers();
   }
 
@@ -68,11 +81,16 @@ export class ObjectRuntime {
     receiver: YuValue,
     methodName: string,
     args: YuValue[],
+    options: DispatchOptions = {},
   ): ExecutionCommand {
+    const { signature } = options;
     if (isRuntimeClass(receiver)) {
-      const match = this.findClassMethod(receiver, methodName, args.length);
+      const match = this.findClassMethod(receiver, methodName, args.length, signature);
       if (match !== undefined) {
-        return this.applyClassMethod(receiver, match, methodName, args);
+        return (
+          this.checkAccess("Send", methodName, match.method.visibility, match.holder) ??
+          this.applyClassMethod(receiver, match, methodName, args)
+        );
       }
       // What the class side does not understand, the language's resolvers may.
       return this.dispatchPrimitive(receiver, methodName, args);
@@ -80,18 +98,28 @@ export class ObjectRuntime {
     if (!isRuntimeObject(receiver)) {
       return this.dispatchPrimitive(receiver, methodName, args);
     }
+    return this.dispatchToObject(receiver, methodName, args, options);
+  }
 
+  /** `dispatch` to an object: its overload, else any method of that name, else its enclosing instance's or a resolver's. */
+  private dispatchToObject(
+    receiver: RuntimeObject,
+    methodName: string,
+    args: YuValue[],
+    options: DispatchOptions,
+  ): ExecutionCommand {
     const chain = this.getResolutionChain(receiver);
-
     const arity = args.length;
-    const arityKey = `${methodName}/${arity}`;
-    let match = this.findMethodInChain(chain, arityKey);
-    
-    if (!match) {
-      match = this.findMethodInChain(chain, methodName);
+    const match =
+      this.findOverload(chain, methodName, arity, options.signature) ?? this.findMethodInChain(chain, methodName);
+
+    if (match === undefined && options.toSelf === true && receiver.outer !== undefined) {
+      // A message to self that an inner instance does not understand goes to
+      // its enclosing instance, as the language resolves unqualified calls.
+      return this.dispatch(receiver.outer, methodName, args, options);
     }
 
-    if (!match) {
+    if (match === undefined) {
       // What the object does not understand, the language's resolvers may.
       const resolved = this.resolve({ receiver, selector: methodName, arity });
       if (resolved !== undefined) {
@@ -105,7 +133,47 @@ export class ObjectRuntime {
       );
     }
 
-    return this.applyMethod(receiver, match, methodName, args);
+    return (
+      this.checkAccess("Send", methodName, match.method.visibility, match.holder) ??
+      this.applyMethod(receiver, match, methodName, args)
+    );
+  }
+
+  /**
+   * Fails when the running code cannot reach a member that `holder` declares
+   * with `visibility`: a private one only from methods `holder` holds, a
+   * protected one also from its subclasses'. The running method's holder is
+   * the one its dispatch bound, so a closure inside a method has its access.
+   */
+  private checkAccess(
+    context: string,
+    member: string,
+    visibility: Visibility | undefined,
+    holder: OOPEntity,
+  ): ExecutionCommand | undefined {
+    if (visibility === undefined) return undefined;
+    const caller = this.context.isDefined("__CONTEXT_CLASS__")
+      ? (this.context.lookup("__CONTEXT_CLASS__") as OOPEntity)
+      : undefined;
+    if (caller !== undefined && this.mayAccess(caller, holder, visibility)) {
+      return undefined;
+    }
+    return raise(error(context, `'${member}' is ${visibility} in ${holder.identifier}`));
+  }
+
+  /** Whether code of `caller` reaches a member of `holder`: its own, a nestmate's, or a protected one it inherits. */
+  private mayAccess(caller: OOPEntity, holder: OOPEntity, visibility: Visibility): boolean {
+    return (
+      caller === holder ||
+      sameNest(caller, holder) ||
+      (visibility === "protected" && this.getResolutionChain(caller).includes(holder))
+    );
+  }
+
+  /** The entity of `receiver`'s chain that declares the field `name` private or protected, if any. */
+  private fieldAccessCheck(receiver: RuntimeObject, name: string): ExecutionCommand | undefined {
+    const holder = this.getResolutionChain(receiver).find((entity) => entity.fieldVisibility.has(name));
+    return holder && this.checkAccess("FieldAccess", name, holder.fieldVisibility.get(name), holder);
   }
 
   /**
@@ -119,13 +187,15 @@ export class ObjectRuntime {
     args: YuValue[],
   ): ExecutionCommand {
     const definitionEnv = match.method.closure ?? this.context.globalEnv();
+    const fieldsInScope = this.context.config.implicitSelf ?? true;
     const scope = receiver.createDispatchScope(
       match,
       new YuString(methodName),
-      definitionEnv,
+      fieldsInScope ? this.enclosingFrames(receiver.outer, definitionEnv) : definitionEnv,
       this.constantFieldsOf(receiver),
+      fieldsInScope,
     );
-    return this.context.funcRuntime.apply(match.method.withClosure(scope), args);
+    return this.context.funcRuntime.apply(match.method.withClosure(scope, match.holder), args);
   }
 
   /**
@@ -193,7 +263,7 @@ export class ObjectRuntime {
       [RECEIVER_CLASS, match.receiverClass],
     ]);
     const scope = { head: context, tail: definitionEnv };
-    return this.context.funcRuntime.apply(match.method.withClosure(scope), args);
+    return this.context.funcRuntime.apply(match.method.withClosure(scope, match.holder), args);
   }
 
   /**
@@ -202,8 +272,8 @@ export class ObjectRuntime {
    * Answers the object; what the constructor answers is ignored. With no
    * constructor anywhere, only a call with no arguments is valid.
    */
-  public runConstructor(target: RuntimeObject, args: YuValue[]): ExecutionCommand {
-    const match = this.findConstructor(this.getResolutionChain(target), args.length);
+  public runConstructor(target: RuntimeObject, args: YuValue[], signature?: string): ExecutionCommand {
+    const match = this.findConstructor(this.getResolutionChain(target), args.length, signature);
     if (match === "none") {
       return args.length === 0
         ? new StepCommand(target)
@@ -223,14 +293,16 @@ export class ObjectRuntime {
    * any, `undefined` if that entity has none of that arity, and `"none"` if no
    * entity declares a constructor.
    */
-  private findConstructor(chain: OOPEntity[], arity: number): OOPMatch | undefined | "none" {
+  private findConstructor(chain: OOPEntity[], arity: number, signature?: string): OOPMatch | undefined | "none" {
     const holder = chain.find((entity) =>
       [...entity.methods.keys()].some((key) => key.startsWith(`${CONSTRUCTOR}/`)),
     );
     if (holder === undefined) {
       return "none";
     }
-    const method = holder.methods.get(constructorKey(arity));
+    const method =
+      (signature === undefined ? undefined : holder.methods.get(constructorKey(arity, signature))) ??
+      methodForKey(holder.methods, constructorKey(arity));
     return method === undefined ? undefined : { method, holder };
   }
 
@@ -252,7 +324,13 @@ export class ObjectRuntime {
   ): ExecutionCommand | undefined {
     const selectors = this.context.config.operatorSelectors;
     const selector = selectors?.[operator as RedefinableOperator];
-    if (selector === undefined || !isRuntimeObject(left)) {
+    if (selector === undefined) {
+      return undefined;
+    }
+    if (left instanceof YuData) {
+      return this.applyOperatorFunction(selector, left, right);
+    }
+    if (!isRuntimeObject(left)) {
       return undefined;
     }
     const chain = this.getResolutionChain(left);
@@ -266,9 +344,24 @@ export class ObjectRuntime {
   }
 
   /**
+   * A data value has no methods: the operator is the function of the
+   * selector's name, if the program or the language defines one, as a
+   * Haskell instance defines `==`.
+   */
+  private applyOperatorFunction(selector: string, left: YuValue, right: YuValue): ExecutionCommand | undefined {
+    if (!this.context.isDefined(selector)) {
+      return undefined;
+    }
+    const operation = this.context.lookup(selector);
+    return operation instanceof RuntimeFunction
+      ? this.context.funcRuntime.applyArguments(operation, [left, right])
+      : undefined;
+  }
+
+  /**
    * Handles calls to super() or super.method()
    */
-  public dispatchSuper(methodName: string, args: YuValue[]): ExecutionCommand {
+  public dispatchSuper(methodName: string, args: YuValue[], signature?: string): ExecutionCommand {
     const self = this.context.lookup("self");
     const currentHolder = this.context.lookup("__CONTEXT_CLASS__") as OOPEntity;
     const currentMethodName = this.context.lookup("__METHOD_NAME__");
@@ -279,12 +372,11 @@ export class ObjectRuntime {
       );
 
     if (this.context.isDefined(CLASS_SIDE) && isRuntimeClass(self)) {
-      return this.superClassMethod(
-        self,
-        currentHolder as RuntimeClass,
-        methodName || (currentMethodName as YuString).toJSON(),
+      return this.superClassMethod(self, currentHolder as RuntimeClass, {
+        selector: methodName || (currentMethodName as YuString).toJSON(),
         args,
-      );
+        signature,
+      });
     }
 
     // An object looks up from itself; a primitive, from the class it was mapped to.
@@ -306,11 +398,10 @@ export class ObjectRuntime {
 
     const baseName = methodName || (currentMethodName as YuString).toJSON();
     if (baseName === CONSTRUCTOR) {
-      return this.superConstructor(self, remainingChain, args);
+      return this.superConstructor(self, remainingChain, args, signature);
     }
-    const arityKey = `${baseName}/${args.length}`;
 
-    let match = this.findMethodInChain(remainingChain, arityKey);
+    let match = this.findOverload(remainingChain, baseName, args.length, signature);
 
     // Fallback: si no encuentra con aridad, buscar solo por nombre (para compatibilidad)
     if (!match && methodName) {
@@ -342,8 +433,9 @@ export class ObjectRuntime {
     self: YuValue,
     remainingChain: OOPEntity[],
     args: YuValue[],
+    signature?: string,
   ): ExecutionCommand {
-    const match = this.findConstructor(remainingChain, args.length);
+    const match = this.findConstructor(remainingChain, args.length, signature);
     if (match === "none" && args.length === 0) {
       return new StepCommand(YuNil.getInstance());
     }
@@ -362,17 +454,22 @@ export class ObjectRuntime {
     receiver: RuntimeClass,
     selector: string,
     arity: number,
+    signature?: string,
   ): OOPMatch | undefined {
     const chain = this.superclassChain(receiver);
     return (
+      (signature === undefined ? undefined : this.findClassMethodIn(chain, methodKey(selector, arity, signature))) ??
       this.findClassMethodIn(chain, `${selector}/${arity}`) ??
       this.findClassMethodIn(chain, selector)
     );
   }
 
   private findClassMethodIn(chain: RuntimeClass[], key: string): OOPMatch | undefined {
-    const holder = chain.find((cls) => cls.classMethods.has(key));
-    return holder && { method: holder.classMethods.get(key)!, holder };
+    for (const holder of chain) {
+      const method = methodForKey(holder.classMethods, key);
+      if (method !== undefined) return { method, holder };
+    }
+    return undefined;
   }
 
   /** `cls`, then its superclass, and so on. */
@@ -403,21 +500,19 @@ export class ObjectRuntime {
       ["__METHOD_NAME__", new YuString(methodName)],
       [CLASS_SIDE, new YuBoolean(true)],
     ]);
-    return this.context.funcRuntime.apply(
-      match.method.withClosure({ head: context, tail: definitionEnv }),
-      args,
-    );
+    // The class fields of the method's class and its superclasses are in scope, as bare names.
+    const scope = classFieldFrames(this.superclassChain(match.holder as RuntimeClass), { head: context, tail: definitionEnv });
+    return this.context.funcRuntime.apply(match.method.withClosure(scope, match.holder), args);
   }
 
   /** `super` inside a class-side method: the same lookup, from the declaring class's superclass. */
   private superClassMethod(
     self: RuntimeClass,
     holder: RuntimeClass,
-    selector: string,
-    args: YuValue[],
+    { selector, args, signature }: { selector: string; args: YuValue[]; signature?: string },
   ): ExecutionCommand {
     const parent = holder.superclass === undefined ? undefined : this.getClassDef(holder.superclass);
-    const match = parent && this.findClassMethod(parent, selector, args.length);
+    const match = parent === undefined ? undefined : this.findClassMethod(parent, selector, args.length, signature);
     if (match === undefined) {
       return raise(error("Super", `Super class-side method '${selector}' not found`));
     }
@@ -448,14 +543,25 @@ export class ObjectRuntime {
       return [];
     }
     visiting.add(entity);
-    const parents = entity
-      .getHierarchy()
-      .flatMap((name) => this.linearize(this.getClassDef(name), visiting));
+    const parents = this.parentsOf(entity)
+      .flatMap((name) => this.linearize(this.getClassDef(name, entity.scope), visiting));
     visiting.delete(entity);
     return [entity, ...parents];
   }
-  private getClassDef(name: string): RuntimeClass {
-    const classDef = this.context.lookup(name);
+  /**
+   * The names of `entity`'s parents in lookup order: its mixins, then its
+   * superclass (or class), unless the language puts the superclass first.
+   */
+  private parentsOf(entity: OOPEntity): string[] {
+    const parents = entity.getHierarchy();
+    if (this.context.config.linearization !== "superclass-first") return parents;
+    const own = isRuntimeClass(entity) ? entity.superclass : entity.className || undefined;
+    return own === undefined ? parents : [own, ...parents.slice(0, -1)];
+  }
+
+  /** The class `name`, looked up in `scope` when given (a local class), or else here. */
+  private getClassDef(name: string, scope?: EnvStack): RuntimeClass {
+    const classDef = (scope === undefined ? undefined : lookupIn(scope, name)) ?? this.context.lookup(name);
     if (!isRuntimeClass(classDef))
       throw error(
         "expandClassHierarchy",
@@ -464,62 +570,201 @@ export class ObjectRuntime {
     return classDef;
   }
 
+  /**
+   * The method `selector` of `arity` along `chain`: the overload `signature`
+   * names, if given, anywhere in the chain first; then the one of that arity.
+   */
+  private findOverload(chain: OOPEntity[], selector: string, arity: number, signature?: string): OOPMatch | undefined {
+    const overload = signature === undefined ? undefined : this.findExact(chain, methodKey(selector, arity, signature));
+    return overload ?? this.findMethodInChain(chain, `${selector}/${arity}`);
+  }
+
+  private findExact(chain: OOPEntity[], key: string): OOPMatch | undefined {
+    for (const holder of chain) {
+      const method = holder.methods.get(key);
+      if (method !== undefined) {
+        return { method, holder };
+      }
+    }
+    return undefined;
+  }
+
   public findMethodInChain(
     chain: Array<OOPEntity>,
     methodName: string,
   ): OOPMatch | undefined {
-    const match = chain.find((def) => def.methods.has(methodName));
-    if (!match) return undefined;
-    return {
-      method: match.methods.get(methodName)!,
-      holder: match,
-    };
-  }
-
-  /**
-   * Field Access (Get)
-   * e.g. self.myField
-   */
-  public getField(receiver: YuValue, fieldName: string): YuValue {
-    if (!isRuntimeObject(receiver))
-      throw new InterpreterError("FieldAccess", "Target is not an object");
-
-    if (receiver.hasMethod(fieldName)) return receiver.getMethod(fieldName);
-    return receiver.getField(fieldName);
-  }
-
-  /**
-   * Field Mutation (Set)
-   * e.g. self.myField = 10
-   */
-  public setField(obj: YuValue, fieldName: string, value: YuValue): YuValue {
-    if (!this.context.config.mutability)
-      throw new InterpreterError(
-        "FieldAssignment",
-        `Cannot mutate field '${fieldName}': mutability is disabled`,
-      );
-
-    const receiver = this.getReceiver(obj);
-
-    if (!isRuntimeObject(receiver))
-      throw new InterpreterError("FieldAssignment", "Target is not an object");
-    if (this.constantFieldsOf(receiver).has(fieldName)) {
-      throw new InterpreterError(
-        "FieldAssignment",
-        `Cannot reassign constant '${fieldName}'`,
-      );
+    for (const holder of chain) {
+      const method = methodForKey(holder.methods, methodName);
+      if (method !== undefined) return { method, holder };
     }
-
-    receiver.setField(fieldName, value);
-    return new YuBoolean(true);
+    return undefined;
   }
 
-  private getReceiver(obj: YuValue): OOPEntity {
-    if (isRuntimeObject(obj) || isRuntimeClass(obj)) return obj;
-    throw new InterpreterError(
-      "ObjectRuntime",
-      "Receiver is not an OOP entity",
-    );
+  /**
+   * `receiver.name` (a `FieldAccess`): the receiver's field, else a method it
+   * understands of that name, bound to it (found through its whole chain, or
+   * the class side for a class).
+   */
+  public readField(receiver: YuValue, name: string): ExecutionCommand {
+    if (isRuntimeObject(receiver)) {
+      const denied = this.fieldAccessCheck(receiver, name);
+      if (denied !== undefined) return denied;
+      const value = receiver.fields.get(name);
+      if (value !== undefined) return new StepCommand(value);
+      const arity = this.arityOf(this.getResolutionChain(receiver).map((e) => e.methods), name);
+      if (arity !== undefined) return new StepCommand(boundMethod(receiver, name, arity, this.context.globalEnv()));
+      return raise(error("FieldAccess", `${receiver.className || receiver.identifier} has no field '${name}'`));
+    }
+    if (isRuntimeClass(receiver)) {
+      const holder = declaringClass(this.superclassChain(receiver), name);
+      if (holder !== undefined) {
+        return (
+          this.checkAccess("FieldAccess", name, holder.classFieldVisibility.get(name), holder) ??
+          new StepCommand(holder.classFields.get(name) ?? YuNil.getInstance())
+        );
+      }
+      const member = this.memberClass(receiver, name);
+      if (member !== undefined) return new StepCommand(member);
+      const arity = this.arityOf(this.superclassChain(receiver).map((c) => c.classMethods), name);
+      if (arity !== undefined) return new StepCommand(boundMethod(receiver, name, arity, this.context.globalEnv()));
+      return raise(error("FieldAccess", `${receiver.identifier} has no field '${name}'`));
+    }
+    return raise(error("FieldAccess", "Target is not an object"));
+  }
+
+  /**
+   * `receiver.name = value`: assigns the receiver's field and answers the
+   * value. A field it does not declare is created when the language's objects
+   * are open (`openObjects`), and is an error otherwise.
+   */
+  public writeField(receiver: YuValue, name: string, value: YuValue): ExecutionCommand {
+    if (!this.context.config.mutability) {
+      return raise(error("FieldAccess", `Cannot mutate field '${name}': mutability is disabled`));
+    }
+    if (isRuntimeClass(receiver)) {
+      return this.writeClassField(receiver, name, value);
+    }
+    if (!isRuntimeObject(receiver)) {
+      return raise(error("FieldAccess", "Target is not an object"));
+    }
+    return this.fieldAccessCheck(receiver, name) ?? this.writeObjectField(receiver, name, value);
+  }
+
+  /** `o.name = value` once access is granted: a constant is refused, an undeclared field needs open objects. */
+  private writeObjectField(receiver: RuntimeObject, name: string, value: YuValue): ExecutionCommand {
+    if (this.constantFieldsOf(receiver).has(name)) {
+      return raise(error("FieldAccess", `Cannot reassign constant '${name}'`));
+    }
+    if (!receiver.hasField(name) && this.context.config.openObjects !== true) {
+      return raise(error("FieldAccess", `${receiver.className === "" ? receiver.identifier : receiver.className} has no field '${name}'`));
+    }
+    receiver.fields.set(name, value);
+    return new StepCommand(value);
+  }
+
+  /** `C.name = value`: assigns the class field `name` of `receiver` or the superclass that declares it. */
+  private writeClassField(receiver: RuntimeClass, name: string, value: YuValue): ExecutionCommand {
+    const holder = declaringClass(this.superclassChain(receiver), name);
+    if (holder === undefined) {
+      return raise(error("FieldAccess", `${receiver.identifier} has no field '${name}'`));
+    }
+    const denied = this.checkAccess("FieldAccess", name, holder.classFieldVisibility.get(name), holder);
+    if (denied !== undefined) {
+      return denied;
+    }
+    if (holder.classConstantFields.has(name)) {
+      return raise(error("FieldAccess", `Cannot reassign constant '${name}'`));
+    }
+    holder.classFields.set(name, value);
+    return new StepCommand(value);
+  }
+
+  /** The member class `name` of `owner` or of a superclass of it. */
+  public memberClass(owner: RuntimeClass, name: string): RuntimeClass | undefined {
+    return this.superclassChain(owner)
+      .map((cls) => cls.memberClasses.get(name))
+      .find((member) => member !== undefined);
+  }
+
+  /** The class of an instance, found where the instance was created. */
+  public classOf(instance: RuntimeObject): RuntimeClass | undefined {
+    return instance.className === "" ? undefined : this.getClassDef(instance.className, instance.scope);
+  }
+
+  /**
+   * The instance an instance of the inner class `cls` belongs to when created
+   * here: the running `self`, or the instance it belongs to, and so on
+   * outward, whichever is an instance of `cls`'s enclosing class.
+   */
+  public enclosingInstance(cls: RuntimeClass): RuntimeObject | undefined {
+    const self = this.context.isDefined("self") ? this.context.lookup("self") : undefined;
+    return cls.enclosing === undefined || self === undefined || !isRuntimeObject(self)
+      ? undefined
+      : this.outward(self, cls.enclosing);
+  }
+
+  /** The member class `name` of a class, or of an object's class. */
+  public memberClassOf(owner: YuValue, name: string): RuntimeClass | undefined {
+    const cls = isRuntimeClass(owner) ? owner : isRuntimeObject(owner) ? this.classOf(owner) : undefined;
+    return cls === undefined ? undefined : this.memberClass(cls, name);
+  }
+
+  /** The enclosing instance of the running inner instance: the nearest, or the nearest of class `className`. */
+  public outerSelf(className?: string): ExecutionCommand {
+    const self = this.context.isDefined("self") ? this.context.lookup("self") : undefined;
+    const outer = self !== undefined && isRuntimeObject(self) ? self.outer : undefined;
+    const found = className === undefined ? outer : this.outward(outer, this.getClassDef(className));
+    return found === undefined
+      ? raise(error("OuterSelf", `No enclosing instance${className === undefined ? "" : ` of ${className}`}.`))
+      : new StepCommand(found);
+  }
+
+  /** `instance` or the first instance it belongs to, outward, that is an instance of `cls`. */
+  public outward(instance: RuntimeObject | undefined, cls: OOPEntity): RuntimeObject | undefined {
+    for (let candidate = instance; candidate !== undefined; candidate = candidate.outer) {
+      if (this.getResolutionChain(candidate).includes(cls)) {
+        return candidate;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * The fields of `outer` and of the instances it belongs to, outward, as
+   * scope frames on top of `tail`: what an inner instance's methods read as
+   * bare names after its own fields.
+   */
+  private enclosingFrames(outer: RuntimeObject | undefined, tail: EnvStack): EnvStack {
+    return outer === undefined
+      ? tail
+      : { head: outer.fields, constants: this.constantFieldsOf(outer), tail: this.enclosingFrames(outer.outer, tail) };
+  }
+
+  /** The arity of the first method named `selector` in `tables`, in lookup order. */
+  private arityOf(tables: ReadonlyMap<string, RuntimeFunction>[], selector: string): number | undefined {
+    for (const methods of tables) {
+      for (const [key, method] of methods) {
+        if (key.slice(0, key.lastIndexOf("/")) === selector) {
+          return method.arity;
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * An operator the core's table does not accept on two values, as a message
+   * to a primitive left operand whose language understands its selector:
+   * Wollok's `[1] + [2]` runs lang.wlk's `Collection.+`. Undefined when the
+   * language has no such selector or method, so the core's error stands.
+   */
+  public sendPrimitiveOperator(operator: string, left: YuValue, right: YuValue): ExecutionCommand | undefined {
+    const selector = this.context.config.operatorSelectors?.[operator as RedefinableOperator];
+    if (selector === undefined || !isPlainValue(left)) {
+      return undefined;
+    }
+    const match = this.resolve({ receiver: left, selector, arity: 1 });
+    return match === undefined ? undefined : this.runResolved(left, match, selector, [right]);
   }
 
   public dispatchPrimitive(
@@ -540,3 +785,31 @@ export class ObjectRuntime {
     );
   }
 }
+
+/** A value that is neither an object nor a data value: a primitive, whose methods are its language's resolvers'. */
+const isPlainValue = (value: YuValue): boolean => !isRuntimeObject(value) && !(value instanceof YuData);
+
+/** The value bound to `name` in `env` or an enclosing frame, if any. */
+export const lookupIn = (env: EnvStack, name: string): YuValue | undefined => {
+  for (let frame: EnvStack | null = env; frame !== null; frame = frame.tail) {
+    if (frame.head.has(name)) {
+      return frame.head.get(name);
+    }
+  }
+  return undefined;
+};
+
+
+const BOUND_RECEIVER = "__bound_receiver";
+
+/** A function that sends `selector` to `receiver` with its arguments: a method read as a value. */
+const boundMethod = (receiver: YuValue, selector: string, arity: number, globals: EnvStack): RuntimeFunction => {
+  const params = Array.from({ length: arity }, (_, i) => new SymbolPrimitive(`__arg${i}`));
+  const send = new Send(new SymbolPrimitive(BOUND_RECEIVER), new SymbolPrimitive(selector), params);
+  const equation = {
+    patterns: params.map((p) => new VariablePattern(p)),
+    body: new UnguardedBody(new Sequence([new Return(send)])),
+  };
+  const closure = { head: new Map<string, YuValue>([[BOUND_RECEIVER, receiver]]), tail: globals };
+  return new RuntimeFunction(arity, [equation], selector, undefined, closure);
+};

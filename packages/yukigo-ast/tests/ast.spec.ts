@@ -1,6 +1,18 @@
 import { expect } from "chai";
 import {
   ASTNode,
+  Attribute,
+  FieldAccess,
+  Self,
+  DefaultPattern,
+  RestPattern,
+  Break,
+  Case,
+  Continue,
+  For,
+  Repeat,
+  Switch,
+  While,
   Class,
   ObjectConstructor,
   Equation,
@@ -64,7 +76,7 @@ describe("AST", () => {
     expect(node.identifier).to.equal(identifier);
     expect(node.expression).to.equal(expression);
     expect(node.extendsSymbol).to.be.undefined;
-    expect(node.implementsNode).to.be.undefined;
+    expect(node.implementsNodes).to.deep.equal([]);
     expect(node.includes).to.deep.equal([]);
   });
 
@@ -106,6 +118,80 @@ describe("AST", () => {
       const method = new Method(new SymbolPrimitive("m"), [equation], undefined, false, true);
       expect(method.isStatic).to.equal(true);
       expect(method.toJSON()).to.include({ isStatic: true });
+    });
+  });
+  describe("Loop labels and switch fallthrough", () => {
+    const body = new Sequence([]);
+    const one = new NumberPrimitive(1);
+    const outer = new SymbolPrimitive("outer");
+
+    it("leaves out unset labels and fallthrough", () => {
+      for (const node of [
+        new While(one, body),
+        new Repeat(one, body),
+        new For(body, []),
+        new ForLoop({ initialization: body, condition: one, update: body, body }),
+        new Break(),
+        new Continue(),
+        new Switch(one, [new Case(one, body)]),
+      ]) {
+        expect(node.toJSON()).to.not.have.property("label");
+        expect(node.toJSON()).to.not.have.property("fallthrough");
+      }
+    });
+
+    it("serializes a label on loops, switch, break and continue", () => {
+      for (const node of [
+        new While(one, body, undefined, outer),
+        new Repeat(one, body, undefined, outer),
+        new For(body, [], undefined, outer),
+        new ForLoop({ initialization: body, condition: one, update: body, body, label: outer }),
+        new Break(undefined, undefined, outer),
+        new Continue(undefined, undefined, outer),
+        new Switch(one, [], undefined, undefined, false, outer),
+      ]) {
+        expect(node.toJSON()).to.deep.include({ label: outer.toJSON() });
+      }
+    });
+
+    it("serializes a switch that falls through", () => {
+      const node = new Switch(one, [new Case(one, body)], undefined, undefined, true);
+      expect(node.fallthrough).to.equal(true);
+      expect(node.toJSON()).to.include({ fallthrough: true });
+    });
+  });
+  describe("Sequence", () => {
+    it("opens no scope unless marked", () => {
+      const block = new Sequence([]);
+      expect(block.opensScope).to.equal(false);
+      expect(block.toJSON()).to.not.have.property("opensScope");
+    });
+
+    it("serializes a block that opens a scope", () => {
+      const block = new Sequence([], undefined, true);
+      expect(block.toJSON()).to.include({ opensScope: true });
+    });
+  });
+  describe("Parameters", () => {
+    it("serializes a rest parameter", () => {
+      expect(new RestPattern(new SymbolPrimitive("xs")).toJSON()).to.deep.include({ type: "RestPattern" });
+    });
+
+    it("serializes a parameter with a default", () => {
+      const json = new DefaultPattern(new VariablePattern(new SymbolPrimitive("b")), new NumberPrimitive(2)).toJSON();
+      expect(json).to.include({ type: "DefaultPattern" });
+      expect(json).to.have.property("value");
+    });
+  });
+  describe("Objects", () => {
+    it("serializes a field access", () => {
+      expect(new FieldAccess(new Self(), new SymbolPrimitive("x")).toJSON()).to.include({ type: "FieldAccess" });
+    });
+
+    it("serializes visibility only when set", () => {
+      expect(new Method(new SymbolPrimitive("m"), []).toJSON()).to.not.have.property("visibility");
+      expect(new Method(new SymbolPrimitive("m"), [], undefined, false, false, "private").toJSON()).to.include({ visibility: "private" });
+      expect(new Attribute(new SymbolPrimitive("x"), new NumberPrimitive(1), undefined, false, "protected").toJSON()).to.include({ visibility: "protected" });
     });
   });
 });

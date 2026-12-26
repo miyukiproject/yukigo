@@ -9,16 +9,8 @@ import {
 } from "yukigo-ast";
 import { Interpreter } from "../interpreter/index.js";
 import { FailedAssert } from "../interpreter/components/TestRunner.js";
-import {
-  DefaultConfiguration,
-} from "../interpreter/components/RuntimeContext.js";
 import { UnexpectedNode } from "../interpreter/errors.js";
-import { InterpreterConfig } from "../utils/helpers.js";
-import {
-  isLanguageDefinition,
-  type LanguageDefinition,
-  type RunOptions,
-} from "../language/index.js";
+import type { LanguageDefinition, RunOptions } from "../language/index.js";
 
 export type TestStatus = "passed" | "failed" | "error";
 
@@ -162,29 +154,8 @@ export class Tester {
    * @param language The language of the program and its tests.
    * @param program The user's program and tests, as `syntax.parse` returns them.
    */
-  constructor(
-    language: LanguageDefinition,
-    program: AST,
-    options?: Partial<RunOptions>,
-  );
-  /**
-   * @deprecated Pass a `LanguageDefinition` instead.
-   * @param ast The whole program, prelude included.
-   */
-  constructor(ast: AST, config?: Partial<InterpreterConfig>);
-  constructor(
-    first: LanguageDefinition | AST,
-    second: AST | Partial<InterpreterConfig> = DefaultConfiguration,
-    options: Partial<RunOptions> = {},
-  ) {
-    if (isLanguageDefinition(first)) {
-      const program = second as AST;
-      this.newInterpreter = () => new Interpreter(first, program, options);
-    } else {
-      const config = second as Partial<InterpreterConfig>;
-      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated Tester signature needs the deprecated Interpreter one
-      this.newInterpreter = () => new Interpreter(first, config);
-    }
+  constructor(language: LanguageDefinition, program: AST, options: Partial<RunOptions> = {}) {
+    this.newInterpreter = () => new Interpreter(language, program, options);
   }
 
   /**

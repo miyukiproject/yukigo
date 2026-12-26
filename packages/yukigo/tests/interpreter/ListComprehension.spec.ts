@@ -28,11 +28,12 @@ import {
   BindCommand,
 } from "../../src/interpreter/components/kernel/commands.js";
 import { YuArray } from "../../src/interpreter/primitives/sequences/YuArray.js";
+import { bareLanguage } from "../bareLanguage.js";
 
 describe("ListComprehension Spec", () => {
   describe("Falla 1: Truncamiento (evaluates all generator elements)", () => {
     it("evaluates [x * 2 | x <- [1..5]] to all 5 elements in eager mode", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new ArithmeticBinaryOperation(
           "Multiply",
@@ -51,7 +52,7 @@ describe("ListComprehension Spec", () => {
     });
 
     it("evaluates [x * 2 | x <- [1..5]] in lazy mode and realizes all elements", () => {
-      const interpreter = new Interpreter([], { lazyLoading: true });
+      const interpreter = new Interpreter(bareLanguage({ evaluation: "lazy" }), []);
       const comp = new ListComprehension(
         new ArithmeticBinaryOperation(
           "Multiply",
@@ -80,7 +81,7 @@ describe("ListComprehension Spec", () => {
 
   describe("Falla 2: Aborto prematuro (filters skip non-matching elements without aborting)", () => {
     it("evaluates [x * 2 | x <- [1..5], x > 2] skipping x=1 and x=2", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new ArithmeticBinaryOperation(
           "Multiply",
@@ -104,7 +105,7 @@ describe("ListComprehension Spec", () => {
     });
 
     it("returns empty array if no element matches condition", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new SymbolPrimitive("x"),
         [
@@ -124,7 +125,7 @@ describe("ListComprehension Spec", () => {
     });
 
     it("evaluates multiple filters in sequence", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new SymbolPrimitive("x"),
         [
@@ -151,7 +152,7 @@ describe("ListComprehension Spec", () => {
 
   describe("Falla 3: Fallo en producto cartesiano (multiple generators advance correctly)", () => {
     it("evaluates Cartesian product [(x, y) | x <- [1..2], y <- [3..4]]", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new TupleExpression([
           new SymbolPrimitive("x"),
@@ -178,7 +179,7 @@ describe("ListComprehension Spec", () => {
     });
 
     it("evaluates dependent generators [(x, y) | x <- [1..3], y <- [1..x]]", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new TupleExpression([
           new SymbolPrimitive("x"),
@@ -209,7 +210,7 @@ describe("ListComprehension Spec", () => {
 
   describe("Falla 4: Cuelgue con secuencias infinitas (lazy evaluation without premature realizeList)", () => {
     it("evaluates [x * 2 | x <- [1..]] lazily without hanging", () => {
-      const interpreter = new Interpreter([], { lazyLoading: true });
+      const interpreter = new Interpreter(bareLanguage({ evaluation: "lazy" }), []);
       const comp = new ListComprehension(
         new ArithmeticBinaryOperation(
           "Multiply",
@@ -242,7 +243,7 @@ describe("ListComprehension Spec", () => {
     });
 
     it("evaluates infinite sequence with condition lazily: take 3 [x | x <- [1..], x > 5]", () => {
-      const interpreter = new Interpreter([], { lazyLoading: true });
+      const interpreter = new Interpreter(bareLanguage({ evaluation: "lazy" }), []);
       const comp = new ListComprehension(
         new SymbolPrimitive("x"),
         [
@@ -275,7 +276,7 @@ describe("ListComprehension Spec", () => {
     });
 
     it("returns LazyList even in eager mode when generator has no end", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new ArithmeticBinaryOperation(
           "Multiply",
@@ -296,7 +297,7 @@ describe("ListComprehension Spec", () => {
 
   describe("Edge cases", () => {
     it("handles comprehension with empty generator [x * 2 | x <- []]", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new ArithmeticBinaryOperation(
           "Multiply",
@@ -315,14 +316,14 @@ describe("ListComprehension Spec", () => {
     });
 
     it("handles comprehension without generators [42 | ]", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(new NumberPrimitive(42), []);
       const res = interpreter.evaluate(comp);
       assert.deepEqual((res as YuValue).toJSON(), [42]);
     });
 
     it("handles String as a sequence generator [c | c <- \"hi\"]", () => {
-      const interpreter = new Interpreter([], { lazyLoading: false });
+      const interpreter = new Interpreter(bareLanguage(), []);
       const comp = new ListComprehension(
         new SymbolPrimitive("c"),
         [

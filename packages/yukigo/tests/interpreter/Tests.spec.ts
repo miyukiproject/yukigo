@@ -18,12 +18,13 @@ import {
 } from "yukigo-ast";
 import { Interpreter } from "../../src/index.js";
 import { FailedAssert } from "../../src/interpreter/components/TestRunner.js";
+import { bareLanguage } from "../bareLanguage.js";
 
 describe("Testing Nodes", () => {
   let interpreter: Interpreter;
 
   beforeEach(() => {
-    interpreter = new Interpreter([]);
+    interpreter = new Interpreter(bareLanguage(), []);
   });
 
   describe("Assertions", () => {

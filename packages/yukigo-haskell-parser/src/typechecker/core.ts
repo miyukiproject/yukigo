@@ -13,8 +13,31 @@ import {
   TypeVar,
 } from "./checker.js";
 
+import { ResultMethodUses } from "./resultMethods.js";
+
 export class CoreHM {
   private nextVarId = 0;
+  /** Methods whose class variable is only in their result, with their class (G4). */
+  public readonly resultMethods = new Map<string, string>();
+  /** The uses of those methods, resolved once the program is checked. */
+  public readonly resultMethodUses = new ResultMethodUses();
+  /** What to tell when a watched type variable becomes a type, by the variable's id. */
+  private readonly watches = new Map<number, Array<(typeName: string) => void>>();
+
+  /** Calls `onType` with the type constructor `v` is unified with, if it ever is. */
+  public watch(v: TypeVar, onType: (typeName: string) => void): void {
+    this.watches.set(v.id, [...(this.watches.get(v.id) ?? []), onType]);
+  }
+
+  /** A variable bound to a type tells its watchers; bound to a variable, it passes them on. */
+  private notifyWatches(v: TypeVar, t: Type): void {
+    const watchers = this.watches.get(v.id) ?? [];
+    if (t.type === "TypeVar") {
+      this.watches.set(t.id, [...(this.watches.get(t.id) ?? []), ...watchers]);
+    } else {
+      watchers.forEach((onType) => onType(t.name));
+    }
+  }
   constructor(
     private aliases: Map<string, Type> = new Map(),
     public typeClasses: Map<string, string[]> = new Map()
@@ -145,6 +168,7 @@ export class CoreHM {
     for (const constraint of v.constraints) {
       this.checkConstraint(constraint, t);
     }
+    this.notifyWatches(v, t);
     if (t.type === "TypeVar") {
       for (const constraint of t.constraints) {
         this.checkConstraint(constraint, v);

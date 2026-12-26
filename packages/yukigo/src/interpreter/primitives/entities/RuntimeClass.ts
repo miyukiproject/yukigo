@@ -1,9 +1,18 @@
-import { ExecutionCommand } from "../../components/kernel/commands.js";
+import type { ASTNode, Class, Interface, Visibility } from "yukigo-ast";
+import type { ExecutionCommand } from "../../components/kernel/commands.js";
 import { InterpreterError } from "../../errors.js";
-import { boolean, error, raise } from "../../utils.js";
+import { boolean, error, raise, type EnvStack } from "../../utils.js";
 import { YuValue } from "../YuValue.js";
-import { RuntimeFunction } from "./RuntimeFunction.js";
+import type{ RuntimeFunction } from "./RuntimeFunction.js";
 import { RuntimeObject } from "./RuntimeObject.js";
+import { YuNil } from "../scalars/YuNil.js";
+
+/** What a class declares for its own fields: see `RuntimeClass.withClassState`. */
+export interface ClassState {
+  initializers: ReadonlyMap<string, ASTNode>;
+  constants: ReadonlySet<string>;
+  visibility: ReadonlyMap<string, Visibility>;
+}
 
 export class RuntimeClass extends YuValue {
   public readonly kind = "RuntimeClass";
@@ -15,11 +24,70 @@ export class RuntimeClass extends YuValue {
     return this;
   }
 
+  /** The fields it declares private or protected. */
+  public fieldVisibility: ReadonlyMap<string, Visibility> = new Map();
+
+  public withFieldVisibility(visibility: ReadonlyMap<string, Visibility>): this {
+    this.fieldVisibility = visibility;
+    return this;
+  }
+
   /** Methods the class itself understands, keyed `selector/arity` like `methods`. */
   public classMethods: ReadonlyMap<string, RuntimeFunction> = new Map();
 
+  /**
+   * Where the class was declared, so its superclass and mixins are found by
+   * name there, not wherever a message reaches it. Unset for a global class.
+   */
+  public scope?: EnvStack;
+
+  public withScope(scope: EnvStack): this {
+    this.scope = scope;
+    return this;
+  }
+
   public withClassMethods(methods: ReadonlyMap<string, RuntimeFunction>): this {
     this.classMethods = methods;
+    return this;
+  }
+
+  /** The fields of the class itself (static fields), live: methods read and assign this map. */
+  public classFields = new Map<string, YuValue>();
+  /** The expression each class field is initialized with, in declaration order. */
+  public classFieldInitializers: ReadonlyMap<string, ASTNode> = new Map();
+  /** The class fields it declares constant. */
+  public classConstantFields: ReadonlySet<string> = new Set();
+  /** The class fields it declares private or protected. */
+  public classFieldVisibility: ReadonlyMap<string, Visibility> = new Map();
+
+  /** The classes declared among its members, by name (J9). */
+  public memberClasses = new Map<string, RuntimeClass>();
+  /** For a member class, the class it is declared in. */
+  public enclosing?: RuntimeClass;
+  /** For a member class, whether each instance belongs to an instance of `enclosing` (Java's inner classes). */
+  public inner = false;
+
+  /** The member class declarations, which `buildClass` turns into `memberClasses`. */
+  public memberNodes: ReadonlyArray<Class | Interface> = [];
+
+  public withMemberNodes(nodes: ReadonlyArray<Class | Interface>): this {
+    this.memberNodes = nodes;
+    return this;
+  }
+
+  /** Whether it is an interface: an entity classes include, which is never instantiated. */
+  public isInterface = false;
+
+  public asInterface(): this {
+    this.isInterface = true;
+    return this;
+  }
+
+  public withClassState(state: ClassState): this {
+    this.classFields = new Map([...state.initializers.keys()].map((name) => [name, YuNil.getInstance()]));
+    this.classFieldInitializers = state.initializers;
+    this.classConstantFields = state.constants;
+    this.classFieldVisibility = state.visibility;
     return this;
   }
 
@@ -38,7 +106,7 @@ export class RuntimeClass extends YuValue {
   public equals(other: YuValue): ExecutionCommand {
     return boolean(other === this);
   }
-  public compare(other: YuValue): ExecutionCommand {
+  public compare(_: YuValue): ExecutionCommand {
     return raise(error("RuntimeClass.compare", "Classes are not comparable"));
   }
 
@@ -52,17 +120,20 @@ export class RuntimeClass extends YuValue {
    * Creates a new instance of an Object.
    */
   public instantiate(identifier: string): RuntimeObject {
-    if (this.isAbstract)
+    if (this.isInterface || this.isAbstract) {
       throw new InterpreterError(
         "[ObjectRuntime]",
-        `Cannot instantiate abstract class ${this.identifier}`,
+        `Cannot instantiate ${this.isInterface ? "interface" : "abstract class"} ${this.identifier}`,
       );
-    return new RuntimeObject(
+    }
+    const instance = new RuntimeObject(
       identifier,
       this.identifier,
       new Map(this.fields),
       new Map(),
     );
+    instance.scope = this.scope;
+    return instance;
   }
 
   public toJSON(): unknown {

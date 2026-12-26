@@ -1,0 +1,80 @@
+[
+  {
+    "id": 61,
+    "guideId": 24,
+    "lesson": "field access on any receiver, and methods as values (D10)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(class Point (field x 0) (field y 0) (method plus (other) (+ x (get other x))) (method move (other) (assign (get other x) 7) (get other x)))\n(class Named (method name () \"named\"))\n(class Base (method hello (who) (list \"hi\" who)))\n(class Sub :extends Base :includes (Named) (field z 1))\n(class Util (static-method twice (n) (* 2 n)))\n(fun read-other () (var a (new Point)) (var b (new Point)) (assign (get b x) 5) (send a plus b))\n(fun chained () (var a (new Point)) (var b (new Point)) (assign (get a x) (assign (get b x) 3)) (list (get a x) (get b x)))\n(fun bound () (var f (get (new Sub) hello)) (call f \"ana\"))\n(fun bound-mixin () (var f (get (new Sub) name)) (call f))\n(fun class-side () (var f (get Util twice)) (call f 4))\n(fun missing () (var caught nil) (try (get (new Point) w) (catch e (set caught e))) caught)\n(fun not-object () (var caught nil) (try (get 3 x) (catch e (set caught e))) caught)\n",
+    "extra": null,
+    "test": "(test \"reads another object's field\" (assert-equals 5 (call read-other)))\n(test \"assigns another object's field from a method\" (assert-equals 7 (send (new Point) move (new Point))))\n(test \"a field assignment answers the value\" (assert-equals (list 3 3) (call chained)))\n(test \"a method read as a field is bound to its receiver\" (assert-equals (list \"hi\" \"ana\") (call bound)))\n(test \"a method from a mixin, read as a field\" (assert-equals \"named\" (call bound-mixin)))\n(test \"a class method read from the class\" (assert-equals 8 (call class-side)))\n(test \"a missing field raises\" (assert-equals \"toy error: FieldAccess\" (call missing)))\n(test \"a receiver that is not an object raises\" (assert-equals \"toy error: FieldAccess\" (call not-object)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 62,
+    "guideId": 24,
+    "lesson": "private and protected members (D10)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(class Account (field :private balance 10) (field :protected owner \"ana\")\n  (method :private secret () 42)\n  (method :protected audit () \"audited\")\n  (method reveal () (send self secret))\n  (method peek (other) (get other balance))\n  (method later () (var f (lambda () (send self secret))) (call f)))\n(class Savings :extends Account (method check () (send self audit)) (method who () (get self owner)))\n(fun outside-method () (var caught nil) (try (send (new Account) secret) (catch e (set caught e))) caught)\n(fun outside-field () (var caught nil) (try (get (new Account) balance) (catch e (set caught e))) caught)\n(fun outside-protected () (var caught nil) (try (send (new Account) audit) (catch e (set caught e))) caught)\n(fun outside-protected-field () (var caught nil) (try (get (new Account) owner) (catch e (set caught e))) caught)\n",
+    "extra": null,
+    "test": "(test \"a private method from its own class\" (assert-equals 42 (send (new Account) reveal)))\n(test \"a private field of another instance of the same class\" (assert-equals 10 (send (new Account) peek (new Account))))\n(test \"a private method from a closure inside a method of its class\" (assert-equals 42 (send (new Account) later)))\n(test \"a protected method from a subclass\" (assert-equals \"audited\" (send (new Savings) check)))\n(test \"a protected field from a subclass\" (assert-equals \"ana\" (send (new Savings) who)))\n(test \"a private method from outside raises\" (assert-equals \"toy error: Send\" (call outside-method)))\n(test \"a private field from outside raises\" (assert-equals \"toy error: FieldAccess\" (call outside-field)))\n(test \"a protected method from outside raises\" (assert-equals \"toy error: Send\" (call outside-protected)))\n(test \"a protected field from outside raises\" (assert-equals \"toy error: FieldAccess\" (call outside-protected-field)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 63,
+    "guideId": 24,
+    "lesson": "open objects grow fields (D4)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(class Bag (field n 0) (method grow () (assign (get self extra) 5) (get self extra)))\n(fun outside () (var b (new Bag)) (assign (get b color) \"red\") (get b color))\n(fun never-assigned () (var caught nil) (try (get (new Bag) missing) (catch e (set caught e))) caught)\n",
+    "extra": null,
+    "test": "(test \"a method creates a field on self\" (assert-equals 5 (send (new Bag) grow)))\n(test \"a field created from outside\" (assert-equals \"red\" (call outside)))\n(test \"a field never assigned still raises\" (assert-equals \"toy error: FieldAccess\" (call never-assigned)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "config": {
+      "openObjects": true
+    }
+  },
+  {
+    "id": 64,
+    "guideId": 24,
+    "lesson": "closed objects reject new fields (D4)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(class Bag (field n 0) (method grow () (assign (get self extra) 5) (get self extra)))\n(fun grow-closed () (var caught nil) (try (send (new Bag) grow) (catch e (set caught e))) caught)\n",
+    "extra": null,
+    "test": "(test \"assigning an undeclared field raises\" (assert-equals \"toy error: FieldAccess\" (call grow-closed)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 65,
+    "guideId": 24,
+    "lesson": "without implicit self, fields are not bare names (D8)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(var x \"global\")\n(class Point (field x \"field\") (method bare () x) (method explicit () (get self x)) (method set-bare () (set x \"changed\") (get self x)))\n",
+    "extra": null,
+    "test": "(test \"a bare name reads the global\" (assert-equals \"global\" (send (new Point) bare)))\n(test \"self reads the field\" (assert-equals \"field\" (send (new Point) explicit)))\n(test \"assigning a bare name leaves the field\" (assert-equals \"field\" (send (new Point) set-bare)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "config": {
+      "implicitSelf": false
+    }
+  },
+  {
+    "id": 66,
+    "guideId": 24,
+    "lesson": "with implicit self, fields are bare names (D8)",
+    "language": "toy",
+    "prelude": "",
+    "solution": "(var x \"global\")\n(class Point (field x \"field\") (method bare () x) (method explicit () (get self x)) (method set-bare () (set x \"changed\") (get self x)))\n",
+    "extra": null,
+    "test": "(test \"a bare name reads the field\" (assert-equals \"field\" (send (new Point) bare)))\n(test \"assigning a bare name writes the field\" (assert-equals \"changed\" (send (new Point) set-bare)))\n",
+    "expectations": [],
+    "mapErrors": true
+  }
+]

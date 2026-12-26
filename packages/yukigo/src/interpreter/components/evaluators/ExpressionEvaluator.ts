@@ -4,8 +4,11 @@ import {
   CompositionExpression,
   ConsExpression,
   DataExpression,
+  type RecordUpdate,
   Exist,
   ExpressionVisitor,
+  type FunctorExpression,
+  type LogicVariable,
   Findall,
   Forall,
   Goal,
@@ -21,12 +24,19 @@ import {
   Send,
   SymbolPrimitive,
   TupleExpression,
+  SetPrimitive,
+  MapPrimitive,
+  type Expression,
   Return,
   Sequence,
   Super,
   UnguardedBody,
   VariablePattern,
   TypeCast,
+  NamedArgument,
+  FieldAccess,
+  OuterSelf,
+  Self,
 } from "yukigo-ast";
 import {
   BindCommand,
@@ -38,14 +48,18 @@ import {
 import { Constructor, EvaluatorBase } from "./BaseEvaluator.js";
 import { InterpreterError } from "../../errors.js";
 import {
-  YuArray,
   YuValue,
   EquationRuntime,
   RuntimeClass,
   RuntimeFunction,
+  RuntimeObject,
+  YuArray,
+  YuTuple,
 } from "../../primitives/index.js";
-import { boolean, EnvStack, isTrue } from "../../utils.js";
+import { buildMap, buildSet } from "../values/collections.js";
+import { boolean, EnvStack, error, isTrue, raise } from "../../utils.js";
 import { EnvBuilderVisitor } from "../EnvBuilder.js";
+import { buildData, updateData } from "../dataTypes.js";
 import {
   getClassFields,
   getClassInitializers,
@@ -65,11 +79,35 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     extends Base
     implements Partial<ExpressionVisitor<ExecutionCommand>>
   {
+    /** A set of the elements' values, without duplicates under `Equal` */
+    visitSetPrimitive(node: SetPrimitive): ExecutionCommand {
+      return new BindCommand(this.evaluateAll(node.elements), (values) => buildSet((values as YuArray).items, this.context));
+    }
+    /** A map of the entries' values, a repeated key keeping its last value */
+    visitMapPrimitive(node: MapPrimitive): ExecutionCommand {
+      return new BindCommand(this.evaluateAll(node.entries.flat()), (values) => {
+        const items = (values as YuArray).items;
+        const entries = node.entries.map((_, i): [YuValue, YuValue] => [items[2 * i], items[2 * i + 1]]);
+        return buildMap(entries, this.context);
+      });
+    }
+    /** The values of `nodes`, evaluated in order, as a list. */
+    evaluateAll(nodes: Expression[]): ExecutionCommand {
+      const results: YuValue[] = [];
+      const next = (index: number): ExecutionCommand =>
+        index >= nodes.length
+          ? new StepCommand(new YuArray(results))
+          : new BindCommand(this.evaluate(nodes[index]), (value) => {
+              results.push(value);
+              return next(index + 1);
+            });
+      return next(0);
+    }
     visitTupleExpr(node: TupleExpression): ExecutionCommand {
       const results: YuValue[] = [];
       const evaluateNext = (index: number): ExecutionCommand => {
         if (index >= node.elements.length)
-          return new StepCommand(new YuArray(results));
+          return new StepCommand(new YuTuple(results));
         return new BindCommand(this.evaluate(node.elements[index]), (val) => {
           results.push(val);
           return evaluateNext(index + 1);
@@ -78,27 +116,14 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       return evaluateNext(0);
     }
     visitDataExpr(node: DataExpression): ExecutionCommand {
-      const fieldValues = new Map<string, YuValue>();
-
-      const evaluateFields = (index: number): ExecutionCommand => {
-        if (index >= node.contents.length) {
-          const identifier = node.name.value;
-          const classDef = new RuntimeClass(
-            identifier,
-            fieldValues,
-            new Map(),
-            [],
-          );
-          return new StepCommand(classDef.instantiate(identifier));
-        }
-        const field = node.contents[index];
-        return new BindCommand(this.evaluate(field.expression), (value) => {
-          fieldValues.set(field.name.value, value);
-          return evaluateFields(index + 1);
-        });
-      };
-
-      return evaluateFields(0);
+      return buildData(node, this.context, (expr) => this.evaluate(expr));
+    }
+    visitRecordUpdate(node: RecordUpdate): ExecutionCommand {
+      return new BindCommand(this.evaluate(node.expression), (raw) =>
+        new BindCommand(this.context.forceValue(raw), (value) =>
+          updateData(value, node.contents, (expr) => this.evaluate(expr)),
+        ),
+      );
     }
     visitConsExpr(node: ConsExpression): ExecutionCommand {
       return this.context.lazyRuntime.evaluateCons(node, this);
@@ -127,22 +152,36 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
       };
       return evaluateNext(0);
     }
+    /** A call: positional arguments in order, then `NamedArgument`s by parameter name. */
     visitCall(node: Call): ExecutionCommand {
       return new BindCommand(this.evaluate(node.callee), (callee) => {
         const args: YuValue[] = [];
+        const named = new Map<string, YuValue>();
         const evaluateArgs = (index: number): ExecutionCommand => {
-          if (index < node.args.length)
-            return new BindCommand(this.evaluate(node.args[index]), (val) => {
+          if (index < node.args.length) {
+            const arg = node.args[index];
+            if (arg instanceof NamedArgument || arg.constructor.name === "NamedArgument") {
+              const namedArg = arg as NamedArgument;
+              const name = namedArg.identifier.value;
+              if (named.has(name))
+                return raise(error("Call", `'${callee instanceof RuntimeFunction ? callee.name : "call"}' got '${name}' twice`));
+              return new BindCommand(this.evaluate(namedArg.expression), (val) => {
+                named.set(name, val);
+                return evaluateArgs(index + 1);
+              });
+            }
+            return new BindCommand(this.evaluate(arg), (val) => {
               args.push(val);
               return evaluateArgs(index + 1);
             });
+          }
 
           if (!(callee instanceof RuntimeFunction))
             return new FailCommand(
               new InterpreterError("Call", "Target is not a function"),
             );
 
-          return this.context.funcRuntime.apply(callee, args);
+          return this.context.funcRuntime.apply(callee, args, named.size > 0 ? named : undefined);
         };
         return evaluateArgs(0);
       });
@@ -292,13 +331,33 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitGoal(node: Goal): ExecutionCommand {
       return getLogicEngine(this, this.context).solveGoalLike(node);
     }
+    /** A logic variable read by an evaluated expression: its value in this activation. */
+    visitLogicVariable(node: LogicVariable): ExecutionCommand {
+      return new StepCommand(this.context.lookup(node.identifier.value));
+    }
+    /** A compound term is data, not something to evaluate. */
+    visitFunctorExpression(node: FunctorExpression): ExecutionCommand {
+      return raise(
+        error("FunctorExpression", `${node.identifier.value}/${node.args.length} is not a function`),
+      );
+    }
+    /** The enclosing instance of the running inner instance: of class `className`, or the nearest. */
+    visitOuterSelf(node: OuterSelf): ExecutionCommand {
+      return this.context.objRuntime.outerSelf(node.className?.value);
+    }
+
+    visitFieldAccess(node: FieldAccess): ExecutionCommand {
+      return new BindCommand(this.evaluate(node.receiver), (receiver) =>
+        this.context.objRuntime.readField(receiver, node.name.value),
+      );
+    }
     visitSend(node: Send): ExecutionCommand {
       if (node.receiver instanceof Super) {
         const methodName = node.selector.value;
         const args: YuValue[] = [];
         const evaluateNextArg = (index: number): ExecutionCommand => {
           if (index >= node.args.length) {
-            return this.context.objRuntime.dispatchSuper(methodName, args);
+            return this.context.objRuntime.dispatchSuper(methodName, args, node.signature);
           }
           return new BindCommand(this.evaluate(node.args[index]), (val) => {
             args.push(val);
@@ -313,7 +372,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         const args: YuValue[] = [];
         const evaluateNextArg = (index: number): ExecutionCommand => {
           if (index >= node.args.length) {
-            return this.context.objRuntime.dispatch(receiver, methodName, args);
+            return this.context.objRuntime.dispatch(receiver, methodName, args, { signature: node.signature, toSelf: node.receiver instanceof Self });
           }
           return new BindCommand(this.evaluate(node.args[index]), (val) => {
             args.push(val);
@@ -325,21 +384,46 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     }
 
     visitNew(node: New): ExecutionCommand {
+      if (node.qualifier !== undefined) {
+        return new BindCommand(this.evaluate(node.qualifier), (qualifier) => this.instantiateMember(node, qualifier));
+      }
       const className = node.identifier.value;
       const classDef = this.context.lookup(className);
       if (!(classDef instanceof RuntimeClass))
         return new FailCommand(
           new InterpreterError("New", `${className} is not a class.`),
         );
+      return this.instantiate(node, classDef);
+    }
 
+    /** `new` of a member class of a class, or of an object's class; the object becomes the enclosing instance. */
+    public instantiateMember(node: New, qualifier: YuValue): ExecutionCommand {
+      const member = this.context.objRuntime.memberClassOf(qualifier, node.identifier.value);
+      if (member === undefined) {
+        return new FailCommand(new InterpreterError("New", `${node.identifier.value} is not a member class of ${qualifier.toString()}.`));
+      }
+      return this.instantiate(node, member, qualifier instanceof RuntimeObject ? qualifier : undefined);
+    }
+
+    /**
+     * Creates and initializes an instance of `classDef`. An instance of an
+     * inner class belongs to `outer`, or else to the enclosing instance in
+     * scope; there must be one.
+     */
+    public instantiate(node: New, classDef: RuntimeClass, outer?: RuntimeObject): ExecutionCommand {
+      const enclosing = classDef.inner ? (outer ?? this.context.objRuntime.enclosingInstance(classDef)) : undefined;
+      if (classDef.inner && enclosing === undefined) {
+        return new FailCommand(new InterpreterError("New", `No enclosing instance for ${classDef.identifier}.`));
+      }
       const instance = classDef.instantiate(node.identifier.value);
+      instance.outer = enclosing;
       instance.fields = getClassFields(classDef, this.context);
 
       const steps = initializationSteps(
         getClassInitializers(classDef, this.context),
         namedArguments(node.args),
       );
-      return initializeObject(this, this.context, instance, steps, positionalArguments(node.args));
+      return initializeObject(this, this.context, instance, steps, positionalArguments(node.args), node.signature);
     }
 
     visitListComprehension(node: ListComprehension): ExecutionCommand {
@@ -351,8 +435,14 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
     visitRangeExpression(node: RangeExpression): ExecutionCommand {
       return this.context.lazyRuntime.evaluateRange(node, this);
     }
+    /** The language's `values.cast` on the value, or the value itself without one. */
     visitTypeCast(node: TypeCast): ExecutionCommand {
-      return node.expression.accept(this);
+      const cast = this.context.config.values?.cast;
+      if (cast === undefined) {
+        return node.expression.accept(this);
+      }
+      return new BindCommand(node.expression.accept(this), (raw) =>
+        new BindCommand(this.context.forceValue(raw), (value) => cast(value, node.body, this.context)));
     }
   };
 }

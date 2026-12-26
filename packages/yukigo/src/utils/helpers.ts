@@ -1,15 +1,16 @@
+import type { RuntimeContext } from "../interpreter/components/RuntimeContext.js";
+import type { YuValue } from "../interpreter/primitives/index.js";
 import { parseDocument } from "yaml";
-import {
-  InspectionRule,
-  TargetSuffix,
-} from "../analyzer/index.js";
+import type { InspectionRule, TargetSuffix } from "../analyzer/index.js";
+import type { ValueSemantics } from "./values.js";
 import type {
   ArithmeticBinaryOperator,
   ComparisonOperatorType,
+  ArithmeticUnaryOperator,
 } from "yukigo-ast";
-import { NativeExtension } from "../interpreter/utils.js";
+import type { NativeExtension } from "../interpreter/utils.js";
 import type { MethodResolver } from "../interpreter/components/dispatch/MethodResolver.js";
-import { YukigoHook } from "../interpreter/components/hooks/YukigoHook.js";
+import type { YukigoHook } from "../interpreter/components/hooks/YukigoHook.js";
 
 const declareMap: Record<string, string> = {
   HasBinding: "Declares",
@@ -31,14 +32,53 @@ type MulangInspection = {
   args?: string[];
 };
 
+type MulangInspectionV2 = {
+    args: string[];
+    binding: string;
+    inspection: string;
+    expected: boolean;
+}
+
 export type LogicSearchMode = "first" | "all" | "stream";
 export type RedefinableOperator =
   | ArithmeticBinaryOperator
   | ComparisonOperatorType;
 
+/**
+ * How a language writes a value as text: the text of the values it writes its
+ * own way, and undefined for the rest, which the core writes. `show` writes a
+ * nested value the same way, the language first.
+ */
+export type Display = (value: YuValue, show: (value: YuValue) => string) => string | undefined;
+
+/** How a language's logic programs behave. */
+export interface LogicSemantics {
+  /**
+   * The functors arithmetic evaluates, keyed `name/arity` (Prolog's `"+/2"`
+   * is `Plus`): a term built from them, as `X = 1+2` builds one, is
+   * evaluated where an expression reads it, as `Y is X * 2` does. Unset: no
+   * term is evaluated.
+   */
+  evaluable?: ReadonlyMap<string, ArithmeticBinaryOperator | ArithmeticUnaryOperator>;
+  /**
+   * Whether unification checks that a variable does not occur in the term it
+   * is bound to, so that `X = f(X)` fails. Default: true. ISO Prolog: false,
+   * and `X = f(X)` builds a cyclic term.
+   */
+  occursCheck?: boolean;
+  /**
+   * What a goal of a predicate that is not defined does: `"fail"` (the
+   * default) or `"error"`, an `Unknown procedure` error a program can catch,
+   * as in ISO Prolog.
+   */
+  unknownPredicate?: "fail" | "error";
+}
+
 export interface InterpreterConfig {
   nativeProviders: Map<string, NativeExtension>;
   lazyLoading: boolean;
+  /** How logic programs behave; see `LogicSemantics`. */
+  logic?: LogicSemantics;
   debug: boolean;
   outputMode: LogicSearchMode;
   mutability: boolean;
@@ -52,22 +92,55 @@ export interface InterpreterConfig {
    */
   operatorSelectors?: Partial<Record<RedefinableOperator, string>>;
   /**
-   * Decimal digits numbers keep: number literals and arithmetic results are
-   * rounded to it (Wollok uses 5). Unset keeps full double precision.
-   */
-  numericPrecision?: number;
-  /**
    * Resolvers asked, in order, for messages sent to values that are not
    * objects, and for those an object does not understand by itself. Unset uses
    * `defaultMethodResolvers()`: the natives, and nil answering nil.
    */
   methodResolvers?: MethodResolver[];
+  /**
+   * The value a body that ends without `return` answers, and a native with no
+   * implementation. Unset answers nil.
+   */
+  unit?(ctx: RuntimeContext): YuValue;
+  /**
+   * Whether assigning a field an object does not declare creates it (Python,
+   * JS). Default: false, it is an error.
+   */
+  openObjects?: boolean;
+  /**
+   * Whether a method sees its receiver's fields as bare names (Java, Wollok).
+   * Default: true. With false (Python, JS, Ruby) fields are reached only
+   * with a `FieldAccess` on `self`.
+   */
+  implicitSelf?: boolean;
+  /** How many applications can run at once; past it, a catchable `StackOverflow` error. Default: no limit. */
+  maxCallDepth?: number;
+  /**
+   * Where a class's mixins go in method lookup: before its superclass
+   * (`"mixins-first"`, the default, as in Wollok), or after its whole
+   * superclass chain (`"superclass-first"`: Java, where a class's method wins
+   * over an interface's default method).
+   */
+  linearization?: "mixins-first" | "superclass-first";
+  /** How values behave where languages differ: see `ValueSemantics`. */
+  values?: ValueSemantics;
+  /**
+   * How a value is written as text, as `Print` writes it (Python `None`,
+   * Haskell `True`). Default: the value's own `toString`.
+   */
+  display?: Display;
+  /**
+   * The modules an `Import` can name, each with the prelude names it
+   * exports (Haskell `Data.Char`). Unset: the language has no modules.
+   */
+  modules?: ReadonlyMap<string, readonly string[]>;
 }
 
 const NEGATION_PREFIXES = new Set(["Not", "Except"]);
 const SUFFIX_ARGS = new Set<TargetSuffix>(["like", "except"]);
 
-const isValidFormat = (inspection: any): inspection is MulangInspection =>
+const isValidFormat = (inspection: unknown): inspection is MulangInspection =>
+  inspection !== null &&
   typeof inspection === "object" &&
   "inspection" in inspection &&
   "binding" in inspection;
@@ -79,10 +152,11 @@ const isValidFormat = (inspection: any): inspection is MulangInspection =>
  */
 export class MulangAdapter {
   public translateMulangInspection(mulangInspection: unknown): InspectionRule {
-    if (!isValidFormat(mulangInspection))
+    if (!isValidFormat(mulangInspection)) {
       throw new Error(
-        `Skipping malformed Mulang inspection entry: ${mulangInspection}`,
+        `Skipping malformed Mulang inspection entry: ${String(mulangInspection)}`,
       );
+    }
 
     // transforms Mulang v0 to v2
     const { inspection, expected, binding, args } =
@@ -102,24 +176,17 @@ export class MulangAdapter {
     };
   }
 
-  public translateMulangExpectations(
-    mulangYamlString: string
-  ): InspectionRule[] {
-    if (!mulangYamlString) return [];
+  public translateMulangExpectations(mulangYamlString: string): InspectionRule[] {
+    if (mulangYamlString === "") {
+      return [];
+    }
     const parsedYaml = parseDocument(mulangYamlString).toJS();
 
-    if (!parsedYaml) return [];
+    if (!parsedYaml) {
+      return []
+    };
 
-    let expectations: any[] = [];
-    if (Array.isArray(parsedYaml)) {
-      expectations = parsedYaml;
-    } else if (Array.isArray(parsedYaml.expectations)) {
-      expectations = parsedYaml.expectations;
-    } else {
-      throw new Error(
-        "Invalid Mulang YAML structure. Expected 'expectations' to be an array."
-      );
-    }
+    const expectations = this.extractExpectations(parsedYaml)
 
     const inspectionRules: InspectionRule[] = [];
 
@@ -131,7 +198,19 @@ export class MulangAdapter {
     return inspectionRules;
   }
 
-  private transformToV2(mulangInspection: MulangInspection) {
+  private extractExpectations(yaml: unknown): unknown[] {
+    if (Array.isArray(yaml)) {
+      return yaml;
+    } 
+    if (yaml !== null && typeof yaml === "object" && "expectations" in yaml && Array.isArray(yaml.expectations)) {
+      return yaml.expectations;
+    }
+    throw new Error(
+      "Invalid Mulang YAML structure. Expected 'expectations' to be an array.",
+    );
+  }
+
+  private transformToV2(mulangInspection: MulangInspection): MulangInspectionV2 {
     const parts = mulangInspection.inspection.split(":");
     const {
       expected,
@@ -151,21 +230,31 @@ export class MulangAdapter {
     };
   }
   private applyV0ToV2(inspection: string, args: string[], binding: string) {
-    if (inspection in declareMap)
+    if (inspection in declareMap) {
       return {
         inspection: declareMap[inspection],
         ...promoteBindingToTarget(args, binding),
       };
+    }
 
-    if (inspection === "HasArity")
+    if (inspection === "HasArity") {
       return {
         inspection: "DeclaresComputationWithArity",
-        args: [args[0], ...(binding && binding !== "*" ? [binding] : [])],
+        args: [args[0], ...(binding !== "" && binding !== "*" ? [binding] : [])],
         binding: "*",
       };
+    }
 
-    if (V0_HAS_INSPECTIONS.has(inspection))
-      return { inspection: inspection === "HasUsage" ? "Uses" : inspection.replace(/^Has/, "Uses"), args, binding };
+    if (V0_HAS_INSPECTIONS.has(inspection)) {
+      return {
+        inspection:
+        inspection === "HasUsage"
+        ? "Uses"
+        : inspection.replace(/^Has/, "Uses"),
+        args,
+        binding,
+      };
+    }
 
     return { inspection, args, binding };
   }
@@ -179,13 +268,13 @@ export class MulangAdapter {
     const matcher =
       matcherIndex !== -1
         ? {
-            type: "with_" + args[matcherIndex].slice(4).toLowerCase(),
+            type: `with_${args[matcherIndex].slice(4).toLowerCase()}`,
             value: args[matcherIndex + 1],
           }
         : undefined;
 
     const consumed = new Set([
-      ...(targetSuffix ? [targetSuffix] : []),
+      ...(targetSuffix !== undefined ? [targetSuffix] : []),
       ...(matcherIndex !== -1
         ? [args[matcherIndex], args[matcherIndex + 1]]
         : []),
@@ -196,7 +285,7 @@ export class MulangAdapter {
     return {
       targetSuffix:
         targetSuffix ??
-        (resolvedArgs.length > 0 ? ("named" as TargetSuffix) : undefined),
+        (resolvedArgs.length > 0 ? "named" : undefined),
       matcher,
       resolvedArgs,
     };
@@ -204,6 +293,6 @@ export class MulangAdapter {
 }
 
 const promoteBindingToTarget = (args: string[], binding: string) => ({
-  args: binding && binding !== "*" ? [binding, ...args] : args,
+  args: binding !== "" && binding !== "*" ? [binding, ...args] : args,
   binding: "*",
 });

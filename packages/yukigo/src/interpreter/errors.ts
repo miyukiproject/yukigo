@@ -64,6 +64,13 @@ export class NotConcatenable extends InterpreterError {
   }
 }
 
+/** An integral division (`Quotient`, `Remainder`, `FloorDivide`, `Modulo`) by zero: a language can map it to its own exception. */
+export class DivisionByZero extends InterpreterError {
+  constructor(op: string) {
+    super("[DivisionByZero]", `${op}: divide by zero`);
+  }
+}
+
 export class UnsupportedOperation extends InterpreterError {
   constructor(val: YuValue, op: string) {
     super("[Unsupported]", `${val.getType()} does not support '${op}'`);

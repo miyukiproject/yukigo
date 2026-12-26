@@ -10,7 +10,8 @@ export type YukigoPrimitive =
   | "YuString"
   | "YuChar"
   | "YuNil"
-  | "YuBoolean";
+  | "YuBoolean"
+  | "YuAtom";
 
 /**
  * Abstract base class for all Primitives to reduce boilerplate.
@@ -45,13 +46,43 @@ abstract class BasePrimitive<T> extends ASTNode {
   }
 }
 
+/** What a number literal says besides its value (`NumberPrimitive`). */
+export interface NumberLiteralOptions {
+  numericType?: string;
+  real?: boolean;
+  text?: string;
+}
+
 /**
  * Generic number primitive
  * @category Literals
  */
 export class NumberPrimitive extends BasePrimitive<number> {
+  /** The declared numeric type the source spells (Java's `3L`, `2.5f`); unset, the language's literal type. */
+  public numericType?: string;
+  /** Whether the source writes a real literal (`3.0`): it takes the language's real literal type. */
+  public real: boolean;
+  /** The literal's digits, kept for integers past 2^53, which `value` cannot hold exactly. */
+  public text?: string;
+
+  constructor(value: number, loc?: SourceLocation, options: NumberLiteralOptions = {}) {
+    super(value, loc);
+    this.numericType = options.numericType;
+    this.real = options.real ?? !Number.isInteger(value);
+    this.text = options.text;
+  }
+
   protected get jsonType(): YukigoPrimitive {
     return "YuNumber";
+  }
+
+  public override toJSON(): SerializeNode {
+    const extra = {
+      ...(this.numericType === undefined ? {} : { numericType: this.numericType }),
+      ...(this.real && Number.isInteger(this.value) ? { real: true } : {}),
+      ...(this.text === undefined ? {} : { text: this.text }),
+    };
+    return { ...super.toJSON(), ...extra };
   }
 
   public accept<R>(visitor: Visitor<R>): R {
@@ -113,6 +144,21 @@ export class NilPrimitive extends BasePrimitive<undefined | null> {
 }
 
 /**
+ * An atom: a constant that is only its name, equal only to an atom of the
+ * same name and never to a string (Prolog's `foo` and `'foo'`, Ruby's and
+ * Smalltalk's symbols, Erlang's atoms).
+ * @category Literals
+ */
+export class AtomPrimitive extends BasePrimitive<string> {
+  protected get jsonType(): YukigoPrimitive {
+    return "YuAtom";
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitAtomPrimitive);
+  }
+}
+
+/**
  * Generic symbol primitive
  * @category Literals
  */
@@ -160,6 +206,7 @@ export type Primitive =
   | StringPrimitive
   | NilPrimitive
   | SymbolPrimitive
+  | AtomPrimitive
   | ListPrimitive;
 
 /**

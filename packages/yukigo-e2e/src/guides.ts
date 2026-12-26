@@ -1,4 +1,5 @@
 import { haskell } from "yukigo-haskell-parser";
+import { java } from "yukigo-java-parser";
 import { prolog } from "yukigo-prolog-parser";
 import { wollok } from "yukigo-wollok-parser";
 import type { LanguageDefinition, RunOptions } from "yukigo";
@@ -8,8 +9,8 @@ import type { ExerciseFixture } from "./types.js";
 /** How a guide prepares a fixture's code. */
 interface GuideCode {
   extrasByGuide?: Record<number, string>;
-  postProcessSubject?: (code: string, guideId: number) => string;
-  postProcessTest?: (testCode: string, guideId: number) => string;
+  postProcessSubject?(code: string, guideId: number): string;
+  postProcessTest?(testCode: string, guideId: number): string;
 }
 
 /** A guide: its language as a definition, and how it prepares a fixture's code. */
@@ -22,10 +23,13 @@ export interface GuideConfig extends GuideCode {
 export const guideConfigs: Record<string, GuideConfig> = {
   // Conformance fixtures for the interpreter core; see src/toy/README.md.
   toy: {
-    language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors, resolvers: fixture.resolvers, classOf: fixture.classOf }),
+    language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors, resolvers: fixture.resolvers, classOf: fixture.classOf, unit: fixture.unit, modules: fixture.modules, logic: fixture.logic }),
   },
   haskell: {
     language: () => haskell,
+  },
+  java: {
+    language: () => java,
   },
   prolog: {
     language: () => prolog,
