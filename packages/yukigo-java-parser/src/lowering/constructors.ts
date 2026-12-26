@@ -17,7 +17,8 @@ import { coerce, type Typed } from "./conversions.js";
 import { equation, instanceInitialization, patternsOf } from "./members.js";
 import { lowerStatements } from "./statements.js";
 
-const explicitCall = (body: Stmt[]): ConstructorCall | undefined => {
+/** The `this(...)` or `super(...)` a constructor's body starts with, if written. */
+export const explicitCall = (body: Stmt[]): ConstructorCall | undefined => {
   const first = body.at(0);
   return first?.kind === "ExprStmt" && first.expression.kind === "ConstructorCall" ? first.expression : undefined;
 };

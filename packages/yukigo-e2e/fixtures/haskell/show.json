@@ -1,6 +1,6 @@
 [
   {
-    "id": 9501,
+    "id": 9522,
     "guideId": 950,
     "lesson": "show (G8)",
     "language": "haskell",
@@ -10,7 +10,7 @@
     "expectations": []
   },
   {
-    "id": 9502,
+    "id": 9523,
     "guideId": 950,
     "lesson": "imports (G5)",
     "language": "haskell",

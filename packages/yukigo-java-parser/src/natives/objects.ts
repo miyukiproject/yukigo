@@ -46,7 +46,27 @@ export const checkCast = (value: YuValue, type: string, ctx: RuntimeContext): Ex
     ? step(value)
     : javaThrow(ctx, "ClassCastException", `class ${isRuntimeObject(value) ? value.className : value.kind} cannot be cast to class ${type}`);
 
+/** `Outer.this`: from `self` out through the instances it belongs to, the first that is an `Outer`. */
+const enclosingInstance = (self: YuValue, type: string, ctx: RuntimeContext): ExecutionCommand => {
+  for (let current: RuntimeObject | undefined = isRuntimeObject(self) ? self : undefined; current !== undefined; current = current.outer) {
+    if (isInstance(current, type, ctx)) {
+      return step(current);
+    }
+  }
+  return step(nil());
+};
+
+/** `I.super.m(args)`: the method `m` as interface `I`, or its hierarchy, defines it, run on `self`. */
+const invokeIn = ([self, holder, selector, args]: YuValue[], ctx: RuntimeContext): ExecutionCommand => {
+  const cls = ctx.lookup(textOf(holder));
+  const values = args instanceof YuArray ? [...args] : [];
+  const command = isRuntimeClass(cls) ? ctx.objRuntime.invokeIn(cls, self, textOf(selector), values) : undefined;
+  return command ?? javaThrow(ctx, "AbstractMethodError", `${textOf(holder)}.${textOf(selector)}`);
+};
+
 export const objectIntrinsics: Natives = {
+  "#outer": (self, [value, type], ctx) => enclosingInstance(value, textOf(type), ctx),
+  "#invokeIn": (_self, args, ctx) => invokeIn(args, ctx),
   "#instanceOf": (_self, [value, type], ctx) => truth(isInstance(value, textOf(type), ctx)),
   "#refEq": (_self, [a, b]) => truth(a === b || (a.isNil && b.isNil)),
   "#println": (_self, [line]) => print(`${textOf(line)}\n`),

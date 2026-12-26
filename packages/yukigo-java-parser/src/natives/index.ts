@@ -2,7 +2,7 @@
 import type { NativeExtension } from "yukigo";
 import { arrayIntrinsics } from "./arrays.js";
 import { characterNatives } from "./characters.js";
-import { listNatives, mapNatives } from "./collections.js";
+import { listNatives } from "./collections.js";
 import { objectIntrinsics, objectNatives } from "./objects.js";
 import { mathNatives, numberIntrinsics } from "./numbers.js";
 import { stringNatives } from "./strings.js";
@@ -11,7 +11,7 @@ const intrinsics = { ...numberIntrinsics, ...objectIntrinsics, ...arrayIntrinsic
 
 const intrinsicArity: Readonly<Record<string, number>> = {
   "#not": 1, "#str": 1,
-  "#dstr": 1, "#println": 1, "#print": 1, "#alen": 1, "#aset": 3,
+  "#dstr": 1, "#println": 1, "#print": 1, "#alen": 1, "#aset": 3, "#invokeIn": 4,
 };
 
 /** The intrinsics, native functions named `#name` that lowering calls, with their arities. */
@@ -27,6 +27,5 @@ export const javaNatives: ReadonlyMap<string, NativeExtension> = new Map(
     ...stringNatives,
     ...objectNatives,
     ...listNatives,
-    ...mapNatives,
   }),
 );

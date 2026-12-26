@@ -18,8 +18,8 @@ import {
   VariablePattern,
   While,
 } from "yukigo-ast";
-import type { CatchClause, DoWhileStmt, ForEachStmt, ForStmt, TryStmt, WhileStmt } from "../parser/syntax.js";
-import { bool, loc, seq, sym } from "./builders.js";
+import type { CatchClause, DoWhileStmt, ForEachStmt, ForStmt, TryStmt, TypeRef, WhileStmt } from "../parser/syntax.js";
+import { block, bool, loc, send, seq, sym } from "./builders.js";
 import type { LoweringContext } from "./context.js";
 import { lowerExpr } from "./expression.js";
 import { lowerBlock, lowerBody, lowerStatementExpression, lowerStatements } from "./statements.js";
@@ -55,12 +55,38 @@ export const lowerFor = (node: ForStmt, ctx: LoweringContext): Statement =>
       ),
   );
 
+/** The type of an enhanced `for`'s variable: as declared, or for `var`, what the array or `Iterable<T>` holds. */
+const loopVariableType = (node: ForEachStmt, iterable: TypeRef): TypeRef => {
+  if (node.type.name !== "var") {
+    return node.type;
+  }
+  return iterable.dims > 0 ? elementType(iterable) : (iterable.args.at(0) ?? { name: "Object", args: [], dims: 0 });
+};
+
+/**
+ * An enhanced `for`. Over an array it is the core's `For`. Over anything else
+ * it is what Java says it means: `for (Iterator it = xs.iterator(); it.hasNext();) { T x = it.next(); ... }`,
+ * so a program's own `Iterable` works as the library's collections do.
+ */
 export const lowerForEach = (node: ForEachStmt, ctx: LoweringContext): Statement =>
   ctx.scoped(() => {
     const iterable = lowerExpr(node.iterable, ctx);
-    ctx.declare(node.name, node.type.name === "var" ? elementType(iterable.type) : node.type);
-    const generator = new Generator(sym(node.name, node.line), iterable.node, loc(node.line));
-    return new For(lowerBody(node.body, ctx), [generator], loc(node.line));
+    ctx.declare(node.name, loopVariableType(node, iterable.type));
+    if (iterable.type.dims > 0) {
+      const generator = new Generator(sym(node.name, node.line), iterable.node, loc(node.line));
+      return new For(lowerBody(node.body, ctx), [generator], loc(node.line));
+    }
+    const iterator = ctx.fresh("iterator");
+    const next = new Variable(sym(node.name, node.line), send(sym(iterator), "next", [], node.line), undefined, loc(node.line));
+    return new ForLoop(
+      {
+        initialization: seq([new Variable(sym(iterator), send(iterable.node, "iterator", [], node.line))]),
+        condition: send(sym(iterator), "hasNext", [], node.line),
+        update: seq([]),
+        body: block([next, lowerBody(node.body, ctx)], node.line),
+      },
+      loc(node.line),
+    );
   });
 
 /** One `catch` per type: `catch (A | B e)` is a catch for `A` and one for `B` with the same body. */

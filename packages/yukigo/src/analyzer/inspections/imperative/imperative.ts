@@ -1,17 +1,20 @@
 import {
-  Enumeration,
-  ForLoop,
-  Procedure,
-  Repeat,
   StopTraversalException,
-  Switch,
-  While,
+  type ASTNode,
+  type Enumeration,
+  type For,
+  type ForLoop,
+  type Procedure,
+  type Repeat,
+  type Switch,
+  type While,
+  type Yield,
 } from "yukigo-ast";
 import {
   AutoScoped,
   ScopedVisitor,
-  VisitorConstructor,
   InspectionVisitor,
+  type VisitorConstructor,
 } from "../../utils.js";
 
 export class DeclaresEnumeration extends InspectionVisitor {
@@ -21,8 +24,9 @@ export class DeclaresEnumeration extends InspectionVisitor {
     this.enumName = enumName;
   }
   visitEnumeration(node: Enumeration): void {
-    if (node.identifier.value === this.enumName)
+    if (node.identifier.value === this.enumName) {
       throw new StopTraversalException();
+    }
   }
 }
 @AutoScoped
@@ -33,72 +37,93 @@ export class DeclaresProcedure extends ScopedVisitor {
     this.procedureName = procedureName;
   }
   visitProcedure(node: Procedure): void {
-    if (node.identifier.value === this.procedureName)
+    if (node.identifier.value === this.procedureName) {
       throw new StopTraversalException();
+    }
   }
 }
 
+class YieldFinder extends InspectionVisitor {
+  visitYield(_node: Yield): void {
+    throw new StopTraversalException();
+  }
+}
+
+/** Whether `node` yields anywhere: a `For` whose body yields is a comprehension, not a loop. */
+const yields = (node: ASTNode): boolean => {
+  try {
+    node.accept(new YieldFinder());
+    return false;
+  } catch (error) {
+    if (error instanceof StopTraversalException) {
+      return true;
+    }
+    throw error;
+  }
+};
+
+/** A `For` over generators whose body does not yield (Mulang's `UsesForeach`). */
+const isForeach = (node: For): boolean => !yields(node.body);
+
+@AutoScoped
+export class UsesForeach extends ScopedVisitor {
+  visitFor(node: For): void {
+    if (isForeach(node)) {
+      throw new StopTraversalException();
+    }
+    super.visitFor(node);
+  }
+}
 @AutoScoped
 export class UsesForLoop extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
-  visitForLoop(node: ForLoop): void {
+  visitForLoop(_: ForLoop): void {
     throw new StopTraversalException();
   }
 }
 @AutoScoped
 export class UsesWhile extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
-  visitWhile(node: While): void {
+  visitWhile(_: While): void {
     throw new StopTraversalException();
   }
 }
 @AutoScoped
 export class UsesRepeat extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
-  visitRepeat(node: Repeat): void {
+  visitRepeat(_: Repeat): void {
     throw new StopTraversalException();
   }
 }
 @AutoScoped
 export class UsesLoop extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
-  visitForLoop(node: ForLoop): void {
+  visitForLoop(_: ForLoop): void {
     throw new StopTraversalException();
   }
-  visitWhile(node: While): void {
+  visitWhile(_: While): void {
     throw new StopTraversalException();
   }
-  visitRepeat(node: Repeat): void {
+  visitRepeat(_: Repeat): void {
     throw new StopTraversalException();
   }
-  // visitForEach(node: ForEach): void {
-  //   throw StopTraversalException;
-  // }
+  visitFor(node: For): void {
+    if (isForeach(node)) {
+      throw new StopTraversalException();
+    }
+    super.visitFor(node);
+  }
 }
 @AutoScoped
 export class UsesSwitch extends ScopedVisitor {
-  constructor(scope?: string) {
-    super(scope);
-  }
-  visitSwitch(node: Switch): void {
+  visitSwitch(_: Switch): void {
     throw new StopTraversalException();
   }
 }
 
 export const imperativeInspections: Record<string, VisitorConstructor> = {
-  DeclaresEnumeration: DeclaresEnumeration,
-  DeclaresProcedure: DeclaresProcedure,
-  UsesForLoop: UsesForLoop,
-  UsesRepeat: UsesRepeat,
-  UsesWhile: UsesWhile,
-  UsesLoop: UsesLoop,
-  UsesSwitch: UsesSwitch,
+  DeclaresEnumeration,
+  DeclaresProcedure,
+  UsesForLoop,
+  UsesForeach,
+  UsesRepeat,
+  UsesWhile,
+  UsesLoop,
+  UsesSwitch,
 };

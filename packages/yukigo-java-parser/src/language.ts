@@ -88,8 +88,8 @@ export const java: LanguageDefinition = {
   contract: 1,
   name: "java",
   syntax: {
-    parse: (code) => parser().parse(code),
-    parseExpression: (code) => parser().parseExpression(code),
+    parse: (code, context) => parser().parse(code, context),
+    parseExpression: (code, context) => parser().parseExpression(code, context),
   },
   prelude: {
     get ast() {

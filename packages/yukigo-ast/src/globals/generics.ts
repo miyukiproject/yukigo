@@ -72,8 +72,19 @@ export class SourceLocation {
 
 export type AST = Statement[];
 
+/** What some code is parsed as part of. */
+export interface ParseContext {
+  /**
+   * A program this parser returned, which the code belongs to: tests parsed
+   * against the user's program, or an expression evaluated in it. A language
+   * whose parsing depends on declarations reads them
+   * from it; other languages ignore it.
+   */
+  program?: AST;
+}
+
 export interface YukigoParser {
   errors?: string[];
-  parse(code: string): AST;
-  parseExpression(code: string): Expression;
+  parse(code: string, context?: ParseContext): AST;
+  parseExpression(code: string, context?: ParseContext): Expression;
 }

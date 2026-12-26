@@ -51,6 +51,23 @@ describe("Functional Inspections", () => {
     return result.passed;
   };
 
+  describe("UsesIf and UsesConditional, as Mulang's", () => {
+    const withGuards = createFunction("f", [
+      new Equation([], new UnguardedBody(new Sequence([new Return(new GuardedExpression([new Guard(mockExpr, mockExpr)]))])), undefined),
+    ]);
+    const withIf = createFunction("g", [createEquation([], new If(new BooleanPrimitive(true), mockExpr, mockExpr))]);
+
+    it("UsesIf counts an if, and not guards", () => {
+      expect(runSingleRule([withIf], "UsesIf", true, "g")).to.be.true;
+      expect(runSingleRule([withGuards], "UsesIf", false, "f")).to.be.true;
+    });
+
+    it("UsesConditional counts an if or guards", () => {
+      expect(runSingleRule([withIf], "UsesConditional", true, "g")).to.be.true;
+      expect(runSingleRule([withGuards], "UsesConditional", true, "f")).to.be.true;
+    });
+  });
+
   describe("UsesGuards", () => {
     it("detects guards when they are present", () => {
       const body = new UnguardedBody(
@@ -208,13 +225,13 @@ describe("Functional Inspections", () => {
       expect(runSingleRule([func], "UsesYield", true, "gen")).to.be.true;
     });
   });
-  describe("HasTypeSignature", () => {
+  describe("DeclaresTypeSignature", () => {
     it("is True when signature exists", () => {
       const signature = new TypeSignature(
         new SymbolPrimitive("MockType"),
         new SimpleType("simple", []),
       );
-      expect(runSingleRule([signature], "HasTypeSignature", true, "MockType"))
+      expect(runSingleRule([signature], "DeclaresTypeSignature", true, "*", ["MockType"]))
         .to.be.true;
     });
   });

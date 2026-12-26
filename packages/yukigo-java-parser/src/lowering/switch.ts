@@ -1,8 +1,7 @@
 /**
  * `switch`. When no case falls through into the next one, it means the same
  * as an `if` chain on a temporary holding the selector, which is what it
- * lowers to. Fall through needs the core's `Switch`, which has no evaluator
- * yet (roadmap A2).
+ * lowers to. Any other is a core `Switch` that falls through.
  */
 import {
   Case,
@@ -63,18 +62,22 @@ const nested = (stmt: Stmt): Stmt[] => {
   return of === undefined ? [] : of(stmt);
 };
 
-const breaks = (stmt: Stmt): boolean => stmt.kind === "Break" || nested(stmt).some(breaks);
+/** A `break` with no label: it leaves the innermost loop or switch. */
+const isPlainBreak = (stmt: Stmt | undefined): boolean => stmt?.kind === "Break" && stmt.label === undefined;
 
-const ends = (body: Stmt[]): boolean => ["Break", "Return", "Throw"].includes(body.at(-1)?.kind ?? "");
+const breaks = (stmt: Stmt): boolean => isPlainBreak(stmt) || nested(stmt).some(breaks);
+
+/** Whether control never reaches the end of the statements: they end in a jump, a `return` or a `throw`. */
+const ends = (body: Stmt[]): boolean => ["Break", "Continue", "Return", "Throw"].includes(body.at(-1)?.kind ?? "");
 
 /** Whether every group but the last ends the switch, and no other `break` leaves it. */
 const fallsThrough = (groups: Group[]): boolean =>
   groups.some((group, i) => {
-    const body = group.body.at(-1)?.kind === "Break" ? group.body.slice(0, -1) : group.body;
+    const body = withoutBreak(group.body);
     return (i < groups.length - 1 && !ends(group.body)) || body.some(breaks);
   });
 
-const withoutBreak = (body: Stmt[]): Stmt[] => (body.at(-1)?.kind === "Break" ? body.slice(0, -1) : body);
+const withoutBreak = (body: Stmt[]): Stmt[] => (isPlainBreak(body.at(-1)) ? body.slice(0, -1) : body);
 
 /**
  * Whether the selector matches one of the labels: by value (`Equal`, across
@@ -84,8 +87,17 @@ const withoutBreak = (body: Stmt[]): Stmt[] => (body.at(-1)?.kind === "Break" ? 
 const matches = (selector: Typed, labels: CaseLabel[], ctx: LoweringContext): Expression => {
   const test = selector.type.name === "String" || isNumeric(unbox(selector.type)) ? "Equal" : "Same";
   return labels
-    .map((label): Expression => new ComparisonOperation(test, asNumber(selector), asNumber(lowerExpr(label.expression, ctx))))
+    .map((label): Expression => new ComparisonOperation(test, asNumber(selector), asNumber(caseValue(label, selector, ctx))))
     .reduce((a, b) => new LogicalBinaryOperation("Or", a, b));
+};
+
+/** A case's value. On an enum a case names a constant bare (`case RED:`), which is the enum's static field. */
+const caseValue = (label: CaseLabel, selector: Typed, ctx: LoweringContext): Typed => {
+  const { expression } = label;
+  const isEnum = ctx.table.get(selector.type.name)?.superclass === "Enum";
+  return expression.kind === "Name" && isEnum
+    ? lowerExpr({ kind: "FieldAccess", target: { kind: "Name", name: selector.type.name, line: label.line }, name: expression.name, line: label.line }, ctx)
+    : lowerExpr(expression, ctx);
 };
 
 const caseLabels = (group: Group): CaseLabel[] => group.labels.filter((l): l is CaseLabel => l.kind === "Case");
@@ -103,17 +115,20 @@ const asIfChain = (groups: Group[], selector: Typed, ctx: LoweringContext): Stat
 
 const asSwitch = (groups: Group[], selector: Typed, ctx: LoweringContext): Statement => {
   const cases = groups.flatMap((g) =>
-    caseLabels(g).map((label) => new Case(lowerExpr(label.expression, ctx).node, seq(lowerStatements(g.body, ctx)))),
+    caseLabels(g).map((label) => new Case(caseValue(label, selector, ctx).node, seq(lowerStatements(g.body, ctx)))),
   );
-  const fallback = groups.find((g) => g.labels.some((l) => l.kind === "Default"));
-  return new Switch(selector.node, cases, fallback === undefined ? undefined : seq(lowerStatements(fallback.body, ctx)));
+  // `default` may come before other cases: from it, control falls through the groups after it.
+  const at = groups.findIndex((g) => g.labels.some((l) => l.kind === "Default"));
+  const fallback = at < 0 ? undefined : { labels: [], body: groups.slice(at).flatMap((g) => g.body) };
+  return new Switch(selector.node, cases, fallback === undefined ? undefined : seq(lowerStatements(fallback.body, ctx)), undefined, true);
 };
 
-export const lowerSwitch = (node: SwitchStmt, ctx: LoweringContext): Statement[] => {
+/** A `switch`. One with a label is always a core `Switch`, so a `break` with that label can leave it. */
+export const lowerSwitch = (node: SwitchStmt, ctx: LoweringContext, label?: string): Statement[] => {
   const groups = groupsOf(node.items);
   const value = lowerExpr(node.selector, ctx);
   const name = ctx.fresh("switch");
   const selector = typed(sym(name), value.type);
-  const lowered = ctx.scoped(() => (fallsThrough(groups) ? asSwitch(groups, selector, ctx) : asIfChain(groups, selector, ctx)));
+  const lowered = ctx.scoped(() => (label !== undefined || fallsThrough(groups) ? asSwitch(groups, selector, ctx) : asIfChain(groups, selector, ctx)));
   return [new Variable(sym(name, node.line), value.node, undefined, loc(node.line)), lowered];
 };

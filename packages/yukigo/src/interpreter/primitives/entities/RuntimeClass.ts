@@ -41,6 +41,13 @@ export class RuntimeClass extends YuValue {
    */
   public scope?: EnvStack;
 
+  /**
+   * Its member classes' frame on top of `scope`, where its methods run:
+   * class-side initializers see the member classes there too. Unset when it
+   * has no member classes.
+   */
+  public memberScope?: EnvStack;
+
   public withScope(scope: EnvStack): this {
     this.scope = scope;
     return this;

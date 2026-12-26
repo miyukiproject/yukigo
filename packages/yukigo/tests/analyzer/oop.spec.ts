@@ -20,6 +20,9 @@ import {
   StringPrimitive,
   Variable,
   SourceLocation,
+  TypeSignature,
+  ParameterizedType,
+  SimpleType,
 } from "yukigo-ast";
 import { Analyzer, InspectionRule } from "../../src/analyzer/index.js";
 
@@ -261,22 +264,71 @@ describe("OOP Inspections", () => {
     });
   });
 
+  /** A method's signature, as a typed language declares it: `name :: inputs -> output`. */
+  const signature = (name: string, inputs: string[], output: string) =>
+    new TypeSignature(createSymbol(name), new ParameterizedType(inputs.map((t) => new SimpleType(t, [])), new SimpleType(output, []), []));
+
   describe("UsesStaticMethodOverload", () => {
-    it("should detect two methods with the same name in the same class", () => {
-      const m1 = createMethod("calculate");
-      const m2 = createMethod("calculate");
-      const ast = [createClass("Calculator", [m1, m2])];
+    it("detects two signatures of a name that differ, in a class", () => {
+      const ast = [createClass("Calculator", [signature("calculate", ["int"], "int"), signature("calculate", ["int", "int"], "int")])];
       expect(runSingleRule(ast, "UsesStaticMethodOverload", true)).to.be.true;
     });
 
-    it("should NOT detect overload if methods are in different classes", () => {
-      const m1 = createMethod("calculate");
-      const m2 = createMethod("calculate");
-      const classA = createClass("A", [m1]);
-      const classB = createClass("B", [m2]);
-      const ast = [classA, classB];
+    it("does not count two methods of a name without signatures, as Mulang does", () => {
+      const ast = [createClass("Calculator", [createMethod("calculate"), createMethod("calculate")])];
       expect(runSingleRule(ast, "UsesStaticMethodOverload", false)).to.be.true;
     });
+
+    it("does not count signatures of a name in different classes", () => {
+      const ast = [createClass("A", [signature("calculate", ["int"], "int")]), createClass("B", [signature("calculate", ["int", "int"], "int")])];
+      expect(runSingleRule(ast, "UsesStaticMethodOverload", false)).to.be.true;
+    });
+
+    it("looks only into the class of the binding", () => {
+      const ast = [createClass("A", [signature("f", ["int"], "int"), signature("f", [], "int")]), createClass("B", [])];
+      expect(runSingleRule(ast, "UsesStaticMethodOverload", true, "A")).to.be.true;
+      expect(runSingleRule(ast, "UsesStaticMethodOverload", false, "B")).to.be.true;
+    });
+  });
+
+  describe("UsesStaticPolymorphism", () => {
+    const figura = () => new Interface(createSymbol("Figura"), [], new Sequence([signature("area", [], "double")]));
+    const implementor = (name: string) => createClass(name, [signature("area", [], "double")], undefined, "Figura");
+    const calc = createClass("Calc", [signature("total", ["Figura"], "double")]);
+    const otro = createClass("Otro", [signature("doble", ["int"], "int")]);
+
+    it("detects code that types with an interface that has more than one implementor", () => {
+      const ast = [figura(), implementor("Cuadrado"), implementor("Circulo"), calc, otro];
+      expect(runSingleRule(ast, "UsesStaticPolymorphism", true, "Calc")).to.be.true;
+      expect(runSingleRule(ast, "UsesStaticPolymorphism", true)).to.be.true;
+    });
+
+    it("does not count code that does not use the interface", () => {
+      const ast = [figura(), implementor("Cuadrado"), implementor("Circulo"), calc, otro];
+      expect(runSingleRule(ast, "UsesStaticPolymorphism", false, "Otro")).to.be.true;
+    });
+
+    it("needs more than one implementor", () => {
+      const ast = [figura(), implementor("Cuadrado"), calc];
+      expect(runSingleRule(ast, "UsesStaticPolymorphism", false, "Calc")).to.be.true;
+    });
+
+    it("needs an interface that declares a method", () => {
+      const ast = [new Interface(createSymbol("Figura"), [], new Sequence([])), implementor("Cuadrado"), implementor("Circulo"), calc];
+      expect(runSingleRule(ast, "UsesStaticPolymorphism", false, "Calc")).to.be.true;
+    });
+
+    it("counts a local variable typed with the interface", () => {
+      const local = new Variable(createSymbol("f"), new NilPrimitive(null), new SimpleType("Figura", []));
+      const user = createClass("Usuario", [new Method(createSymbol("m"), [new Equation([], new UnguardedBody(new Sequence([local])))])]);
+      const ast = [figura(), implementor("Cuadrado"), implementor("Circulo"), user];
+      expect(runSingleRule(ast, "UsesStaticPolymorphism", true, "Usuario")).to.be.true;
+    });
+  });
+
+  it("knows Inherits only through the Mulang adapter: in Mulang it is DeclaresSuperclass", () => {
+    const [result] = analyzer.analyze([], [{ inspection: "Inherits", args: ["A"], binding: "*", expected: false }]);
+    expect(result.error).to.equal("Unknown inspection: Inherits");
   });
 
   describe("UsesDynamicMethodOverload", () => {

@@ -103,19 +103,11 @@ export class UsesPatternMatching extends ScopedVisitor {
 
 export const functionalInspections: Record<string, VisitorConstructor> = {
   UsesComposition: UsesComposition,
-  HasComposition: UsesComposition,
   UsesAnonymousVariable: UsesAnonymousVariable,
-  HasAnonymousVariable: UsesAnonymousVariable,
   UsesComprehension: UsesComprehension,
-  HasComprehension: UsesComprehension,
   UsesGuards: UsesGuards,
-  HasGuards: UsesGuards,
   UsesOtherwise: UsesOtherwise,
-  HasOtherwise: UsesOtherwise,
   UsesLambda: UsesLambda,
-  HasLambda: UsesLambda,
   UsesYield: UsesYield,
-  HasYield: UsesYield,
   UsesPatternMatching: UsesPatternMatching,
-  HasPatternMatching: UsesPatternMatching,
 };

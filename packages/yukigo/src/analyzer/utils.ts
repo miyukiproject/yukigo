@@ -9,6 +9,7 @@ import {
   TraverseVisitor,
   Variable,
   ASTNode,
+  type AST,
 } from "yukigo-ast";
 
 export class InspectionVisitor extends TraverseVisitor {
@@ -18,7 +19,11 @@ export class InspectionVisitor extends TraverseVisitor {
 export interface VisitorConstructor {
   new (
     ...args: any[]
-  ): TraverseVisitor & { setBinding?(binding: string): void };
+  ): TraverseVisitor & {
+    setBinding?(binding: string): void;
+    /** The whole program, for an inspection that looks past its binding's code. */
+    setContext?(program: AST): void;
+  };
   IS_INTRANSITIVE?: boolean;
 }
 export type InspectionMap = Record<string, VisitorConstructor>;
@@ -70,13 +75,17 @@ export class ScopedVisitor extends InspectionVisitor {
   visitProcedure(node: Procedure): void {
     this.manageScope(node, () => super.visitProcedure(node));
   }
-  public fallback(node: ASTNode): void {}
+  public fallback(_: ASTNode): void { /* do nothing */ }
 
-  private manageScope(node: TopNode, traverse: () => void) {
+  private manageScope(node: TopNode, traverse: () => void): void {
     const isTarget = node.identifier.value === this.binding;
-    if (isTarget) this.inScope = true;
+    if (isTarget) {
+      this.inScope = true
+    };
     traverse();
-    if (isTarget) this.inScope = false;
+    if (isTarget) {
+      this.inScope = false
+    };
   }
 }
 

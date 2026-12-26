@@ -9,22 +9,40 @@ import {
   Method,
   NativeBody,
   New,
+  ParameterizedType,
   Raise,
   Self,
   Sequence,
+  SimpleType,
   type Statement,
+  TypeSignature,
   UnguardedBody,
   type Pattern,
   RestPattern,
   VariablePattern,
   type Visibility,
 } from "yukigo-ast";
-import type { FieldDecl, Member, MethodDecl, Modifier, Param } from "../parser/syntax.js";
+import type { FieldDecl, Member, MethodDecl, Modifier, Param, TypeRef } from "../parser/syntax.js";
 import { assignField, defaultValue, loc, seq, str, sym } from "./builders.js";
 import { hasModifier, signatureOf } from "./classTable.js";
 import type { LoweringContext } from "./context.js";
 import { lowerValue } from "./expression.js";
 import { lowerBlock } from "./statements.js";
+import { describeType } from "./types.js";
+
+const typeOf = (type: TypeRef): SimpleType => new SimpleType(describeType(type), []);
+
+/**
+ * A method's signature, from its parameter types to its return type, as
+ * Mulang's Java declares one for each method: the analyzer's inspections on
+ * types and overloads read it. The interpreter skips it.
+ */
+export const methodSignature = (method: MethodDecl): TypeSignature =>
+  new TypeSignature(
+    sym(method.name, method.line),
+    new ParameterizedType(method.params.map((p) => typeOf(p.varargs ? { ...p.type, dims: p.type.dims + 1 } : p.type)), typeOf(method.returnType), []),
+    loc(method.line),
+  );
 
 /** A method's parameters; varargs (`int... xs`) is a rest parameter, an array in the body. */
 export const patternsOf = (params: Param[], ctx: LoweringContext): Pattern[] =>
@@ -47,21 +65,22 @@ const initialValue = (init: FieldDecl["declarators"][number]["init"], type: Fiel
 const visibilityOf = (modifiers: Modifier[]): Visibility | undefined =>
   hasModifier(modifiers, "private") ? "private" : hasModifier(modifiers, "protected") ? "protected" : undefined;
 
-/** A field's attributes: each declarator is one, static ones belonging to the class itself. */
+/** A field's attributes, each after its type signature: each declarator is one, static ones belonging to the class itself. */
 export const lowerField = (field: FieldDecl, ctx: LoweringContext, isInterface: boolean): Statement[] => {
   const isStatic = isInterface || hasModifier(field.modifiers, "static");
   const isFinal = hasModifier(field.modifiers, "final");
   const member = ctx.forMember(isStatic);
-  const nodes = field.declarators.map((d) => {
+  return field.declarators.flatMap((d) => {
     const type = { ...field.type, dims: field.type.dims + d.dims };
-    return isStatic
+    // Its type, as Mulang's Java declares one for each field.
+    const signature = new TypeSignature(sym(d.name, field.line), typeOf(type), loc(field.line));
+    return [signature, isStatic
       ? new Attribute(sym(d.name, field.line), initialValue(d.init, type, member), loc(field.line), isFinal && d.init !== undefined, visibilityOf(field.modifiers), true)
       : // An instance field starts at Java's default value; its initializer
         // runs in the constructor, after `super(...)` (J3), so it is assigned
         // there even when final, and is never a core constant.
-        new Attribute(sym(d.name, field.line), defaultValue(type), loc(field.line), false, visibilityOf(field.modifiers));
+        new Attribute(sym(d.name, field.line), defaultValue(type), loc(field.line), false, visibilityOf(field.modifiers))];
   });
-  return nodes;
 };
 
 /**

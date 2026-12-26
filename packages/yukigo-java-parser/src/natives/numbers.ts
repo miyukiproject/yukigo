@@ -4,7 +4,7 @@
  * casts are the language's `values.cast`.
  */
 import { type ExecutionCommand, type NativeExtension, YuNil, YuNumber } from "yukigo";
-import { formatDouble, valueOf } from "./format.js";
+import { formatDouble, realText, valueOf } from "./format.js";
 import { doubles, type Natives, number, numberOf, numeric, step, text, textOf, truth, typedNumber, javaThrow } from "./support.js";
 
 /** `/` of operands of unknown static type: integers divide as integers. */
@@ -21,7 +21,7 @@ export const numberIntrinsics: Natives = {
   "#div": dynamicDivision,
   "#not": (_self, [a]) => truth(!booleanOf(a)),
   "#str": (_self, args, ctx) => valueOf(args.at(0) ?? YuNil.getInstance(), ctx),
-  "#dstr": (_self, [value]) => text(formatDouble(numberOf(value))),
+  "#dstr": (_self, [value]) => text(value instanceof YuNumber ? realText(value) : formatDouble(numberOf(value))),
   "#concat": (_self, [a, b]) => text(textOf(a) + textOf(b)),
 };
 

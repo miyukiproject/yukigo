@@ -11,9 +11,12 @@ import { parseUnit } from "../parser/parse.js";
 import { exceptionsSource } from "./exceptions.js";
 import { langSource } from "./lang.js";
 import { textSource } from "./text.js";
+import { functionSource } from "./function.js";
+import { mapsSource } from "./maps.js";
 import { utilSource } from "./util.js";
+import { utilitiesSource } from "./utilities.js";
 
-export const preludeSource = [langSource, textSource, exceptionsSource, utilSource].join("\n");
+export const preludeSource = [langSource, textSource, exceptionsSource, functionSource, utilSource, mapsSource, utilitiesSource].join("\n");
 
 const intrinsicFunction = (name: string, arity: number): Function => {
   const params = Array.from({ length: arity }, (_, i) => new VariablePattern(sym(`x${i}`)));

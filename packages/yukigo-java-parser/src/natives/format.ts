@@ -20,6 +20,23 @@ export const formatDouble = (value: number): string => {
   return isScientific(Math.abs(value)) ? scientific(value) : withDecimals(Object.is(value, -0) ? "-0" : String(value));
 };
 
+/**
+ * `Float.toString`: as a double, with the fewest significant digits that read
+ * back as the same 32-bit float (`0.3`, not `0.30000001192092896`).
+ */
+export const formatFloat = (value: number): string => {
+  if (!Number.isFinite(value)) {
+    return nonFinite(value);
+  }
+  for (let digits = 1; digits < 9; digits++) {
+    const shortest = Number(value.toPrecision(digits));
+    if (Math.fround(shortest) === value) {
+      return formatDouble(shortest);
+    }
+  }
+  return formatDouble(Number(value.toPrecision(9)));
+};
+
 const nonFinite = (value: number): string => {
   if (Number.isNaN(value)) {
     return "NaN";
@@ -67,13 +84,16 @@ const isPlainText = (value: YuValue): value is YuString | YuChar | YuBoolean =>
 const scalarText = (value: YuValue): string => {
   if (value instanceof YuNumber) {
     // An integral type writes its exact digits; a `double` or `float` writes as Java does (`2.0`).
-    return value.domain.integral ? String(value.raw) : formatDouble(value.value);
+    return value.domain.integral ? String(value.raw) : realText(value);
   }
   if (isPlainText(value)) {
     return String(value.value);
   }
   return otherText(value);
 };
+
+/** A `double` or a `float` as Java writes it. */
+export const realText = (value: YuNumber): string => (value.domain.name === "float" ? formatFloat(value.value) : formatDouble(value.value));
 
 const otherText = (value: YuValue): string => {
   if (value instanceof YuArray) {

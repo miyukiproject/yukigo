@@ -9,10 +9,13 @@ import {
   Catch,
   Class,
   EntryPoint,
+  Enumeration,
   Equation,
   Fact,
   Function,
+  GuardedExpression,
   If,
+  Interface,
   LogicalBinaryOperation,
   LogicalUnaryOperation,
   Method,
@@ -124,9 +127,34 @@ export class Declares extends ScopedVisitor {
     this.check(node);
   }
 
-  visitTypeSignature(node: TypeSignature): void {
-    this.check(node);
+  visitObject(node: Object): void {
+    if (this.inScope) this.check(node);
+    super.visitObject(node);
   }
+
+  visitClass(node: Class): void {
+    if (this.inScope) this.check(node);
+    super.visitClass(node);
+  }
+
+  visitInterface(node: Interface): void {
+    if (this.inScope) this.check(node);
+    super.visitInterface(node);
+  }
+
+  visitEnumeration(node: Enumeration): void {
+    if (this.inScope) this.check(node);
+  }
+
+  visitEntryPoint(node: EntryPoint): void {
+    if (this.inScope) this.check(node);
+    super.visitEntryPoint(node);
+  }
+
+  visitRecord(node: RecordNode): void {
+    if (this.inScope) this.check({ identifier: node.name });
+  }
+  // A type signature declares nothing by itself, as in Mulang's `declares`.
 }
 @AutoScoped
 export class DeclaresComputation extends ScopedVisitor {
@@ -202,40 +230,8 @@ export class DeclaresFunction extends ScopedVisitor {
   }
 }
 
-type CallableDeclaration = Function | Method | Procedure | Fact | Rule;
-@AutoScoped
-export class DeclaresRecursively extends ScopedVisitor {
-  private readonly targetBinding: SymbolPrimitive;
-  constructor(targetBinding: string, scope?: string) {
-    super(scope);
-    this.targetBinding = new SymbolPrimitive(targetBinding);
-  }
-  visitFunction(node: Function): void {
-    super.visitFunction(node);
-    this.visitNested(node);
-  }
-  visitMethod(node: Method): void {
-    super.visitMethod(node);
-    this.visitNested(node);
-  }
-  visitProcedure(node: Procedure): void {
-    super.visitProcedure(node);
-    this.visitNested(node);
-  }
-  visitFact(node: Fact): void {
-    super.visitFact(node);
-    this.visitNested(node);
-  }
-  visitRule(node: Rule): void {
-    super.visitRule(node);
-    this.visitNested(node);
-  }
-  visitNested(node: CallableDeclaration): void {
-    const hasOwnIdentifier = node.identifier.equals(this.targetBinding);
-    if (hasOwnIdentifier) throw new StopTraversalException();
-  }
-}
-export class HasDirectRecursion extends InspectionVisitor {
+/** A declaration named `binding` whose body calls itself: Mulang's `declaresRecursively`. */
+export class DeclaresRecursively extends InspectionVisitor {
   private isInsideBody: boolean = false;
   constructor(private readonly binding: string) {
     super();
@@ -339,9 +335,20 @@ export class UsesArithmetic extends ScopedVisitor {
     throw new StopTraversalException();
   }
 }
+/** An `if`: Mulang's usesIf. */
+@AutoScoped
+export class UsesIf extends ScopedVisitor {
+  visitIf(_node: If): void {
+    throw new StopTraversalException();
+  }
+}
+/** An `if` or guards: Mulang's usesConditional. */
 @AutoScoped
 export class UsesConditional extends ScopedVisitor {
-  visitIf(node: If): void {
+  visitIf(_node: If): void {
+    throw new StopTraversalException();
+  }
+  visitGuardedExpression(_node: GuardedExpression): void {
     throw new StopTraversalException();
   }
 }
@@ -383,62 +390,6 @@ export class UsesType extends ScopedVisitor {
     if (node.value === this.targetBinding) throw new StopTraversalException();
   }
 }
-export class HasBinding extends InspectionVisitor {
-  private readonly targetBinding: string;
-
-  constructor(targetBinding: string) {
-    super();
-    this.targetBinding = targetBinding;
-  }
-
-  private check(identifier: SymbolPrimitive): void {
-    if (identifier && identifier.value === this.targetBinding) {
-      throw new StopTraversalException();
-    }
-  }
-
-  visitFunction(node: Function): void {
-    this.check(node.identifier);
-    super.visitFunction(node);
-  }
-  visitObject(node: Object): void {
-    this.check(node.identifier);
-    super.visitObject(node);
-  }
-  visitClass(node: Class): void {
-    this.check(node.identifier);
-    super.visitClass(node);
-  }
-  visitRule(node: Rule): void {
-    this.check(node.identifier);
-    super.visitRule(node);
-  }
-  visitFact(node: Fact): void {
-    this.check(node.identifier);
-    super.visitFact(node);
-  }
-  visitTypeAlias(node: TypeAlias): void {
-    this.check(node.identifier);
-    super.visitTypeAlias(node);
-  }
-  visitRecord(node: RecordNode): void {
-    this.check(node.name);
-    super.visitRecord(node);
-  }
-  visitVariable(node: Variable): void {
-    this.check(node.identifier);
-    super.visitVariable(node);
-  }
-  visitMethod(node: Method): void {
-    this.check(node.identifier);
-    super.visitMethod(node);
-  }
-  visitProcedure(node: Procedure): void {
-    this.check(node.identifier);
-    super.visitProcedure(node);
-  }
-}
-
 export class SubordinatesDeclarationsTo extends InspectionVisitor {
   constructor(
     private childName: string,
@@ -578,33 +529,26 @@ export const genericInspections: Record<string, VisitorConstructor> = {
   Declares: Declares,
   DeclaresComputation: DeclaresComputation,
   DeclaresComputationWithArity: DeclaresComputationWithArity,
-  HasArity: DeclaresComputationWithArity,
   DeclaresEntryPoint: DeclaresEntryPoint,
   DeclaresFunction: DeclaresFunction,
   DeclaresRecursively: DeclaresRecursively,
-  HasDirectRecursion: HasDirectRecursion,
   DeclaresTypeAlias: DeclaresTypeAlias,
   DeclaresTypeSignature: DeclaresTypeSignature,
-  HasTypeSignature: DeclaresTypeSignature,
   DeclaresVariable: DeclaresVariable,
   Raises: Raises,
   Uses: Uses,
-  HasUsage: Uses,
-  UsesArithmetic: UsesArithmetic,
   SubordinatesDeclarationsTo: SubordinatesDeclarationsTo,
   SubordinatesDeclarationsToEntryPoint: SubordinatesDeclarationsToEntryPoint,
   TypesAs: TypesAs,
   TypesParameterAs: TypesParameterAs,
   TypesReturnAs: TypesReturnAs,
   UsesConditional: UsesConditional,
-  HasConditional: UsesConditional,
   Rescues: Rescues,
   UsesExceptionHandling: UsesExceptionHandling,
   UsesExceptions: UsesExceptions,
-  UsesIf: UsesConditional,
+  UsesIf,
   UsesLogic: UsesLogic,
   UsesMath: UsesArithmetic,
   UsesPrint: UsesPrint,
   UsesType: UsesType,
-  HasBinding: HasBinding,
 };

@@ -30,6 +30,9 @@ describe("Primitives run the methods of their lang.wlk class", () => {
     expect(evaluate("[1, 2, 3].copy()")).to.deep.equal([1, 2, 3]);
     expect(evaluate("[1, 2, 3].subList(0, 1)")).to.deep.equal([1, 2]);
     expect(evaluate("[1, 2, 3].take(2)")).to.deep.equal([1, 2]);
+    expect(evaluate("[1, 2, 3].reverse()")).to.deep.equal([3, 2, 1]);
+    expect(evaluate("[1, 2, 3].subList(2, 0)")).to.deep.equal([3, 2, 1]);
+    expect(evaluate("(3..1).asList()")).to.deep.equal([3, 2, 1]);
     expect(evaluate("[[1], [2]].flatten()")).to.deep.equal([1, 2]);
     expect(evaluate("[1, 2, 3].average()")).to.equal(2);
     expect(evaluate("[1, 2, 3].sum()")).to.equal(6);

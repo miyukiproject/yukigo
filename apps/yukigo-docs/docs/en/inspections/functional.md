@@ -1,15 +1,17 @@
 # Functional Inspections
 
-| Inspection (v2 / v0)               | Meaning
+| Inspection                        | Meaning
 |-----------------------------------|------------------------------------------------------
-| `UsesAnonymousVariable` / `HasAnonymousVariable` | is the wildcard pattern `_` used?
-| `UsesComposition` / `HasComposition`             | is the composition operator used?
-| `UsesComprehension` / `HasComprehension`         | is the functional for/do/list comprehension used?
-| `UsesGuards` / `HasGuards`                       | the function has a guarded body?
-| `UsesLambda` / `HasLambda`                       | is there a lambda in the body?
-| `UsesOtherwise` / `HasOtherwise`                 | is the `otherwise` keyword/guard used?
-| `UsesPatternMatching` / `HasPatternMatching`     | is pattern matching used?
-| `UsesYield` / `HasYield`                         | is an expression yielded within a comprehension?
+| `UsesAnonymousVariable`           | is the wildcard pattern `_` used?
+| `UsesComposition`                 | is the composition operator used?
+| `UsesComprehension`               | is the functional for/do/list comprehension used?
+| `UsesGuards`                      | the function has a guarded body?
+| `UsesLambda`                      | is there a lambda in the body?
+| `UsesOtherwise`                   | is the `otherwise` keyword/guard used?
+| `UsesPatternMatching`             | is pattern matching used?
+| `UsesYield`                       | is an expression yielded within a comprehension?
+
+> The analyzer knows each inspection by one name, Mulang's current one. Mulang's older names (V0 `Has*` inspections such as `HasBinding`, `HasUsage` or `HasLambda`, renamed ones such as `UsesArithmetic`, and second names such as `Inherits`) are translated by `MulangAdapter`, as Mulang's own gem does.
 
 ## Code Smells
 

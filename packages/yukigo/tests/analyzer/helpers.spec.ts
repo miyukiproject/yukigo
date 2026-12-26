@@ -40,13 +40,15 @@ expectations:
         targetSuffix: "named",
       },
       {
-        inspection: "HasLambdaExpression",
+        // Mulang's gem turns any Has* that is not a smell into Uses*: no inspection has this name.
+        inspection: "UsesLambdaExpression",
         binding: "squareList",
         args: [],
         expected: true,
       },
       {
-        inspection: "HasArithmetic",
+        // UsesArithmetic was renamed UsesMath.
+        inspection: "UsesMath",
         binding: "square",
         args: [],
         expected: true,
@@ -165,6 +167,47 @@ expectations:
         targetSuffix: "named"
       }
     ]);
+  });
+  it("translates the V0 inspections Mulang declares or uses, as Mulang's gem does", () => {
+    const mulangAdapter = new MulangAdapter();
+    const translate = (inspection: string) =>
+      mulangAdapter.translateMulangInspection({ binding: "foo", inspection });
+    assert.deepEqual(translate("HasDirectRecursion"), {
+      inspection: "DeclaresRecursively",
+      binding: "*",
+      args: ["foo"],
+      expected: true,
+      targetSuffix: "named",
+    });
+    assert.deepEqual(translate("Not:HasForeach"), {
+      inspection: "UsesForeach",
+      binding: "foo",
+      args: [],
+      expected: false,
+    });
+  });
+  it("turns any Has* that is not a smell into Uses*, and keeps smells", () => {
+    const mulangAdapter = new MulangAdapter();
+    const translate = (inspection: string) =>
+      mulangAdapter.translateMulangInspection({ binding: "foo", inspection }).inspection;
+    assert.equal(translate("HasYield"), "UsesYield");
+    assert.equal(translate("HasPatternMatching"), "UsesPatternMatching");
+    assert.equal(translate("Not:HasNot"), "UsesNot");
+    assert.equal(translate("HasRedundantIf"), "HasRedundantIf");
+    assert.equal(translate("HasTooManyMethods"), "HasTooManyMethods");
+  });
+  it("renames the inspections Mulang renamed", () => {
+    const mulangAdapter = new MulangAdapter();
+    const translate = (inspection: string) =>
+      mulangAdapter.translateMulangInspection({ binding: "*", inspection }).inspection;
+    assert.equal(translate("UsesArithmetic"), "UsesMath");
+    assert.equal(translate("UsesWrongCaseBindings"), "HasWrongCaseIdentifiers");
+    assert.equal(translate("HasWrongCaseBinding"), "HasWrongCaseIdentifiers");
+    assert.equal(translate("HasMisspelledBindings"), "HasMisspelledIdentifiers");
+    assert.equal(translate("HasTooShortBindings"), "HasTooShortIdentifiers");
+    assert.equal(translate("ReturnsNull"), "ReturnsNil");
+    // Mulang's declaresSuperclass is its inherits.
+    assert.equal(translate("Inherits:Ave"), "DeclaresSuperclass");
   });
   it("detects correctly YukigoPrimitive", () => {
     assert.isFalse(isYukigoPrimitive(new Otherwise()));

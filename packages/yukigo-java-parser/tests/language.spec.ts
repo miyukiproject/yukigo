@@ -38,7 +38,7 @@ describe("java as a language definition", () => {
   });
 
   it("reports constructs outside the subset", () => {
-    assert.throws(() => java.syntax.parse("enum Color { RED }"), JavaUnsupported, /enums/);
+    assert.throws(() => java.syntax.parse("class A { Object f() { return A.class; } }"), JavaUnsupported, /class literals/);
     assert.throws(() => java.syntax.parse("class A { Object f() { return () -> 1; } }"), JavaUnsupported, /lambdas/);
   });
 

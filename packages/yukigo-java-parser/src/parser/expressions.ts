@@ -16,9 +16,13 @@ export interface Name extends Located {
 }
 export interface This extends Located {
   kind: "This";
+  /** `Outer.this`: the enclosing instance of class `Outer`. */
+  qualifier?: string;
 }
 export interface SuperRef extends Located {
   kind: "Super";
+  /** `I.super.m()`: the default method of interface `I`. */
+  qualifier?: string;
 }
 export interface FieldAccess extends Located {
   kind: "FieldAccess";
@@ -99,7 +103,15 @@ export interface Assign extends Located {
 export interface Lambda extends Located {
   kind: "Lambda";
   params: string[];
+  /** The parameters' types, when written: `(int a, int b) -> a + b`. */
+  paramTypes?: TypeRef[];
   body: Expr | Block;
+}
+/** `C::m`, `x::m`, `this::m` or `C::new`. */
+export interface MethodRef extends Located {
+  kind: "MethodRef";
+  target: Expr;
+  name: string;
 }
 export interface ClassLiteral extends Located {
   kind: "ClassLiteral";
@@ -125,4 +137,5 @@ export type Expr =
   | Conditional
   | Assign
   | Lambda
+  | MethodRef
   | ClassLiteral;

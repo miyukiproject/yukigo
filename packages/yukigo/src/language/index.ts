@@ -1,7 +1,7 @@
 /**
  * The contract a language package fulfils, and how the core assembles a run from it
  */
-import type { AST, Expression, SourceLocation } from "yukigo-ast";
+import type { AST, Expression, ParseContext, SourceLocation } from "yukigo-ast";
 import type { RuntimeContext } from "../interpreter/components/RuntimeContext.js";
 import type { YukigoHook } from "../interpreter/components/hooks/YukigoHook.js";
 import type { InterpreterError } from "../interpreter/errors.js";
@@ -86,10 +86,10 @@ export interface LanguageDefinition {
   /** Stable identifier for messages and reports. */
   name: string;
   syntax: {
-    /** The user's code only, does not include parsed prelude. */
-    parse(code: string): AST;
-    /** An expression or a query. */
-    parseExpression(code: string): Expression;
+    /** The user's code only, does not include parsed prelude. Tests are parsed with the user's program as `context.program`. */
+    parse(code: string, context?: ParseContext): AST;
+    /** An expression or a query, in the program `context.program` if given. */
+    parseExpression(code: string, context?: ParseContext): Expression;
     /** Static checks of a whole program, prelude included. */
     check?(program: AST): Diagnostic[];
   };

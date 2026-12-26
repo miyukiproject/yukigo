@@ -591,9 +591,6 @@ function transformBinary(
   right: Yu.Expression,
   loc: Yu.SourceLocation | undefined,
 ): Yu.Expression | null {
-  // RangeExpression
-  if (op === "..") return new Yu.RangeExpression(left, right, undefined, loc);
-
   // Arithmetic
   if (op in ARITHMETIC_BINARY_OPS)
     return new Yu.ArithmeticBinaryOperation(
