@@ -1,0 +1,14 @@
+[
+  {
+    "id": 50,
+    "guideId": 17,
+    "lesson": "constructors run on new, chosen by arity, with super",
+    "language": "toy",
+    "prelude": "(class Point\n  (field x 0) (field y 0) (field origin 0)\n  (constructor () (set origin 1))\n  (constructor (a b) (set x a) (set y b))\n  (method getX () (return x))\n  (method getY () (return y))\n  (method getOrigin () (return origin)))\n(class Point3 :extends Point\n  (field z 0)\n  (constructor (a b c) (super a b) (set z c))\n  (method getZ () (return z)))\n(class Labeled :extends Point)\n(class Counter\n  (field n 5)\n  (constructor () (set n (+ n 10)) (return 99))\n  (method value () (return n)))\n(class Plain (field n 0) (method value () (return n)))\n(class Broken (constructor () (call nope)))\n(object single\n  (field n 1)\n  (constructor () (set n 2))\n  (method value () (return n)))\n",
+    "solution": "(fun probe-arity () (var caught nil) (try (new Point 1) (catch e (set caught e))) (return caught))\n(fun probe-none () (var caught nil) (try (new Plain 1) (catch e (set caught e))) (return caught))\n(fun probe-broken () (var caught nil) (try (new Broken) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"a constructor runs after the field initializers\" (assert-equals 15 (send (new Counter) value)))\n(test \"it runs after named arguments too\" (assert-equals 11 (send (new Counter (arg n 1)) value)))\n(test \"positional arguments reach its parameters\" (assert-equals 4 (send (new Point 3 4) getY)))\n(test \"the constructor is chosen by arity\" (assert-equals 1 (send (new Point) getOrigin)))\n(test \"only the chosen constructor runs\" (assert-equals 0 (send (new Point 3 4) getOrigin)))\n(test \"no constructor of that arity is an error\" (assert-equals \"toy error: New\" (call probe-arity)))\n(test \"positional arguments to a class without constructors are an error\" (assert-equals \"toy error: New\" (call probe-none)))\n(test \"a class without constructors is created as before\" (assert-equals 0 (send (new Plain) value)))\n(test \"a class without constructors inherits its parent's\" (assert-equals 5 (send (new Labeled 5 6) getX)))\n(test \"super runs the parent constructor with its arguments\" (assert-equals 2 (send (new Point3 1 2 3) getY)))\n(test \"the rest of the constructor runs after super\" (assert-equals 3 (send (new Point3 1 2 3) getZ)))\n(test \"a named object runs its constructor\" (assert-equals 2 (send single value)))\n(test \"an error in the constructor aborts new\" (assert-equals \"toy error: Symbol Lookup\" (call probe-broken)))\n",
+    "expectations": [],
+    "mapErrors": true
+  }
+]

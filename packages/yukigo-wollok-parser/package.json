@@ -13,7 +13,7 @@
   },
   "scripts": {
     "generate:stdlib": "node scripts/generate-stdlib.mjs",
-    "build": "npm run generate:stdlib && tsc && esbuild src/index.ts --bundle --format=esm --target=es2022 --external:console --outfile=dist/bundle.js && esbuild src/index.ts --bundle --format=iife --global-name=YukigoWollokParser --target=es2022 --external:console --outfile=dist/bundle.iife.js",
+    "build": "npm run generate:stdlib && tsc && esbuild src/index.ts --bundle --format=esm --target=es2022 --external:yukigo --external:console --outfile=dist/bundle.js && esbuild src/index.ts --bundle --format=iife --global-name=YukigoWollokParser --target=es2022 --external:console --outfile=dist/bundle.iife.js",
     "test": "npm run generate:stdlib && mocha --import=tsx",
     "lint": "eslint ."
   },

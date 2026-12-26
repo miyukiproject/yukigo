@@ -16,10 +16,7 @@ import {
 } from "yukigo-ast";
 
 describe("HSpec Parsing", () => {
-  const parser = new YukigoHaskellParser("", {
-    typecheck: true,
-    includePrims: false,
-  });
+  const parser = new YukigoHaskellParser();
 
   it("should parse describe and it blocks", () => {
     const code = `

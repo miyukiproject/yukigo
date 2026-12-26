@@ -65,14 +65,3 @@ export function prepareTestCode(
 
   return guideConfig.postProcessTest?.(testCode, fixture.guideId) ?? testCode;
 }
-
-export function extractIndividualTests(testsAst: unknown): unknown[] {
-  if (Array.isArray(testsAst)) return testsAst;
-  if (testsAst && typeof testsAst === "object") {
-    if ("members" in testsAst)
-      return (testsAst as { members: unknown[] }).members; // TestGroup
-    if ("statements" in testsAst)
-      return (testsAst as { statements: unknown[] }).statements; // Sequence
-  }
-  return [testsAst];
-}

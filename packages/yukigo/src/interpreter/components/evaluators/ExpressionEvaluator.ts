@@ -53,6 +53,7 @@ import {
 } from "./utils.js";
 import {
   initializationSteps,
+  positionalArguments,
   initializeObject,
   namedArguments,
 } from "./objectInitialization.js";
@@ -338,7 +339,7 @@ export function ExpressionEvaluator<TBase extends Constructor<EvaluatorBase>>(
         getClassInitializers(classDef, this.context),
         namedArguments(node.args),
       );
-      return initializeObject(this, this.context, instance, steps);
+      return initializeObject(this, this.context, instance, steps, positionalArguments(node.args));
     }
 
     visitListComprehension(node: ListComprehension): ExecutionCommand {

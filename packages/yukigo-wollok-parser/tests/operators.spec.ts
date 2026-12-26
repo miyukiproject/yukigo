@@ -1,10 +1,6 @@
 import { expect } from "chai";
 import { Interpreter } from "yukigo";
-import {
-  YukigoWollokParser,
-  operatorSelectors,
-  providers,
-} from "../src/index";
+import { YukigoWollokParser, wollok } from "../src/index";
 
 describe("Operators defined as Wollok methods", () => {
   const parser = new YukigoWollokParser();
@@ -25,12 +21,7 @@ describe("Operators defined as Wollok methods", () => {
   const date = (day: number) => `new Date(day = ${day}, month = 1, year = 2020)`;
 
   beforeEach(() => {
-    interpreter = new Interpreter(parser.parse(program), {
-      nativeProviders: providers,
-      operatorSelectors,
-      mutability: true,
-      lazyLoading: false,
-    });
+    interpreter = new Interpreter(wollok, parser.parse(program));
   });
 
   it("compares dates with the stdlib operators", () => {
@@ -73,7 +64,9 @@ describe("Operators defined as Wollok methods", () => {
       evaluate("[new Plata(monto = 2), new Plata(monto = 2)].asSet().size()"),
     ).to.equal("1");
     expect(
-      evaluate("[new Plata(monto = 2)].remove(new Plata(monto = 2)).size()"),
+      evaluate(
+        "{ const platas = [new Plata(monto = 2)] ; platas.remove(new Plata(monto = 2)) ; return platas.size() }.apply()",
+      ),
     ).to.equal("0");
     expect(evaluate("[pepita].contains(pepona)")).to.equal("false");
   });

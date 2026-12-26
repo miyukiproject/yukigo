@@ -1,0 +1,35 @@
+[
+  {
+    "id": 37,
+    "guideId": 15,
+    "lesson": "the core puts the prelude before the program",
+    "language": "toy",
+    "prelude": "(fun inc (n) (return (+ n 1)))\n",
+    "solution": "(fun inc-twice (n) (return (call inc (call inc n))))\n",
+    "extra": null,
+    "test": "(test \"the program calls a prelude function\" (assert-equals 4 (call inc-twice 2)))\n(test \"a test calls a prelude function\" (assert-equals 3 (call inc 2)))\n",
+    "expectations": []
+  },
+  {
+    "id": 38,
+    "guideId": 15,
+    "lesson": "a native body works for any callable",
+    "language": "toy",
+    "prelude": "(native-fun double (x))\n(native-fun twice (x) \"double\")\n(class Box (field content) (native-method peek ()))\n",
+    "solution": "(fun quadruple (x) (return (call double (call double x))))\n",
+    "extra": null,
+    "test": "(test \"a native function is looked up by its own name\" (assert-equals 4 (call double 2)))\n(test \"a native body can name its native\" (assert-equals 6 (call twice 3)))\n(test \"the program calls a native function\" (assert-equals 8 (call quadruple 2)))\n(test \"a native method is looked up as Class.method and gets self\" (assert-equals 7 (send (new Box (arg content 7)) peek)))\n",
+    "expectations": []
+  },
+  {
+    "id": 39,
+    "guideId": 15,
+    "lesson": "the language maps the core's errors",
+    "language": "toy",
+    "solution": "(fun probe () (var caught nil) (try (call nope) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"an interpreter error reaches catch as the language's value\" (assert-equals \"toy error: Symbol Lookup\" (call probe)))\n",
+    "expectations": [],
+    "mapErrors": true
+  }
+]

@@ -36,6 +36,7 @@ import {
   type FormContext,
   type ListExpr,
   optional,
+  nativeEquation,
   parameters,
   symbol,
   symbolName,
@@ -142,6 +143,8 @@ export const CORE_FORMS: Record<string, Form> = {
   seq: (args, _form, ctx) => ctx.sequence(args),
   fun: (args, form, ctx) =>
     new Function(symbol(args[0], "a function name"), [equation(args, form, ctx)]),
+  "native-fun": (args, form) =>
+    new Function(symbol(args[0], "a function name"), [nativeEquation(args, form)]),
   lambda: (args, form, ctx) => {
     checkArity(args, form, 1, Infinity);
     return new Lambda(parameters(args[0]), ctx.sequence(args.slice(1)));

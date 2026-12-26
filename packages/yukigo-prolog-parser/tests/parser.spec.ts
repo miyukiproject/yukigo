@@ -52,7 +52,7 @@ assert.deepEqual = function (actual: any, expected: any, ...args: any[]) {
 describe("Parser Test", () => {
   let parser: YukigoParser;
   beforeEach(() => {
-    parser = new YukigoPrologParser("");
+    parser = new YukigoPrologParser();
   });
   it("std.pl", () => {
     assert.doesNotThrow(() => parser.parse(stdCode));

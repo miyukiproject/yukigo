@@ -58,7 +58,7 @@ assert.deepEqual = function (actual: any, expected: any, ...args: any[]) {
 describe("Parser Tests", () => {
   let parser: YukigoHaskellParser;
   beforeEach(() => {
-    parser = new YukigoHaskellParser("", { typecheck: false, includePrims: false });
+    parser = new YukigoHaskellParser();
   });
   it("parses boolean expressions", () => {
     const returnExpression = new Return(

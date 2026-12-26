@@ -1,6 +1,6 @@
 import { expect } from "chai";
 import { Interpreter } from "yukigo";
-import { YukigoWollokParser, operatorSelectors, providers } from "../src/index";
+import { YukigoWollokParser, wollok } from "../src/index";
 
 describe("Mixins", () => {
   const parser = new YukigoWollokParser();
@@ -15,10 +15,7 @@ describe("Mixins", () => {
     class Orador inherits Formal and Ruidoso {}
     object lucas inherits Volador and Animal {}
   `;
-  const interpreter = new Interpreter(parser.parse(program), {
-    nativeProviders: providers,
-    operatorSelectors,
-  });
+  const interpreter = new Interpreter(wollok, parser.parse(program));
   const run = (expression: string): string =>
     interpreter.evaluate(parser.parseExpression(expression)).toString();
 

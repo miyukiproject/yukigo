@@ -16,6 +16,7 @@ import { YuString } from "../sequences/YuString.js";
 import { YuValue } from "../YuValue.js";
 
 export class YuNumber extends YuValue implements Summable, Numeric, Comparable {
+  public readonly kind = "Number";
   constructor(public readonly value: number) {
     super();
   }

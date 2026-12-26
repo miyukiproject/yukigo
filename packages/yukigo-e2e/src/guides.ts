@@ -1,94 +1,38 @@
-import { YukigoHaskellParser } from "yukigo-haskell-parser";
-import { YukigoPrologParser } from "yukigo-prolog-parser";
-import {
-  YukigoWollokParser,
-  providers,
-  operatorSelectors,
-  numericPrecision,
-  createWollokTestConfig,
-} from "yukigo-wollok-parser";
-import { isRuntimeClass, YuString, type InterpreterConfig } from "yukigo";
-import { YukigoParser } from "yukigo-ast";
-import { ToyParser } from "./toy/translator.js";
+import { haskell } from "yukigo-haskell-parser";
+import { prolog } from "yukigo-prolog-parser";
+import { wollok } from "yukigo-wollok-parser";
+import type { LanguageDefinition, RunOptions } from "yukigo";
+import { toyLanguage } from "./toy/language.js";
+import type { ExerciseFixture } from "./types.js";
 
-export interface GuideConfig {
-  parser: YukigoParser;
-  studentParser: YukigoParser;
-  interpreterConfig: Partial<InterpreterConfig>;
+/** How a guide prepares a fixture's code. */
+interface GuideCode {
   extrasByGuide?: Record<number, string>;
   postProcessSubject?: (code: string, guideId: number) => string;
   postProcessTest?: (testCode: string, guideId: number) => string;
-  getTestHooks?: (testsAst: any) => any[];
+}
+
+/** A guide: its language as a definition, and how it prepares a fixture's code. */
+export interface GuideConfig extends GuideCode {
+  language(fixture: ExerciseFixture): LanguageDefinition;
+  /** Run options for every fixture of the guide; a fixture's `config` overrides them. */
+  runOptions?: Partial<RunOptions>;
 }
 
 export const guideConfigs: Record<string, GuideConfig> = {
   // Conformance fixtures for the interpreter core; see src/toy/README.md.
   toy: {
-    parser: new ToyParser(),
-    studentParser: new ToyParser(),
-    interpreterConfig: {
-      lazyLoading: false,
-      mutability: true,
-      debug: false,
-    },
+    language: (fixture) => toyLanguage({ prelude: fixture.prelude, mapErrors: fixture.mapErrors, resolvers: fixture.resolvers, classOf: fixture.classOf }),
   },
   haskell: {
-    parser: new YukigoHaskellParser(),
-    studentParser: new YukigoHaskellParser("", {
-      typecheck: false,
-      includePrims: false,
-    }),
-    interpreterConfig: {
-      lazyLoading: true,
-      mutability: false,
-      debug: false,
-    },
+    language: () => haskell,
   },
   prolog: {
-    parser: new YukigoPrologParser(),
-    studentParser: new YukigoPrologParser(""),
-    interpreterConfig: {
-      lazyLoading: true,
-      outputMode: "first",
-      mutability: true,
-      debug: false,
-    },
+    language: () => prolog,
+    runOptions: { outputMode: "first" },
   },
   wollok: {
-    parser: new YukigoWollokParser(),
-    studentParser: new YukigoWollokParser(),
-    interpreterConfig: {
-      nativeProviders: providers,
-      operatorSelectors,
-      numericPrecision,
-      hooks: [
-        {
-          onInterpreterError: (error, ctx) => {
-            const cleanMessage = error.message || String(error);
-
-            let targetClass = "Exception";
-            if (error.context === "PatternMatch") {
-              targetClass = "MessageNotUnderstoodException";
-            }
-
-            // 2. Buscamos la clase específica o caemos en la Exception base
-            let classDef = ctx.lookup(targetClass);
-
-            // 3. Instanciamos como RuntimeObject de Wollok
-            if (classDef && isRuntimeClass(classDef) && classDef.instantiate) {
-              const inst = classDef.instantiate(targetClass);
-              inst.fields.set("message", new YuString(cleanMessage));
-              return inst;
-            }
-            return new YuString(cleanMessage);
-          },
-        },
-      ],
-      lazyLoading: false,
-      mutability: true,
-      debug: false,
-    },
-    getTestHooks: (testsAst: any) => [createWollokTestConfig(testsAst)],
+    language: () => wollok,
     extrasByGuide: {
       4: `
         object caperucita {

@@ -8,6 +8,7 @@ import type {
   ComparisonOperatorType,
 } from "yukigo-ast";
 import { NativeExtension } from "../interpreter/utils.js";
+import type { MethodResolver } from "../interpreter/components/dispatch/MethodResolver.js";
 import { YukigoHook } from "../interpreter/components/hooks/YukigoHook.js";
 
 const declareMap: Record<string, string> = {
@@ -55,6 +56,12 @@ export interface InterpreterConfig {
    * rounded to it (Wollok uses 5). Unset keeps full double precision.
    */
   numericPrecision?: number;
+  /**
+   * Resolvers asked, in order, for messages sent to values that are not
+   * objects, and for those an object does not understand by itself. Unset uses
+   * `defaultMethodResolvers()`: the natives, and nil answering nil.
+   */
+  methodResolvers?: MethodResolver[];
 }
 
 const NEGATION_PREFIXES = new Set(["Not", "Except"]);

@@ -30,6 +30,7 @@
   "dependencies": {
     "moo": "^0.5.2",
     "nearley": "^2.20.1",
-    "yukigo-ast": "latest"
+    "yukigo-ast": "latest",
+    "yukigo": "latest"
   }
 }

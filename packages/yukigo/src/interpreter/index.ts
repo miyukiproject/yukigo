@@ -8,6 +8,12 @@ import { EvalCommand } from "./components/kernel/commands.js";
 import { YuValue } from "./primitives/index.js";
 import { InterpreterConfig } from "../utils/helpers.js";
 import { InterpreterVisitor } from "./components/evaluators/index.js";
+import {
+  assemble,
+  isLanguageDefinition,
+  type LanguageDefinition,
+  type RunOptions,
+} from "../language/index.js";
 export * from "./primitives/index.js";
 export * from "./components/kernel/commands.js";
 export * from "./errors.js";
@@ -20,8 +26,19 @@ export {
 export type { YukigoHook } from "./components/hooks/YukigoHook.js";
 export { EqualityComparer } from "./components/EqualityComparer.js";
 export { raise, error, type NativeExtension } from "./utils.js";
+export {
+  nativeResolver,
+  classResolver,
+  classSideResolver,
+  nilResolver,
+  defaultMethodResolvers,
+  type ClassOf,
+  type MethodResolver,
+  type DispatchRequest,
+  type ResolvedMethod,
+} from "./components/dispatch/MethodResolver.js";
 
-export type Bindings = [string, YuValue][];
+export type Bindings = Array<[string, YuValue]>;
 
 /**
  * The Interpreter class is responsible for evaluating the Abstract Syntax Tree (AST)
@@ -31,12 +48,31 @@ export type Bindings = [string, YuValue][];
  * of Expression nodes to a dedicated visitor.
  */
 export class Interpreter {
-  private context: RuntimeContext;
+  private readonly context: RuntimeContext;
 
   /**
-   * @param ast The Abstract Syntax Tree (AST) of the program to be interpreted.
+   * @param language The language the program is written in. The core puts its
+   * prelude before the program and runs with its semantics.
+   * @param program The user's program, as the language's `syntax.parse` returns it.
    */
-  constructor(ast: AST, config: Partial<InterpreterConfig> = {}) {
+  constructor(
+    language: LanguageDefinition,
+    program: AST,
+    options?: Partial<RunOptions>,
+  );
+  /**
+   * @deprecated Pass a `LanguageDefinition` instead.
+   * @param ast The whole program, prelude included.
+   */
+  constructor(ast: AST, config?: Partial<InterpreterConfig>);
+  constructor(
+    first: LanguageDefinition | AST,
+    second: AST | Partial<InterpreterConfig> = {},
+    options: Partial<RunOptions> = {},
+  ) {
+    const { ast, config } = isLanguageDefinition(first)
+      ? assemble(first, second as AST, options)
+      : { ast: first, config: second as Partial<InterpreterConfig> };
     this.context = new RuntimeContext(config);
     const builder = new EnvBuilderVisitor(this.context);
     builder.build(ast);

@@ -41,6 +41,7 @@ export function isLogicTerm(val: unknown): val is LogicTerm {
 export type Substitution = Map<string | number, LogicTerm>;
 
 export class LogicAnswer extends YuValue {
+  public readonly kind = "LogicAnswer";
   private _success: boolean;
   private _solution: Substitution;
   constructor(success: boolean, solution: Substitution) {
@@ -83,6 +84,7 @@ export class LogicAnswer extends YuValue {
 }
 
 export class LogicResult extends YuValue {
+  public readonly kind = "LogicResult";
   private answers: LogicAnswer[];
   constructor(answers: LogicAnswer[]) {
     super();

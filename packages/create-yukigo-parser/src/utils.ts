@@ -10,6 +10,7 @@ const TEMPLATE_DIR = path.join(__dirname, "..", "template");
 const INDEX_TEMPLATE_PATH = path.join("src", "index.ts");
 const TEST_TEMPLATE_PATH = path.join("tests", "parser.spec.ts");
 const CLASS_PLACEHOLDER = "YukigoParserPlaceholder";
+const LANGUAGE_NAME_PLACEHOLDER = "yukigo-language-placeholder";
 
 export const runCommand = (
   command: string,
@@ -95,6 +96,7 @@ export const createProject = async (projectName: string) => {
       projectNamePascal
     );
     await replaceInFile(templateTestPath, CLASS_PLACEHOLDER, projectNamePascal);
+    await replaceInFile(templateIndexPath, LANGUAGE_NAME_PLACEHOLDER, projectName);
   } catch (error) {
     console.error("\n❌ Failed to update class name:", error);
     process.exit(1);

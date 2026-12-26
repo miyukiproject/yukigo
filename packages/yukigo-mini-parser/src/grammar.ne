@@ -30,6 +30,10 @@ const {
 @lexer MiniLexer
 
 program -> _ statements _ %EOF {% (d) => d[1].flat(Infinity) %}
+    | _ %EOF {% () => [] %}
+
+# The start rule of `parseExpression`: one expression and nothing else.
+expression_entry -> _ expression _ %EOF {% (d) => d[1] %}
 
 statements -> 
     statement {% (d) => [d[0]] %}

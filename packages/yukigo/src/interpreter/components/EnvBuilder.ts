@@ -6,6 +6,7 @@ import {
   Fact,
   Function,
   Method,
+  ObjectConstructor,
   Rule,
   TraverseVisitor,
   Object,
@@ -13,9 +14,15 @@ import {
   Sequence,
 } from "yukigo-ast";
 import { RuntimeContext } from "./RuntimeContext.js";
+import { constructorKey } from "./runtimes/constructorKey.js";
 import { InterpreterError, UnexpectedNode } from "../errors.js";
 import { YukigoKernel } from "./kernel/index.js";
-import { EvalCommand } from "./kernel/commands.js";
+import {
+  BindCommand,
+  EvalCommand,
+  type ExecutionCommand,
+  StepCommand,
+} from "./kernel/commands.js";
 import {
   RuntimeFunction,
   EquationRuntime,
@@ -148,7 +155,9 @@ export class EnvBuilderVisitor extends TraverseVisitor {
       mixins,
       superclass,
       collector.fieldInitializers,
-    ).withConstantFields(collector.constantFields);
+    )
+      .withConstantFields(collector.constantFields)
+      .withClassMethods(collector.collectedClassMethods);
 
     this.ctx.defineGlobal(identifier, runtimeClass);
   }
@@ -160,6 +169,7 @@ export class EnvBuilderVisitor extends TraverseVisitor {
 
     const collector = new OOPCollector(this.ctx);
     node.expression.accept(collector);
+    collector.rejectClassMethods(identifier);
 
     const inherited = inheritedFrom(objectParents(node), this.ctx);
     const fields = new Map([...inherited.fields, ...collector.collectedFields])
@@ -239,9 +249,10 @@ export class EnvBuilderVisitor extends TraverseVisitor {
 }
 
 /**
- * Initializes a named object once every global is defined. Unlike `new`, a
- * failing step does not abort the rest: the field keeps its placeholder and
- * the other fields are still initialized.
+ * Initializes a named object once every global is defined, then runs its
+ * constructor with no arguments. Unlike `new`, a failing step does not abort
+ * the rest: the field keeps its placeholder, the other fields are still
+ * initialized, and the constructor still runs.
  */
 class DeferredInitialization {
   constructor(
@@ -251,23 +262,30 @@ class DeferredInitialization {
 
   public execute(ctx: RuntimeContext): void {
     for (const step of this.steps) {
-      this.runStep(step, ctx);
+      this.run(ctx, step.field, (visitor) =>
+        new BindCommand(evaluateStep(visitor, ctx, this.runtimeObject, step), (value) => {
+          this.runtimeObject.setField(step.field, value);
+          return new StepCommand(value);
+        }),
+      );
     }
+    this.run(ctx, "<constructor>", () => ctx.objRuntime.runConstructor(this.runtimeObject, []));
   }
 
-  private runStep(step: InitializationStep, ctx: RuntimeContext): void {
-    // The whole environment is restored afterwards: if the step fails inside
+  /** Runs one part of the initialization; a failure is only logged. */
+  private run(
+    ctx: RuntimeContext,
+    part: string,
+    command: (visitor: InterpreterVisitor) => ExecutionCommand,
+  ): void {
+    // The whole environment is restored afterwards: if the part fails inside
     // a method call, the frames pushed by that call are never popped.
     const savedEnv = ctx.env;
     try {
       const visitor = new InterpreterVisitor(ctx);
-      const kernel = new YukigoKernel(visitor, "first");
-      const value = kernel.run(
-        evaluateStep(visitor, ctx, this.runtimeObject, step),
-      );
-      this.runtimeObject.setField(step.field, value);
+      new YukigoKernel(visitor, "first").run(command(visitor));
     } catch (error) {
-      this.logWarning(step.field, error, ctx);
+      this.logWarning(part, error, ctx);
     } finally {
       ctx.setEnv(savedEnv);
     }
@@ -285,6 +303,8 @@ class DeferredInitialization {
 
 export class OOPCollector extends TraverseVisitor {
   public collectedMethods: Map<string, RuntimeFunction> = new Map();
+  /** Methods marked `isStatic`, which belong to the class itself. */
+  public collectedClassMethods: Map<string, RuntimeFunction> = new Map();
   public collectedFields: Map<string, YuValue> = new Map();
   public fieldInitializers: Map<string, ASTNode> = new Map();
   public constantFields = new Set<string>();
@@ -306,7 +326,33 @@ export class OOPCollector extends TraverseVisitor {
       undefined,
       this.ctx.env,
     );
-    this.collectedMethods.set(key, runtimeMethod);
+    (node.isStatic ? this.collectedClassMethods : this.collectedMethods).set(key, runtimeMethod);
+  }
+
+  /** Only a class has a class side: an object that declares class-side methods is an error. */
+  public rejectClassMethods(objectName: string): void {
+    if (this.collectedClassMethods.size > 0) {
+      throw new InterpreterError(
+        "EnvBuilder",
+        `Object '${objectName}' cannot declare class-side methods: ${[...this.collectedClassMethods.keys()].join(", ")}`,
+      );
+    }
+  }
+
+  visitObjectConstructor(node: ObjectConstructor) {
+    const arity = node.equations[0].patterns.length;
+    // Kept among the methods under a key no message can spell; see
+    // `ObjectRuntime.runConstructor`.
+    this.collectedMethods.set(
+      constructorKey(arity),
+      new RuntimeFunction(
+        arity,
+        [...node.equations],
+        node.identifier?.value ?? "constructor",
+        undefined,
+        this.ctx.env,
+      ),
+    );
   }
 
   visitAttribute(node: Attribute) {

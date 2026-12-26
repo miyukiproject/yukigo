@@ -29,6 +29,7 @@
     "nearley": "^2.20.1"
   },
   "peerDependencies": {
-    "yukigo-ast": "^0.3.6"
+    "yukigo-ast": "^0.3.6",
+    "yukigo": "^0.3.6"
   }
 }

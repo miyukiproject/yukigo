@@ -412,7 +412,7 @@ export class WollokToYukigoTransformer {
     );
   }
 
-  private visitMethod(node: Method): Yu.Method {
+  private visitMethod(node: Method): Yu.Method | Yu.ObjectConstructor {
     const identifier = new Yu.SymbolPrimitive(node.name, mapLocation(node));
     const patterns: Yu.Pattern[] = (node.parameters || []).map((param) =>
       this.visit(param),
@@ -427,6 +427,11 @@ export class WollokToYukigoTransformer {
       mapLocation(node),
     );
 
+    // `method initialize()` is Wollok's constructor: it runs on every new
+    // object, and `super()` inside it runs the parent's.
+    if (node.name === "initialize" && patterns.length === 0) {
+      return new Yu.ObjectConstructor([equation], identifier, mapLocation(node));
+    }
     return new Yu.Method(identifier, [equation], mapLocation(node));
   }
   private getBody(node: Method) {
@@ -531,10 +536,30 @@ export class WollokToYukigoTransformer {
           mapLocation(m),
         );
       }
+      if (visited instanceof Yu.ObjectConstructor) {
+        return new Yu.Function(
+          visited.identifier ?? new Yu.SymbolPrimitive("initialize"),
+          visited.equations,
+          mapLocation(m),
+        );
+      }
       return visited;
     });
-    const groupSeq = new Yu.Sequence(members, mapLocation(node));
-    return new Yu.TestGroup(nameExpr, groupSeq, mapLocation(node));
+    // `method initialize()` runs before each test of the describe: its setup.
+    const isInitialize = (m: Yu.ASTNode): m is Yu.Function =>
+      m instanceof Yu.Function && m.identifier.value === "initialize";
+    const initialize = members.find(isInitialize);
+    const setup = initialize?.equations[0]?.body;
+    const groupSeq = new Yu.Sequence(
+      members.filter((m) => !isInitialize(m)),
+      mapLocation(node),
+    );
+    return new Yu.TestGroup(
+      nameExpr,
+      groupSeq,
+      mapLocation(node),
+      setup instanceof Yu.UnguardedBody ? setup.sequence : undefined,
+    );
   }
 
   private visitTest(node: Test): Yu.Test {

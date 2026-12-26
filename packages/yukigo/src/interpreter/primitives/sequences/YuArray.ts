@@ -13,10 +13,11 @@ import {
   YuSequence,
 } from "../capabilities.js";
 import { LazyStepResult } from "../entities/LazyList.js";
-import { YuBoolean, YuNumber, YuString } from "../index.js";
+import { YuNumber, YuString } from "../index.js";
 import { boolean, compareResult, number, raise } from "../../utils.js";
 
 export class YuArray extends YuValue implements Sequence, Comparable {
+  public readonly kind = "Array";
   constructor(
     public readonly items: YuValue[],
     public readonly index: number = 0,

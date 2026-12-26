@@ -1,10 +1,6 @@
 import { expect } from "chai";
 import { Interpreter } from "yukigo";
-import {
-  YukigoWollokParser,
-  operatorSelectors,
-  providers,
-} from "../src/index";
+import { YukigoWollokParser, wollok } from "../src/index";
 
 describe("Wollok stdlib running on yukigo", () => {
   const parser = new YukigoWollokParser();
@@ -22,11 +18,20 @@ describe("Wollok stdlib running on yukigo", () => {
     interpreter.evaluate(parser.parseExpression(expression)).toString();
 
   beforeEach(() => {
-    interpreter = new Interpreter(parser.parse(program), {
-      nativeProviders: providers,
-      operatorSelectors,
-      mutability: true,
-      lazyLoading: false,
+    interpreter = new Interpreter(wollok, parser.parse(program));
+  });
+
+  describe("Object's methods, with no fallbacks in the core", () => {
+    it("an object gets error from Object", () => {
+      const other = new Interpreter(
+        wollok,
+        parser.parse("object o { method f() = self.error('boom') method g() = try { self.f() } catch e { e.message() } }"),
+      );
+      expect(other.evaluate(parser.parseExpression("o.g()")).toString()).to.equal("boom");
+    });
+
+    it("an object that does not understand a message fails", () => {
+      expect(() => evaluate("pepita.volar()")).to.throw(/does not understand/);
     });
   });
 
@@ -50,10 +55,7 @@ describe("Wollok stdlib running on yukigo", () => {
     });
 
     it("does not infer the kind of an object from its name", () => {
-      const other = new Interpreter(
-        parser.parse("object anonymous_object_x {}\nclass pepita {}"),
-        { nativeProviders: providers, operatorSelectors },
-      );
+      const other = new Interpreter(wollok, parser.parse("object anonymous_object_x {}\nclass pepita {}"));
       const evaluateIn = (expression: string) =>
         other.evaluate(parser.parseExpression(expression)).toString();
 

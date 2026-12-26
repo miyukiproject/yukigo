@@ -9,6 +9,7 @@ import {
   NilPrimitive,
   NumberPrimitive,
   Self,
+  Super,
   Sequence,
   StringPrimitive,
   SymbolPrimitive,
@@ -36,6 +37,7 @@ const ATOMS: Partial<Record<string, () => ASTNode>> = {
   false: () => new BooleanPrimitive(false),
   nil: () => new NilPrimitive(null),
   self: () => new Self(),
+  super: () => new Super([]),
 };
 
 const context: FormContext = {

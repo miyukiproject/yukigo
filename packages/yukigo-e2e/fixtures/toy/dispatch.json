@@ -1,0 +1,132 @@
+[
+  {
+    "id": 41,
+    "guideId": 16,
+    "lesson": "with no resolvers configured, a primitive understands its natives",
+    "language": "toy",
+    "solution": "(fun probe (value) (var caught nil) (try (send value describe) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"a native keyed by the value's kind answers\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a selector with no native is not understood\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe 3)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 42,
+    "guideId": 16,
+    "lesson": "an explicit chain with the native resolver behaves as the default",
+    "language": "toy",
+    "solution": "(fun probe (value) (var caught nil) (try (send value describe) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"the native resolver finds the native\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a selector with no native is not understood\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe 3)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": [
+      "natives"
+    ]
+  },
+  {
+    "id": 43,
+    "guideId": 16,
+    "lesson": "a language's own resolver answers before the natives",
+    "language": "toy",
+    "solution": "",
+    "extra": null,
+    "test": "(test \"the first resolver that answers wins\" (assert-equals \"toy negated\" (send 3 negated)))\n(test \"a custom resolver answers selectors with no native\" (assert-equals \"Number\" (send 3 describe)))\n(test \"a resolver sees the receiver's kind\" (assert-equals \"String\" (send \"a\" describe)))\n",
+    "expectations": [],
+    "resolvers": [
+      "toy",
+      "natives"
+    ]
+  },
+  {
+    "id": 44,
+    "guideId": 16,
+    "lesson": "resolvers are asked in order",
+    "language": "toy",
+    "solution": "",
+    "extra": null,
+    "test": "(test \"the natives answer first\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a later resolver answers what the earlier ones do not\" (assert-equals \"Number\" (send 3 describe)))\n",
+    "expectations": [],
+    "resolvers": [
+      "natives",
+      "toy"
+    ]
+  },
+  {
+    "id": 45,
+    "guideId": 16,
+    "lesson": "an empty chain understands nothing",
+    "language": "toy",
+    "solution": "(fun probe (value) (var caught nil) (try (send value negated) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"even a selector with a native is not understood\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe 3)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": []
+  },
+  {
+    "id": 46,
+    "guideId": 16,
+    "lesson": "a primitive runs the methods of the class its language maps it to",
+    "language": "toy",
+    "prelude": "(class Base\n  (method level () (return 1))\n  (method origin () (return \"base\")))\n(class Number :extends Base\n  (method double () (return (* self 2)))\n  (method quadruple () (return (send (send self double) double)))\n  (method level () (return (+ 1 (send super level))))\n  (method pick () (return 0))\n  (method pick (x) (return x))\n  (native-method negated ()))\n",
+    "solution": "(fun probe (value) (var caught nil) (try (send value double) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"a method of the class runs with self bound to the number\" (assert-equals 6 (send 3 double)))\n(test \"a message to self goes back through dispatch\" (assert-equals 12 (send 3 quadruple)))\n(test \"an inherited method is found up the hierarchy\" (assert-equals \"base\" (send 3 origin)))\n(test \"super reaches the superclass method\" (assert-equals 2 (send 3 level)))\n(test \"methods are told apart by arity\" (assert-equals 0 (send 3 pick)))\n(test \"the other arity is found too\" (assert-equals 7 (send 3 pick 7)))\n(test \"a native body is looked up as Class.method and gets the number as self\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a kind the language maps to no class understands nothing\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe \"a\")))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": [
+      "classes"
+    ],
+    "classOf": {
+      "Number": "Number"
+    }
+  },
+  {
+    "id": 47,
+    "guideId": 16,
+    "lesson": "the class resolver lets the next resolver answer what the class does not understand",
+    "language": "toy",
+    "prelude": "(class Number (method double () (return (* self 2))))\n",
+    "solution": "(fun probe (value) (var caught nil) (try (send value double) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"the class answers what it defines\" (assert-equals 6 (send 3 double)))\n(test \"the natives answer what the class does not define\" (assert-equals (- 0 3) (send 3 negated)))\n(test \"a kind mapped to a name that is not a class falls through\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe \"a\")))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": [
+      "classes",
+      "natives"
+    ],
+    "classOf": {
+      "Number": "Number",
+      "String": "Missing"
+    }
+  },
+  {
+    "id": 48,
+    "guideId": 16,
+    "lesson": "with the default chain, nil answers nil and objects have no built-in fallbacks",
+    "language": "toy",
+    "prelude": "(class Box (field content))\n",
+    "solution": "(fun probe-toString () (var caught nil) (try (send (new Box) toString) (catch e (set caught e))) (return caught))\n(fun probe-error () (var caught nil) (try (send (new Box) error) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"any message to nil answers nil\" (assert-equals nil (send nil anything)))\n(test \"an object does not understand toString unless it defines it\" (assert-equals \"toy error: MethodDispatch\" (call probe-toString)))\n(test \"an object does not understand error unless it defines it\" (assert-equals \"toy error: MethodDispatch\" (call probe-error)))\n",
+    "expectations": [],
+    "mapErrors": true
+  },
+  {
+    "id": 49,
+    "guideId": 16,
+    "lesson": "the language's resolvers answer what an object or nil does not understand",
+    "language": "toy",
+    "prelude": "(class Box (field content))\n(class Named (method describe () (return \"named\")))\n",
+    "solution": "(fun probe-negated () (var caught nil) (try (send nil negated) (catch e (set caught e))) (return caught))\n",
+    "extra": null,
+    "test": "(test \"a resolver answers a message the object does not understand\" (assert-equals \"RuntimeObject\" (send (new Box) describe)))\n(test \"the object's own method wins over the resolvers\" (assert-equals \"named\" (send (new Named) describe)))\n(test \"nil goes through the resolvers like any value\" (assert-equals \"Nil\" (send nil describe)))\n(test \"without the nil resolver, nil does not understand the rest\" (assert-equals \"toy error: ObjectRuntime.dispatch\" (call probe-negated)))\n",
+    "expectations": [],
+    "mapErrors": true,
+    "resolvers": [
+      "toy"
+    ]
+  }
+]

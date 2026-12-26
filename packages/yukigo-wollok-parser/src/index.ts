@@ -1,27 +1,8 @@
-import {
-  AST,
-  Expression,
-  Function,
-  StringPrimitive,
-  Test,
-  TestGroup,
-  UnguardedBody,
-  YukigoParser,
-} from "yukigo-ast";
+import { AST, Expression, YukigoParser } from "yukigo-ast";
 import * as parse from "wollok-ts/dist/parser.js";
 import { WollokToYukigoTransformer, operatorSelectors } from "./transformer.js";
 import { lang, lib, mirror } from "./generated/stdlib.js";
 import { Failure } from "parsimmon";
-import { buildWollokNativeProviders } from "./natives/bridge.js";
-import { upstreamNatives } from "./natives/upstream.js";
-import { CorePrimitiveExtensions } from "./natives/primitiveExtensions.js";
-import {
-  Interpreter,
-  StepCommand,
-  YuBoolean,
-  YuString,
-  type YukigoHook,
-} from "yukigo";
 
 class UnexpectedToken extends Error {
   constructor(line: number, column: number, expectation: string) {
@@ -32,7 +13,8 @@ class UnexpectedToken extends Error {
 }
 export class YukigoWollokParser implements YukigoParser {
   public errors: string[] = [];
-  private prelude: AST;
+  /** Wollok's stdlib: `lang`, `lib` and `mirror`. `parse` leaves it out. */
+  public readonly prelude: AST;
   /** Mixins declared by the prelude. */
   private preludeMixins: ReadonlySet<string> = new Set();
   /** Mixins declared by the prelude and the last parsed program. */
@@ -82,7 +64,7 @@ export class YukigoWollokParser implements YukigoParser {
     const yukigoAst = transformer.transform(resultAST);
     this.mixins = transformer.mixins;
 
-    return this.prelude.concat(yukigoAst);
+    return yukigoAst;
   }
   public parseExpression(code: string): Expression {
     const parserResult = parse.Expression.parse(code);
@@ -180,56 +162,6 @@ function findMatchingBrace(str: string, openIndex: number): number {
   return -1;
 }
 
-const providers: Map<string, any> = buildWollokNativeProviders(upstreamNatives);
-for (const [key, impl] of Object.entries(CorePrimitiveExtensions)) {
-  providers.set(key, impl);
-}
-
-// 2. Envolvemos los retornos en StepCommand para cumplir con la firma de la infraestructura
-providers.set(
-  "YuNumber.printString",
-  (rec) => new StepCommand(new YuString(String(rec.value))),
-);
-providers.set(
-  "YuString.printString",
-  (rec) => new StepCommand(new YuString(rec.value)),
-);
-providers.set(
-  "YuBoolean.printString",
-  (rec) => new StepCommand(new YuString(String(rec.value))),
-);
-providers.set(
-  "YuArray.printString",
-  (arr) => new StepCommand(new YuString(arr.toString())),
-);
-providers.set(
-  "YuNumber.equals",
-  (rec, args) =>
-    new StepCommand(new YuBoolean(rec.value === (args[0] as any).value)),
-);
-providers.set(
-  "YuString.contains",
-  (rec, args) =>
-    new StepCommand(new YuBoolean(rec.value.includes((args[0] as any).value))),
-);
-
-function createWollokTestConfig(ast: AST): YukigoHook {
-  const testGroup = ast.find((node) => node instanceof TestGroup);
-  const initializeNode = (testGroup?.group.statements.find(
-    (stmt) =>
-      stmt instanceof Function && stmt.identifier.value === "initialize",
-  ) as Function)?.equations?.[0].body as UnguardedBody;
-
-  return {
-    beforeEachTest: (interpreter: Interpreter, testNode: Test) => {
-      if (initializeNode) {
-        interpreter.evaluate(initializeNode.sequence);
-      }
-    },
-  };
-}
-
-/** Decimal digits Wollok numbers keep, as in wollok-ts (`DECIMAL_PRECISION`). */
-const numericPrecision = 5;
-
-export { providers, operatorSelectors, numericPrecision, createWollokTestConfig };
+export { providers } from "./natives/providers.js";
+export { wollok, numericPrecision } from "./language.js";
+export { operatorSelectors };

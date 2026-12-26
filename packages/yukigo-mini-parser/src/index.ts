@@ -24,12 +24,15 @@ export class YukigoMiniParser implements YukigoParser {
     return this.feedParser(code);
   }
   public parseExpression(code: string): Expression {
-    return this.feedParser(code);
+    return this.feedParser(code, "expression_entry");
   }
-  private feedParser(code: string): any {
-    const parser = new nearley.Parser(
-      nearley.Grammar.fromCompiled(grammar as any),
-    );
+  /** Parses `code` from the grammar's start rule, or from `start` if given. */
+  private feedParser(code: string, start?: string): any {
+    const compiled = nearley.Grammar.fromCompiled(grammar as any);
+    if (start !== undefined) {
+      compiled.start = start;
+    }
+    const parser = new nearley.Parser(compiled);
     try {
       parser.feed(code);
       parser.finish();
@@ -48,3 +51,5 @@ export class YukigoMiniParser implements YukigoParser {
     return results[0];
   }
 }
+
+export { mini } from "./language.js";

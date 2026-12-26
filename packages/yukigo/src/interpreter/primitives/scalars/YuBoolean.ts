@@ -9,6 +9,7 @@ import { YuValue } from "../YuValue.js";
 import { YuNumber } from "./YuNumber.js";
 
 export class YuBoolean extends YuValue implements Logic, Comparable {
+  public readonly kind = "Boolean";
   constructor(public readonly value: boolean) {
     super();
   }

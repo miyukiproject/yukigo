@@ -1,14 +1,11 @@
 import { Fact, Rule, Visitor } from "yukigo-ast";
 import { InterpreterError } from "../../errors.js";
 import { YuValue } from "../YuValue.js";
-import {
-  ExecutionCommand,
-  StepCommand,
-} from "../../components/kernel/commands.js";
-import { YuBoolean } from "../index.js";
+import { ExecutionCommand } from "../../components/kernel/commands.js";
 import { boolean, error, raise } from "../../utils.js";
 
 export class RuntimePredicate extends YuValue {
+  public readonly kind = "RuntimePredicate";
   public readonly arity: number;
   constructor(
     public identifier: string,

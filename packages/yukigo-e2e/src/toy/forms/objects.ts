@@ -7,12 +7,23 @@ import {
   New,
   NilPrimitive,
   Object as ObjectNode,
+  ObjectConstructor,
+  Equation,
   Send,
+  Super,
   type SymbolPrimitive,
+  UnguardedBody,
 } from "yukigo-ast";
 import type { SExpr } from "../reader.js";
-import { checkArity, fail, type Form, optional, symbol } from "../syntax.js";
+import { checkArity, fail, type Form, nativeEquation, optional, parameters, symbol } from "../syntax.js";
 import { equation } from "./core.js";
+
+/** `(constructor (params...) body...)`. */
+const constructorForm: Form = (args, form, ctx) => {
+  checkArity(args, form, 1, Infinity);
+  const body = new UnguardedBody(ctx.sequence(args.slice(1)));
+  return new ObjectConstructor([new Equation(parameters(args[0]), body)]);
+};
 
 /** What a class or an object declares before its members. */
 interface Header {
@@ -81,6 +92,12 @@ export const OBJECT_FORMS: Record<string, Form> = {
   },
   method: (args, form, ctx) =>
     new Method(symbol(args[0], "a method name"), [equation(args, form, ctx)]),
+  "static-method": (args, form, ctx) =>
+    new Method(symbol(args[0], "a method name"), [equation(args, form, ctx)], undefined, false, true),
+  "native-method": (args, form) =>
+    new Method(symbol(args[0], "a method name"), [nativeEquation(args, form)]),
+  constructor: constructorForm,
+  super: (args, _form, ctx) => new Super(args.map((a) => ctx.expression(a))),
   send: (args, form, ctx) => {
     checkArity(args, form, 2, Infinity);
     const selector = symbol(args[1], "a selector");

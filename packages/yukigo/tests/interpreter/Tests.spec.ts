@@ -12,6 +12,9 @@ import {
   Raise,
   StringPrimitive,
   Truth,
+  Assignment,
+  SymbolPrimitive,
+  Variable,
 } from "yukigo-ast";
 import { Interpreter } from "../../src/index.js";
 import { FailedAssert } from "../../src/interpreter/components/TestRunner.js";
@@ -117,6 +120,61 @@ describe("Testing Nodes", () => {
         new Sequence([testNode]),
       );
       interpreter.evaluate(groupNode);
+    });
+
+    describe("TestGroup setup", () => {
+      const x = new SymbolPrimitive("x");
+      const xIs = (value: number) =>
+        new Test(
+          new StringPrimitive(`x is ${value}`),
+          new Sequence([
+            new Assert(
+              new BooleanPrimitive(false),
+              new Equality(new NumberPrimitive(value), x),
+            ),
+          ]),
+        );
+      const set = (value: number) =>
+        new Sequence([new Assignment(x, new NumberPrimitive(value))]);
+
+      it("runs the setup before each test of the group", () => {
+        const group = new TestGroup(
+          new StringPrimitive("group"),
+          new Sequence([
+            new Variable(x, new NumberPrimitive(0)),
+            xIs(1),
+          ]),
+          undefined,
+          set(1),
+        );
+        interpreter.evaluate(group);
+      });
+
+      it("runs the enclosing group's setup before a nested group's", () => {
+        const inner = new TestGroup(
+          new StringPrimitive("inner"),
+          new Sequence([xIs(2)]),
+          undefined,
+          set(2),
+        );
+        const outer = new TestGroup(
+          new StringPrimitive("outer"),
+          new Sequence([new Variable(x, new NumberPrimitive(0)), inner]),
+          undefined,
+          set(1),
+        );
+        interpreter.evaluate(outer);
+      });
+
+      it("fails a test when the setup leaves the wrong state", () => {
+        const group = new TestGroup(
+          new StringPrimitive("group"),
+          new Sequence([new Variable(x, new NumberPrimitive(0)), xIs(5)]),
+          undefined,
+          set(1),
+        );
+        expect(() => interpreter.evaluate(group)).to.throw(FailedAssert);
+      });
     });
   });
 });

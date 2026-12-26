@@ -26,21 +26,20 @@ class AmbiguityError extends Error {
   }
 }
 
-export type HaskellConfig = {
-  typecheck: boolean;
-};
-
 export class YukigoPrologParser implements YukigoParser {
   public errors: string[] = [];
-  private std: AST;
-  constructor(std: string = stdCode) {
-    this.errors = [];
-    this.std = this.feedParser(std);
-  }
+  private std?: AST;
+
+  /** The user's code only. The std is the language's prelude, see `prelude`. */
   public parse(code: string): AST {
     const result: AST = this.feedParser(code);
-    const ast = groupRuleDeclarations(this.std.concat(lowerTests(result)));
-    return ast;
+    return groupRuleDeclarations(lowerTests(result));
+  }
+
+  /** The std library, parsed on first use. */
+  public get prelude(): AST {
+    this.std ??= groupRuleDeclarations(this.feedParser(stdCode));
+    return this.std;
   }
   public parseExpression(code: string): Expression {
     const expr = this.feedParser(code)[0];
@@ -91,3 +90,5 @@ export function groupRuleDeclarations(ast: AST): AST {
   }
   return grouped;
 }
+
+export { prolog } from "./language.js";

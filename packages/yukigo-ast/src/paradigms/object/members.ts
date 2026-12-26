@@ -22,16 +22,23 @@ export class Method extends ASTNode {
   public identifier: SymbolPrimitive;
   /** @hidden */
   public isAbstract: boolean;
+  /**
+   * Whether the method belongs to the class, not to its instances (Java and
+   * JS `static`, Python `@classmethod` and `@staticmethod`, Ruby `def self.m`).
+   */
+  public isStatic: boolean;
   constructor(
     identifier: SymbolPrimitive,
     equations: Equation[],
     loc?: SourceLocation,
     isAbstract: boolean = false,
+    isStatic: boolean = false,
   ) {
     super(loc);
     this.identifier = identifier;
     this.equations = equations;
     this.isAbstract = isAbstract;
+    this.isStatic = isStatic;
   }
   public accept<R>(visitor: Visitor<R>): R {
     return this.dispatchVisit(visitor, visitor.visitMethod);
@@ -40,6 +47,43 @@ export class Method extends ASTNode {
     return {
       type: "Method",
       identifier: this.identifier.toJSON(),
+      equations: this.equations.map((eq) => eq.toJSON()),
+      ...(this.isStatic && { isStatic: true }),
+    };
+  }
+}
+
+/**
+ * What runs when an object is created, with the arguments given to `new`.
+ * A class or object may declare several, at most one per arity. Not to be
+ * confused with `Constructor`, a data constructor of a record.
+ *
+ * @example
+ * constructor(x, y) { this.x = x }   // JavaScript
+ * method initialize() { energy = 10 } // Wollok
+ * @category OOP
+ */
+export class ObjectConstructor extends ASTNode {
+  /** @hidden */
+  public equations: Equation[];
+  /** The language's name for it ("initialize", "__init__"), for messages and native keys. */
+  public identifier: SymbolPrimitive | undefined;
+  constructor(
+    equations: Equation[],
+    identifier?: SymbolPrimitive,
+    loc?: SourceLocation,
+  ) {
+    super(loc);
+    this.equations = equations;
+    this.identifier = identifier;
+  }
+  public accept<R>(visitor: Visitor<R>): R {
+    return this.dispatchVisit(visitor, visitor.visitObjectConstructor);
+  }
+  public toJSON(): SerializeNode {
+    return {
+      type: "ObjectConstructor",
+      ...(this.identifier && { identifier: this.identifier.toJSON() }),
       equations: this.equations.map((eq) => eq.toJSON()),
     };
   }

@@ -14,6 +14,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | --- | --- |
 | `(seq e...)` | `Sequence` |
 | `(fun name (params...) body...)` | `Function` with one `Equation` |
+| `(native-fun name (params...) ["key"])` | `Function` with one `Equation` whose body is a `NativeBody` (with `key` as its `name`) |
 | `(lambda (params...) body...)` | `Lambda` |
 | `(call name args...)` | `Call` |
 | `(var name e)` | `Variable` |
@@ -30,8 +31,13 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(field name [e])` | `Attribute` |
 | `(const-field name [e])` | `Attribute` with `constant` |
 | `(method name (params...) body...)` | `Method` with one `Equation` |
+| `(native-method name (params...) ["key"])` | `Method` with a `NativeBody`, as `native-fun` |
+| `(static-method name (params...) body...)` | `Method` with `isStatic`: a class-side method |
+| `(constructor (params...) body...)` | `ObjectConstructor` with one `Equation` |
+| `(super args...)` inside a method or constructor | `Super`: the same method, or constructor, of the parent |
 | `(send receiver selector args...)` | `Send` |
-| `(new class args...)` | `New` |
+| `super`, as the receiver of `send` | `Super` |
+| `(new class args...)` | `New` (positional arguments, and `arg` for named ones) |
 | `(arg name e)` | `NamedArgument` |
 | `(list e...)` | `ListPrimitive` |
 | `(cons head tail)` | `ConsExpression` |
@@ -46,6 +52,7 @@ S-expressions. `;` starts a comment. Atoms are numbers (`1`, `-2.5`), strings (`
 | `(and a b)` `(or a b)` | `LogicalBinaryOperation` |
 | `(not e)` | `LogicalUnaryOperation` |
 | `(test "name" body...)` | `Test` |
+| `(group "name" [(setup e...)] body...)` | `TestGroup`, with `setup` run before each of its tests |
 | `(assert-equals expected actual)` | `Assert` + `Equality` |
 | `(assert-true e)` | `Assert` + `Truth` |
 | `(assert-throws e ["message part"])` | `Assert` + `Failure` |
